@@ -1,0 +1,41 @@
+.attribute-dictionary-container {
+  .header-action-pane {
+    .title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text-primary, #111827);
+    }
+  }
+
+  .card {
+    border-radius: 8px;
+    background-color: var(--surface-card, #ffffff);
+  }
+
+  .table {
+    thead th {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary, #4b5563);
+      border-bottom: 1px solid var(--border-subtle, #e5e7eb);
+    }
+
+    td {
+      padding-top: 0.85rem;
+      padding-bottom: 0.85rem;
+      border-bottom: 1px solid var(--border-subtle, #e5e7eb);
+    }
+  }
+
+  .badge {
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 0.35rem 0.6rem;
+  }
+
+  .btn-group-sm > .btn {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+  }
+}

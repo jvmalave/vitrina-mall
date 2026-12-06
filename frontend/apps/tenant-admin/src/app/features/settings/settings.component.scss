@@ -1,0 +1,26 @@
+.plan-banner-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid #e2e8f0 !important;
+}
+
+.plan-badge-icon {
+  width: 48px;
+  height: 48px;
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.gateway-box {
+  background-color: #ffffff;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+
+  &.gateway-locked {
+    background-color: #f8fafc;
+    opacity: 0.68;
+  }
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}

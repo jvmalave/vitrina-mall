@@ -1,0 +1,17 @@
+@import 'bootstrap/scss/bootstrap';
+
+:root {
+  --surface-ground: #fafafa;
+  --surface-card: #ffffff;
+  --border-subtle: #e5e7eb;
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --mall-primary: #0f172a;
+}
+
+body {
+  background-color: var(--surface-ground);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  margin: 0;
+}

@@ -1,0 +1,248 @@
+<div class="admin-shell" [class.sidebar-collapsed]="isSidebarCollapsed()">
+  <!-- Modal Bloqueante de Primer Ingreso (US-E01-05) -->
+  @if (authService.isAuthenticated() && authService.mustChangePassword()) {
+    <app-force-password-change-modal />
+  }
+
+  <!-- Barra Superior Institucional (Topbar) -->
+  <header class="admin-topbar bg-mall-primary text-white px-3 py-2 border-bottom shadow-sm d-flex align-items-center justify-content-between">
+    <div class="d-flex align-items-center gap-2">
+      <!-- Botón Colapsar/Expandir Sidebar (Desktop) -->
+      <button
+        type="button"
+        class="btn btn-sm btn-topbar-toggle d-none d-lg-inline-flex align-items-center justify-content-center"
+        (click)="toggleSidebar()"
+        [title]="isSidebarCollapsed() ? 'Expandir menú lateral' : 'Contraer menú lateral'"
+      >
+        <span class="fs-5 lh-1">☰</span>
+      </button>
+
+      <!-- Botón Drawer (Móvil / Tablet) -->
+      <button
+        type="button"
+        class="btn btn-sm btn-topbar-toggle d-inline-flex d-lg-none align-items-center justify-content-center"
+        (click)="toggleMobileDrawer()"
+        title="Abrir menú de navegación"
+      >
+        <span class="fs-5 lh-1">☰</span>
+      </button>
+
+      <!-- Identidad Dinámica de la Tienda (Inquilino) -->
+      <a
+        class="navbar-brand d-flex align-items-center gap-2 text-white text-decoration-none m-0"
+        [routerLink]="authService.currentRole() === 'staff' ? '/products' : '/dashboard'"
+      >
+        <span class="brand-badge">{{ tenantInitials() }}</span>
+        <div class="d-flex flex-column lh-1">
+          <span class="fw-bold fs-6">
+            {{ tenantName() }}
+            <span class="fw-light opacity-75 d-none d-sm-inline">| Backoffice</span>
+          </span>
+          <small *ngIf="communityName()" class="text-white-50 fw-normal" style="font-size: 0.68rem;">
+            Comunidad: {{ communityName() }} · Ecosistema Vitrina Mall
+          </small>
+        </div>
+      </a>
+    </div>
+
+    <!-- Acciones Rápidas Derecha -->
+    <div class="d-flex align-items-center gap-2">
+      @if (authService.isAuthenticated()) {
+        <div
+          class="d-none d-sm-flex align-items-center gap-2 px-2 py-1 rounded-3 border border-light border-opacity-25 bg-white bg-opacity-10"
+          title="Sesión activa en la tienda"
+        >
+          <span class="small fw-semibold text-white">
+            👤 {{ authService.currentUserName() || authService.currentUserEmail() || 'Usuario Activo' }}
+          </span>
+          <span class="badge bg-light text-dark text-uppercase" style="font-size: 0.65rem;">
+            {{ authService.currentRole() }}
+          </span>
+        </div>
+      }
+
+      <a
+        [href]="storefrontUrl()"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn btn-sm btn-outline-light d-none d-md-inline-flex align-items-center gap-1 py-1 px-2"
+        title="Abrir la vitrina pública de la tienda en nueva pestaña"
+      >
+        <span>🏪</span>
+        <span class="small">Ver Tienda</span>
+      </a>
+
+      <button
+        *ngIf="authService.isAuthenticated()"
+        type="button"
+        class="btn btn-sm btn-outline-light py-1 px-2"
+        (click)="logout()"
+        title="Cerrar sesión en esta tienda"
+      >
+        Salir
+      </button>
+    </div>
+  </header>
+
+  <!-- Contenedor Cuerpo: Sidebar Lateral + Lienzo Principal -->
+  <div class="admin-body">
+    <!-- Backdrop para Móvil -->
+    <div
+      *ngIf="isMobileDrawerOpen()"
+      class="mobile-backdrop d-lg-none"
+      (click)="closeMobileDrawer()"
+    ></div>
+
+    <!-- Barra Lateral Colapsable (Sidebar) -->
+    <aside
+      class="admin-sidebar"
+      [class.collapsed]="isSidebarCollapsed()"
+      [class.mobile-open]="isMobileDrawerOpen()"
+    >
+      <div class="sidebar-nav-scroll py-3 px-2 d-flex flex-column h-100">
+        <!-- Grupo 1: Operaciones y Ventas (Exclusivo owner y manager) -->
+        @if (authService.currentRole() === 'owner' || authService.currentRole() === 'manager') {
+          <div class="sidebar-section-label px-2 mb-1">Operaciones</div>
+          <a
+            routerLink="/dashboard"
+            routerLinkActive="active"
+            class="sidebar-link"
+            (click)="closeMobileDrawer()"
+            title="Dashboard y Alertas Operativas"
+          >
+            <span class="sidebar-icon">📊</span>
+            <span class="sidebar-text">Dashboard</span>
+          </a>
+          <a
+            routerLink="/orders"
+            routerLinkActive="active"
+            class="sidebar-link"
+            (click)="closeMobileDrawer()"
+            title="Gestión y Verificación de Pedidos"
+          >
+            <span class="sidebar-icon">🧾</span>
+            <span class="sidebar-text">Pedidos y Pagos</span>
+          </a>
+        }
+
+        <!-- Grupo 2: Catálogo e Inventario (Productos e Inventario habilitados para staff) -->
+        <div
+          class="sidebar-section-label px-2 mb-1"
+          [class.mt-3]="authService.currentRole() !== 'staff'"
+        >
+          Catálogo
+        </div>
+        <a
+          routerLink="/products"
+          routerLinkActive="active"
+          class="sidebar-link"
+          (click)="closeMobileDrawer()"
+          title="Catálogo de Productos y Variantes"
+        >
+          <span class="sidebar-icon">📦</span>
+          <span class="sidebar-text">Productos</span>
+        </a>
+        <a
+          routerLink="/inventory"
+          routerLinkActive="active"
+          class="sidebar-link"
+          (click)="closeMobileDrawer()"
+          title="Ajuste Rápido de Inventario en Lote"
+        >
+          <span class="sidebar-icon">📋</span>
+          <span class="sidebar-text">Inventario Batch</span>
+        </a>
+
+        @if (authService.currentRole() === 'owner' || authService.currentRole() === 'manager') {
+          <a
+            routerLink="/categories"
+            routerLinkActive="active"
+            class="sidebar-link"
+            (click)="closeMobileDrawer()"
+            title="Árbol Jerárquico de Categorías"
+          >
+            <span class="sidebar-icon">📁</span>
+            <span class="sidebar-text">Categorías</span>
+          </a>
+          <a
+            routerLink="/attributes"
+            routerLinkActive="active"
+            class="sidebar-link"
+            (click)="closeMobileDrawer()"
+            title="Diccionario de Atributos (Tallas, Colores, etc.)"
+          >
+            <span class="sidebar-icon">🏷️</span>
+            <span class="sidebar-text">Atributos</span>
+          </a>
+
+          <!-- Grupo 3: Marketing y Conversión -->
+          <div class="sidebar-section-label px-2 mt-3 mb-1">Marketing</div>
+          <a
+            routerLink="/flash-sales"
+            routerLinkActive="active"
+            class="sidebar-link"
+            (click)="closeMobileDrawer()"
+            title="Programación de Ventas Flash UTC"
+          >
+            <span class="sidebar-icon">⚡</span>
+            <span class="sidebar-text">Ventas Flash</span>
+          </a>
+          <a
+            routerLink="/coupons"
+            routerLinkActive="active"
+            class="sidebar-link"
+            (click)="closeMobileDrawer()"
+            title="Cupones de Descuento"
+          >
+            <span class="sidebar-icon">🎟️</span>
+            <span class="sidebar-text">Cupones</span>
+          </a>
+
+          <!-- Grupo 4: Configuración de la Tienda -->
+          <div class="sidebar-section-label px-2 mt-3 mb-1">Configuración</div>
+          <a
+            routerLink="/settings"
+            routerLinkActive="active"
+            class="sidebar-link"
+            (click)="closeMobileDrawer()"
+            title="Identidad, Datos Fiscales, Pasarelas y Equipo"
+          >
+            <span class="sidebar-icon">⚙️</span>
+            <span class="sidebar-text">Ajustes de Tienda</span>
+          </a>
+        }
+
+        <!-- Acceso universal a Seguridad y Contraseña (owner, manager, staff) -->
+        <div class="sidebar-section-label px-2 mt-3 mb-1">Cuenta</div>
+        <a
+          routerLink="/security"
+          routerLinkActive="active"
+          class="sidebar-link"
+          (click)="closeMobileDrawer()"
+          title="Cambiar Contraseña y Seguridad"
+        >
+          <span class="sidebar-icon">🔐</span>
+          <span class="sidebar-text">Mi Contraseña</span>
+        </a>
+
+        <!-- Pie de Sidebar: Botón para contraer/expandir en escritorio -->
+        <div class="mt-auto pt-3 border-top border-secondary border-opacity-25 d-none d-lg-block">
+          <button
+            type="button"
+            class="sidebar-link w-100 border-0 bg-transparent text-start"
+            (click)="toggleSidebar()"
+            [title]="isSidebarCollapsed() ? 'Expandir barra lateral' : 'Contraer barra lateral'"
+          >
+            <span class="sidebar-icon">{{ isSidebarCollapsed() ? '➡️' : '⬅️' }}</span>
+            <span class="sidebar-text">Contraer menú</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Área de Contenido Principal (Efecto Galería de Arte) -->
+    <main class="admin-main-viewport px-3 px-md-4 py-3">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>

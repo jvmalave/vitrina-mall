@@ -1,0 +1,250 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { AuthClientService } from '../../../core/services/auth-client.service';
+import { NotificationService } from '../../../core/services/notification.service';
+import {
+  evaluatePasswordPolicy,
+  PasswordChecklistComponent,
+} from '../../../shared/components/password-checklist/password-checklist.component';
+
+@Component({
+  selector: 'app-account-security',
+  standalone: true,
+  imports: [CommonModule, FormsModule, PasswordChecklistComponent],
+  template: `
+    <div class="container-fluid px-0" style="max-width: 780px;">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+        <div>
+          <h4 class="fw-bold text-dark mb-1">Seguridad de la Cuenta</h4>
+          <p class="text-muted small mb-0">
+            Gestiona tu contraseña administrativa con verificación de PIN numérico de 6 dígitos.
+          </p>
+        </div>
+        <span class="badge bg-light text-dark border px-3 py-2">
+          Rol activo: <strong class="text-uppercase">{{ authService.currentRole() }}</strong>
+        </span>
+      </div>
+
+      <!-- Tarjeta de Estado de Vigencia -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+          <div class="row g-3 align-items-center">
+            <div class="col-md-8">
+              <h6 class="fw-bold text-dark mb-1">Política de Rotación y Enfriamiento (24h UTC)</h6>
+              <p class="text-muted small mb-2">
+                Por seguridad, debe transcurrir un intervalo mínimo de <strong>24 horas (UTC)</strong> entre cambios de contraseña, y cada actualización requiere validar un PIN de 6 dígitos enviado a tu correo registrado.
+              </p>
+              <div class="small">
+                <span class="text-muted">Última actualización registrada:</span>
+                <strong class="ms-1 text-dark">
+                  {{ authService.passwordChangedAt() ? (authService.passwordChangedAt() | date: 'medium':'UTC') + ' UTC' : 'Sin registro previo' }}
+                </strong>
+              </div>
+            </div>
+            <div class="col-md-4 text-md-end">
+              <button
+                type="button"
+                class="btn btn-primary px-3 fw-semibold"
+                [disabled]="isRequestingPin()"
+                (click)="onRequestPin()"
+              >
+                {{ isRequestingPin() ? 'Enviando PIN...' : '📩 Solicitar PIN por Correo' }}
+              </button>
+            </div>
+          </div>
+
+          @if (pinInfoMessage()) {
+            <div class="alert alert-info py-2 px-3 small mt-3 mb-0">
+              {{ pinInfoMessage() }}
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Formulario de Confirmación de Cambio de Contraseña con PIN -->
+      <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-header bg-white border-bottom px-4 py-3 rounded-top-4">
+          <h6 class="fw-bold text-dark mb-0">Actualizar Contraseña con PIN de Verificación</h6>
+        </div>
+
+        <div class="card-body p-4">
+          @if (errorMessage()) {
+            <div class="alert alert-danger py-2 px-3 small mb-3">
+              {{ errorMessage() }}
+            </div>
+          }
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">PIN de 6 Dígitos</label>
+              <input
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                class="form-control fw-bold text-center"
+                style="letter-spacing: 4px;"
+                placeholder="000000"
+                [ngModel]="pin()"
+                (ngModelChange)="onPinInput($event)"
+                [disabled]="isSubmitting()"
+              />
+              <small class="text-muted">Vigencia: 15 minutos</small>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Nueva Contraseña</label>
+              <div class="input-group">
+                <input
+                  [type]="showPassword() ? 'text' : 'password'"
+                  class="form-control"
+                  maxlength="10"
+                  placeholder="6 a 10 chars"
+                  [ngModel]="newPassword()"
+                  (ngModelChange)="newPassword.set($event)"
+                  [disabled]="isSubmitting()"
+                />
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary"
+                  (click)="toggleShowPassword()"
+                  tabindex="-1"
+                >
+                  {{ showPassword() ? '🙈' : '👁️' }}
+                </button>
+              </div>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Confirmar Contraseña</label>
+              <input
+                [type]="showPassword() ? 'text' : 'password'"
+                class="form-control"
+                maxlength="10"
+                placeholder="Repite contraseña"
+                [ngModel]="confirmPassword()"
+                (ngModelChange)="confirmPassword.set($event)"
+                [disabled]="isSubmitting()"
+              />
+              @if (confirmPassword().length > 0 && !passwordsMatch()) {
+                <small class="text-danger d-block mt-1">No coincide.</small>
+              }
+            </div>
+          </div>
+
+          <app-password-checklist [password]="newPassword()" />
+
+          <div class="d-flex justify-content-end mt-4">
+            <button
+              type="button"
+              class="btn btn-warning fw-semibold px-4"
+              [disabled]="!canSubmit() || isSubmitting()"
+              (click)="onSubmitChange()"
+            >
+              {{ isSubmitting() ? 'Verificando y Guardando...' : 'Actualizar Contraseña' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `,
+})
+export class AccountSecurityComponent {
+  readonly authService = inject(AuthClientService);
+  private readonly notificationService = inject(NotificationService);
+
+  readonly pin = signal<string>('');
+  readonly newPassword = signal<string>('');
+  readonly confirmPassword = signal<string>('');
+  readonly showPassword = signal<boolean>(false);
+
+  readonly isRequestingPin = signal<boolean>(false);
+  readonly isSubmitting = signal<boolean>(false);
+  readonly pinInfoMessage = signal<string | null>(null);
+  readonly errorMessage = signal<string | null>(null);
+
+  readonly policyStatus = computed(() => evaluatePasswordPolicy(this.newPassword()));
+  readonly isPinValid = computed(() => /^[0-9]{6}$/.test(this.pin()));
+  readonly passwordsMatch = computed(
+    () => this.newPassword().length > 0 && this.newPassword() === this.confirmPassword()
+  );
+  readonly canSubmit = computed(
+    () => this.isPinValid() && this.policyStatus().isComplete && this.passwordsMatch()
+  );
+
+  toggleShowPassword(): void {
+    this.showPassword.update((v) => !v);
+  }
+
+  onPinInput(raw: string): void {
+    const digitsOnly = (raw || '').replace(/\D/g, '').slice(0, 6);
+    this.pin.set(digitsOnly);
+  }
+
+  onRequestPin(): void {
+    if (this.isRequestingPin()) {
+      return;
+    }
+
+    this.isRequestingPin.set(true);
+    this.errorMessage.set(null);
+
+    this.authService.requestPasswordPin().subscribe({
+      next: (res) => {
+        this.isRequestingPin.set(false);
+        const target = res?.data?.pin_sent_to || 'tu correo registrado';
+        this.pinInfoMessage.set(
+          `PIN de 6 dígitos enviado a ${target}. Tiene una validez estricta de 15 minutos.`
+        );
+        this.notificationService.toast('PIN enviado a tu correo electrónico', 'success');
+      },
+      error: (err) => {
+        this.isRequestingPin.set(false);
+        const msg =
+          err?.error?.message ||
+          err?.error?.error ||
+          'No se pudo generar el PIN en este momento.';
+        this.errorMessage.set(msg);
+        this.notificationService.warning('Solicitud No Permitida', msg);
+      },
+    });
+  }
+
+  onSubmitChange(): void {
+    if (!this.canSubmit() || this.isSubmitting()) {
+      return;
+    }
+
+    this.isSubmitting.set(true);
+    this.errorMessage.set(null);
+
+    this.authService
+      .changePasswordWithPin({
+        pin: this.pin(),
+        new_password: this.newPassword(),
+        new_password_confirmation: this.confirmPassword(),
+      })
+      .subscribe({
+        next: () => {
+          this.isSubmitting.set(false);
+          this.pin.set('');
+          this.newPassword.set('');
+          this.confirmPassword.set('');
+          this.pinInfoMessage.set(null);
+          this.notificationService.success(
+            'Contraseña Actualizada',
+            'Tu contraseña ha sido cambiada exitosamente. El próximo cambio estará disponible en 24 horas UTC.'
+          );
+        },
+        error: (err) => {
+          this.isSubmitting.set(false);
+          const msg =
+            err?.error?.message ||
+            err?.error?.error ||
+            'No fue posible validar el PIN o actualizar la contraseña.';
+          this.errorMessage.set(msg);
+          this.notificationService.error('Error de Verificación', msg);
+        },
+      });
+  }
+}

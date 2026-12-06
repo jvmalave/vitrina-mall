@@ -1,0 +1,357 @@
+<section class="container-fluid py-3" data-testid="tenant-lifecycle-view">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h2 class="h4 mb-1 brand-heading">
+        Control de Ciclo de Vida y Suscripciones SaaS (CU-E02-02)
+      </h2>
+      <p class="text-secondary mb-0 small">
+        Gobierno perimetral de acceso en Redis (<code>tenant_domain:host</code> · RN-E02-02.1)
+        y preservación íntegra del esquema físico <code>tenant_uuid</code> ante suspensiones por mora (RN-E02-02.2).
+      </p>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+      <span class="sa-badge badge-active" data-testid="lifecycle-active-count">
+        Activas: {{ activeCount() }}
+      </span>
+      <span class="sa-badge badge-suspended" data-testid="lifecycle-suspended-count">
+        Suspendidas: {{ suspendedCount() }}
+      </span>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary"
+        [disabled]="isLoading()"
+        (click)="reloadLifecycleData()"
+        title="Actualizar directorio"
+      >
+        ↻ Actualizar Directorio
+      </button>
+    </div>
+  </div>
+
+  <div class="filter-toolbar mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <label for="filter-search" class="form-label small fw-medium mb-1">
+          Buscar Tienda, Subdominio o RIF
+        </label>
+        <input
+          id="filter-search"
+          type="text"
+          class="form-control form-control-sm"
+          placeholder="Ej: Tequeteando, V-06206789..."
+          [ngModel]="searchTermSignal()"
+          (ngModelChange)="onSearchChange($event)"
+        />
+      </div>
+
+      <div class="col-12 col-sm-6 col-md-3">
+        <label for="filter-community" class="form-label small fw-medium mb-1">
+          Filtrar por Comunidad Territorial
+        </label>
+        <select
+          id="filter-community"
+          class="form-select form-select-sm"
+          [ngModel]="selectedCommunityFilterSignal()"
+          (ngModelChange)="onCommunityFilterChange($event)"
+        >
+          <option [ngValue]="null">Todas las comunidades</option>
+          @for (comm of communities(); track comm.id) {
+            <option [ngValue]="comm.id">{{ comm.name }} ({{ comm.domain }})</option>
+          }
+        </select>
+      </div>
+
+      <div class="col-12 col-sm-6 col-md-3">
+        <label for="filter-status" class="form-label small fw-medium mb-1">
+          Estado Operativo del Tenant
+        </label>
+        <select
+          id="filter-status"
+          class="form-select form-select-sm"
+          [ngModel]="selectedStatusFilterSignal()"
+          (ngModelChange)="onStatusFilterChange($event)"
+        >
+          <option value="">Todos los estados</option>
+          <option value="active">Activas (active)</option>
+          <option value="suspended">Suspendidas (suspended)</option>
+        </select>
+      </div>
+
+      <div class="col-12 col-md-2 d-flex justify-content-md-end">
+        <button
+          type="button"
+          class="btn btn-sm btn-link text-secondary text-decoration-none"
+          (click)="clearFilters()"
+        >
+          Limpiar filtros
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sa-card">
+    <div class="table-responsive">
+      <table
+        class="table table-hover align-middle mb-0 lifecycle-table"
+        data-testid="tenants-lifecycle-table"
+      >
+        <thead>
+          <tr>
+            <th>Comercio &amp; Esquema</th>
+            <th>Comunidad</th>
+            <th>Dominio Bi-Nivel (FQDN)</th>
+            <th>Plan Contratado</th>
+            <th class="text-center">Estado Perimetral</th>
+            <th>Vencimiento UTC</th>
+            <th class="text-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (tenant of filteredTenants(); track tenant.id) {
+            <tr [attr.data-testid]="'tenant-row-' + tenant.id">
+              <td>
+                <div class="fw-semibold">{{ tenant.name }}</div>
+                <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                  <span
+                    class="schema-tag"
+                    [title]="'Esquema completo: tenant_' + tenant.uuid"
+                  >
+                    tenant_{{ tenant.uuid.slice(0, 8) }}...
+                  </span>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-light border py-0 px-1"
+                    style="font-size: 0.72rem; line-height: 1.3;"
+                    (click)="copySchemaToClipboard(tenant.uuid)"
+                    [title]="'Copiar esquema: tenant_' + tenant.uuid"
+                  >
+                    {{ copiedUuid() === tenant.uuid ? '✅' : '📋' }}
+                  </button>
+                  @if (tenant.tax_id) {
+                    <span class="text-muted small ms-1">{{ tenant.tax_id }}</span>
+                  }
+                </div>
+              </td>
+
+              <td>
+                <span class="fw-medium">{{ tenant.community_name || 'El Encantado' }}</span>
+              </td>
+
+              <td>
+                <a
+                  [href]="'http://' + (tenant.primary_domain || tenant.domain)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="hash-pill text-decoration-none"
+                >
+                  {{ tenant.primary_domain || tenant.domain }} ↗
+                </a>
+              </td>
+
+              <td>
+                <span class="plan-pill">
+                  Nivel {{ tenant.plan_level || 1 }} · {{ tenant.plan_name || 'Básico' }}
+                </span>
+              </td>
+
+              <td class="text-center">
+                <span
+                  class="sa-badge"
+                  [ngClass]="{
+                    'badge-active': tenant.status === 'active',
+                    'badge-suspended': tenant.status === 'suspended',
+                    'badge-past-due': tenant.status === 'provisioning'
+                  }"
+                >
+                  @if (tenant.status === 'active') {
+                    <span>● Activo (200 OK)</span>
+                  } @else if (tenant.status === 'suspended') {
+                    <span>■ Suspendido (403 Edge)</span>
+                  } @else {
+                    <span>{{ tenant.status }}</span>
+                  }
+                </span>
+              </td>
+
+              <td class="small text-secondary">
+                @if (tenant.current_period_ends_at) {
+                  {{ tenant.current_period_ends_at | date:'yyyy-MM-dd HH:mm' }} UTC
+                } @else {
+                  <span>Ciclo Vigente</span>
+                }
+              </td>
+
+              <td class="text-end">
+                <div class="d-inline-flex align-items-center gap-1">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center"
+                    style="width: 32px; height: 32px;"
+                    (click)="openSubscriptionModal(tenant)"
+                    title="Actualizar Plan de Suscripción o Renovar con Soporte de Pago"
+                  >
+                    💳
+                  </button>
+
+                  @if (tenant.status === 'active') {
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-danger d-inline-flex align-items-center justify-content-center"
+                      style="width: 32px; height: 32px;"
+                      [disabled]="processingTenantId() === tenant.id"
+                      (click)="onConfirmSuspendTenant(tenant)"
+                      title="Suspender Acceso Perimetral"
+                      [attr.data-testid]="'btn-suspend-tenant-' + tenant.id"
+                    >
+                      ⏸️
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-success d-inline-flex align-items-center justify-content-center"
+                      style="width: 32px; height: 32px;"
+                      [disabled]="processingTenantId() === tenant.id"
+                      (click)="onConfirmReactivateTenant(tenant)"
+                      title="Reactivar Acceso y Renovar Suscripción"
+                      [attr.data-testid]="'btn-reactivate-tenant-' + tenant.id"
+                    >
+                      ▶️
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="text-center text-muted py-4">
+                No se encontraron tiendas que coincidan con los criterios de filtrado seleccionados.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL FLOTANTE CENTRADO: Actualización Formal de Plan y Soporte de Pago   -->
+  <!-- ========================================================================= -->
+  @if (isSubscriptionModalOpen() && subscriptionTargetTenant(); as target) {
+    <div class="sa-modal-backdrop" role="dialog" aria-modal="true">
+      <div class="sa-modal-dialog">
+        <div class="sa-modal-header">
+          <div>
+            <span class="section-subtitle d-block">Gobernanza Comercial · CU-E02-02</span>
+            <h3 class="h5 fw-semibold mb-0">
+              Actualizar Plan de Suscripción: {{ target.name }}
+            </h3>
+          </div>
+          <button type="button" class="btn-close" (click)="closeSubscriptionModal()"></button>
+        </div>
+
+        <form (ngSubmit)="onSubmitSubscriptionUpdate()">
+          <div class="sa-modal-body">
+            <div class="alert alert-light border small mb-3">
+              Plan actual: <strong>Nivel {{ target.plan_level || 1 }} · {{ target.plan_name || 'Básico' }}</strong>
+              — Esquema: <code>tenant_{{ target.uuid }}</code>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-12 col-md-8">
+                <label class="form-label small fw-semibold mb-1">Nuevo Plan SaaS Contratado *</label>
+                <select
+                  class="form-select form-select-sm"
+                  [ngModel]="selectedPlanLevel()"
+                  (ngModelChange)="selectedPlanLevel.set(+$event)"
+                  name="plan_level"
+                >
+                  @for (plan of plans(); track plan.id) {
+                    <option [value]="plan.level">
+                      Nivel {{ plan.level }} · {{ plan.name }} (USD {{ plan.monthly_price }}/mes)
+                    </option>
+                  }
+                </select>
+              </div>
+
+              <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold mb-1">Período Pagado *</label>
+                <select
+                  class="form-select form-select-sm"
+                  [ngModel]="selectedMonths()"
+                  (ngModelChange)="selectedMonths.set(+$event)"
+                  name="months"
+                >
+                  <option [value]="1">1 Mes</option>
+                  <option [value]="3">3 Meses (Trimestral)</option>
+                  <option [value]="6">6 Meses (Semestral)</option>
+                  <option [value]="12">12 Meses (Anual)</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label class="form-label small fw-semibold mb-1">Método de Pago Formal *</label>
+                <select
+                  class="form-select form-select-sm"
+                  [ngModel]="paymentMethod()"
+                  (ngModelChange)="paymentMethod.set($event)"
+                  name="payment_method"
+                >
+                  <option value="Transferencia Bancaria / Pago Móvil">Transferencia Bancaria / Pago Móvil</option>
+                  <option value="Zelle / Transferencia USD">Zelle / Transferencia USD</option>
+                  <option value="PayPal Corporativo">PayPal Corporativo</option>
+                  <option value="Efectivo Taquilla Administración">Efectivo Taquilla Administración</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label class="form-label small fw-semibold mb-1">Nro. Referencia / Comprobante *</label>
+                <input
+                  type="text"
+                  class="form-control form-control-sm"
+                  [ngModel]="paymentReference()"
+                  (ngModelChange)="paymentReference.set($event)"
+                  name="payment_reference"
+                  placeholder="Ej. REF-89451203"
+                  required
+                />
+              </div>
+
+              <div class="col-12">
+                <label class="form-label small fw-semibold mb-1">Observaciones / Solicitud Formal</label>
+                <input
+                  type="text"
+                  class="form-control form-control-sm"
+                  [ngModel]="paymentNotes()"
+                  (ngModelChange)="paymentNotes.set($event)"
+                  name="payment_notes"
+                  placeholder="Ej. Upgrade solicitado por el propietario vía soporte administrativo"
+                />
+              </div>
+
+              <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center p-2 px-3 rounded-3 bg-light border">
+                  <span class="small text-secondary">Monto Total Conciliado:</span>
+                  <span class="fw-bold text-dark">USD {{ estimatedTotalUsd() }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sa-modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="closeSubscriptionModal()">
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              class="sa-btn-primary btn-sm"
+              [disabled]="isSubmittingSubscription() || paymentReference().trim().length < 4"
+            >
+              {{ isSubmittingSubscription() ? 'Registrando...' : 'Confirmar Pago y Actualizar Plan' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</section>

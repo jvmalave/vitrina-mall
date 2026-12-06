@@ -1,0 +1,85 @@
+@if (isOpen()) {
+  <!-- Backdrop Translúcido con Desenfoque PWA -->
+  <div class="modal-backdrop" (click)="onClose()"></div>
+
+  <!-- Diálogo Modal Centrado -->
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-content">
+      <header class="modal-header">
+        <div class="brand-badge">
+          <!-- Isotipo Institucional -->
+          <svg viewBox="0 0 24 24" fill="none" class="brand-icon" stroke="currentColor" stroke-width="2">
+            <path d="M4 21V9a8 8 0 0 1 16 0v12"></path>
+            <path d="M9 21v-6a3 3 0 0 1 6 0v6"></path>
+          </svg>
+        </div>
+        <h2 id="modal-title" class="modal-title">Iniciar Sesión</h2>
+        <p class="modal-subtitle">Accede a tu cuenta para continuar con tu compra.</p>
+        <button class="btn-close" (click)="onClose()" aria-label="Cerrar modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </header>
+
+      <div class="modal-body">
+        @if (errorMessage()) {
+          <div class="alert-error" role="alert">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="alert-icon">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <span>{{ errorMessage() }}</span>
+          </div>
+        }
+
+        <form (ngSubmit)="onSubmit()" class="login-form">
+          <div class="form-group">
+            <label for="email" class="form-label">Correo Electrónico</label>
+            <input
+              id="email"
+              type="email"
+              class="form-control"
+              placeholder="comprador@ejemplo.com"
+              [ngModel]="email()"
+              (ngModelChange)="email.set($event)"
+              name="email"
+              required
+              autocomplete="email"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="password" class="form-label">Contraseña</label>
+            <input
+              id="password"
+              type="password"
+              class="form-control"
+              placeholder="••••••••"
+              [ngModel]="password()"
+              (ngModelChange)="password.set($event)"
+              name="password"
+              required
+              autocomplete="current-password"
+            />
+          </div>
+
+          <button
+            type="submit"
+            class="btn-submit"
+            [disabled]="isLoading()"
+          >
+            @if (isLoading()) {
+              <span class="spinner"></span>
+              <span>Iniciando sesión...</span>
+            } @else {
+              <span>Acceder y Sincronizar Carrito</span>
+            }
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+}

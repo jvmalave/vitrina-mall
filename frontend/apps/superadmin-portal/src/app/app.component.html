@@ -1,0 +1,226 @@
+<div
+  class="sa-layout-wrapper"
+  [class.sidebar-collapsed]="isSidebarCollapsed()"
+  data-testid="superadmin-shell"
+>
+  <!-- Backdrop translúcido para modo móvil (< 992px) -->
+  @if (isMobileDrawerOpen()) {
+    <div
+      class="sa-mobile-backdrop d-lg-none"
+      (click)="closeMobileDrawer()"
+      aria-hidden="true"
+    ></div>
+  }
+
+  <!-- Sidebar Lateral Colapsable -->
+  <aside
+    class="sa-sidebar"
+    [class.mobile-open]="isMobileDrawerOpen()"
+    aria-label="Navegación Principal SuperAdmin"
+  >
+    <!-- Cabecera de Marca («El Umbral Abierto») -->
+    <div class="sa-sidebar-header">
+      <a
+        routerLink="/dashboard"
+        class="brand-container"
+        (click)="closeMobileDrawer()"
+        data-testid="brand-logo-link"
+        [title]="isSidebarCollapsed() ? 'MallComunidades · SuperAdmin' : ''"
+      >
+        <svg
+          width="32"
+          height="32"
+          viewBox="0 0 32 32"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-label="Isotipo El Umbral Abierto"
+          class="flex-shrink-0"
+        >
+          <path
+            d="M6 27V14C6 8.47715 10.4772 4 16 4C21.5228 4 26 8.47715 26 14V27"
+            stroke="#FFFFFF"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <path
+            d="M11 27V15C11 12.2386 13.2386 10 16 10C18.7614 10 21 12.2386 21 15V27"
+            stroke="#FFFFFF"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+          <path
+            d="M11 23L21 16"
+            stroke="#D97706"
+            stroke-width="2.2"
+            stroke-linecap="round"
+          />
+        </svg>
+
+        @if (!isSidebarCollapsed()) {
+          <div class="brand-text-block">
+            <span class="brand-title">MallComunidades</span>
+            <span class="brand-descriptor">GOBERNANZA SAAS &amp; WORM</span>
+          </div>
+        }
+      </a>
+
+      <!-- Botón cerrar en móvil -->
+      <button
+        type="button"
+        class="btn btn-sm btn-light d-lg-none ms-auto"
+        (click)="closeMobileDrawer()"
+        aria-label="Cerrar menú lateral"
+      >
+        ✕
+      </button>
+    </div>
+
+    <!-- Navegación Vertical -->
+    <nav class="sa-sidebar-nav">
+      @if (!isSidebarCollapsed()) {
+        <div class="sa-nav-section-label">OPERACIONES Y GOBERNANZA</div>
+      }
+
+      <a
+        routerLink="/dashboard"
+        routerLinkActive="active-route"
+        class="sa-nav-item"
+        (click)="closeMobileDrawer()"
+        data-testid="nav-link-dashboard"
+        [title]="isSidebarCollapsed() ? 'Dashboard Ejecutivo (MRR/GMV)' : ''"
+      >
+        <span class="sa-nav-icon" aria-hidden="true">📊</span>
+        @if (!isSidebarCollapsed()) {
+          <span class="sa-nav-label">Dashboard Ejecutivo</span>
+        }
+      </a>
+
+      <a
+        routerLink="/provisioning"
+        routerLinkActive="active-route"
+        class="sa-nav-item"
+        (click)="closeMobileDrawer()"
+        data-testid="nav-link-provisioning"
+        [title]="isSidebarCollapsed() ? 'Comunidades y Aprovisionamiento' : ''"
+      >
+        <span class="sa-nav-icon" aria-hidden="true">🏛️</span>
+        @if (!isSidebarCollapsed()) {
+          <span class="sa-nav-label">Comunidades &amp; Tiendas</span>
+        }
+      </a>
+
+      <a
+        routerLink="/lifecycle"
+        routerLinkActive="active-route"
+        class="sa-nav-item"
+        (click)="closeMobileDrawer()"
+        data-testid="nav-link-lifecycle"
+        [title]="isSidebarCollapsed() ? 'Ciclo de Vida y Planes' : ''"
+      >
+        <span class="sa-nav-icon" aria-hidden="true">⚡</span>
+        @if (!isSidebarCollapsed()) {
+          <span class="sa-nav-label">Ciclo de Vida &amp; Planes</span>
+        }
+      </a>
+
+      @if (!isSidebarCollapsed()) {
+        <div class="sa-nav-section-label mt-3">CONTROL FINANCIERO Y SEGURIDAD</div>
+      }
+
+      <a
+        routerLink="/exchange-rates"
+        routerLinkActive="active-route"
+        class="sa-nav-item"
+        (click)="closeMobileDrawer()"
+        data-testid="nav-link-exchange-rates"
+        [title]="isSidebarCollapsed() ? 'Gobernanza Tasa Oficial BCV' : ''"
+      >
+        <span class="sa-nav-icon position-relative" aria-hidden="true">
+          💱
+          @if (isSidebarCollapsed() && api.hasActiveBcvAlert()) {
+            <span class="sa-collapsed-dot" title="Alerta BCV Activa"></span>
+          }
+        </span>
+        @if (!isSidebarCollapsed()) {
+          <span class="sa-nav-label">Tasa Oficial BCV</span>
+          @if (api.hasActiveBcvAlert()) {
+            <span class="badge bg-danger ms-auto">!</span>
+          }
+        }
+      </a>
+
+      <a
+        routerLink="/forensic-audit"
+        routerLinkActive="active-route"
+        class="sa-nav-item"
+        (click)="closeMobileDrawer()"
+        data-testid="nav-link-forensic"
+        [title]="isSidebarCollapsed() ? 'Auditoría Forense WORM' : ''"
+      >
+        <span class="sa-nav-icon" aria-hidden="true">🛡️</span>
+        @if (!isSidebarCollapsed()) {
+          <span class="sa-nav-label">Auditoría Forense WORM</span>
+        }
+      </a>
+    </nav>
+
+    <!-- Pie del Sidebar: Botón de Colapso en Escritorio -->
+    <div class="sa-sidebar-footer d-none d-lg-flex">
+      <button
+        type="button"
+        class="sa-collapse-btn"
+        (click)="toggleSidebar()"
+        data-testid="btn-toggle-sidebar"
+        [attr.aria-expanded]="!isSidebarCollapsed()"
+        [title]="isSidebarCollapsed() ? 'Expandir menú lateral' : 'Colapsar menú lateral'"
+      >
+        <span class="sa-collapse-icon">{{ isSidebarCollapsed() ? '»' : '«' }}</span>
+        @if (!isSidebarCollapsed()) {
+          <span>Colapsar panel</span>
+        }
+      </button>
+    </div>
+  </aside>
+
+  <!-- Contenedor Principal (Topbar + Contenido + Footer) -->
+  <div class="sa-main-container">
+    <header class="sa-topbar">
+      <div class="d-flex align-items-center gap-2">
+        <!-- Botón menú móvil -->
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm d-lg-none"
+          (click)="toggleMobileDrawer()"
+          aria-label="Abrir menú de navegación"
+        >
+          ☰
+        </button>
+
+        <span class="text-secondary small fw-medium d-none d-sm-inline">
+          Consola Central de Gobernanza Multi-Tenant
+        </span>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        <span class="sa-badge badge-worm">Sprint 7 · Bi-Nivel</span>
+        <span class="hash-pill d-none d-md-inline-block">GMT-4 Caracas / Core UTC</span>
+      </div>
+    </header>
+
+    <main class="sa-workspace flex-grow-1 py-3">
+      <router-outlet></router-outlet>
+    </main>
+
+    <footer class="sa-footer">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>
+          <strong>Vitrina Mall (Mall Digital)</strong> · Arquitectura Multi-Tenant Bi-Nivel
+          (<code>tenancy.communities</code> → <code>tenant_uuid</code>)
+        </span>
+        <span>
+          Política Forense Activa: <code>audit.trail_logs</code> (WORM SQLSTATE 42501 + HMAC-SHA256)
+        </span>
+      </div>
+    </footer>
+  </div>
+</div>

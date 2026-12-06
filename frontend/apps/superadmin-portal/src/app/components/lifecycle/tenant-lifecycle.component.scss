@@ -1,0 +1,104 @@
+/**
+ * Estilos encapsulados — TenantLifecycleComponent (US-E02-02)
+ * Adherido al Manual de Estilo Vitrina Mall (Efecto Galería de Arte y sobriedad institucional).
+ */
+
+.filter-toolbar {
+  background-color: #F8FAFC;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+}
+
+.lifecycle-table {
+  th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border-subtle);
+    padding-top: 0.7rem;
+    padding-bottom: 0.7rem;
+  }
+
+  td {
+    font-size: 0.875rem;
+    padding-top: 0.8rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+}
+
+.schema-tag {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  background-color: #F3F4F6;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+}
+
+.plan-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  background-color: var(--academy-surface);
+  color: var(--academy-text);
+  border: 1px solid rgba(217, 119, 6, 0.25);
+}
+
+/* Modal Institucional Reactivo Centrado */
+.sa-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.sa-modal-dialog {
+  background-color: var(--surface-card, #ffffff);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 560px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+.sa-modal-header {
+  padding: 1.1rem 1.5rem;
+  border-bottom: 1px solid var(--border-subtle, #e2e8f0);
+  background-color: #FAFAFA;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.sa-modal-body {
+  padding: 1.5rem;
+}
+
+.sa-modal-footer {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--border-subtle, #e2e8f0);
+  background-color: #FAFAFA;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}

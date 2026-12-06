@@ -1,0 +1,718 @@
+<section class="container-fluid py-3" data-testid="communities-provisioning-view">
+  <!-- Encabezado Principal -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <h2 class="h4 mb-1 brand-heading">
+        Gobernanza Bi-Nivel: Comunidades y Aprovisionamiento Atómico de Tiendas
+      </h2>
+      <p class="text-secondary mb-0 small">
+        Directorio de Comunidades Territoriales (Nivel 1 · <code>tenancy.communities</code>) y Tiendas Virtuales con esquema aislado <code>tenant_uuid</code> (Nivel 2 · RN-E02-01.1 &amp; RN-E02-01.2).
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary"
+        (click)="reloadInitialData()"
+        title="Sincronizar directorios"
+        data-testid="btn-sync-provisioning"
+      >
+        ↻ Sincronizar
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-dark"
+        (click)="openCommunityModal()"
+        data-testid="btn-open-community-modal"
+      >
+        + Nueva Comunidad Territorial
+      </button>
+      <button
+        type="button"
+        class="sa-btn-primary btn-sm"
+        (click)="openProvisionModal()"
+        data-testid="btn-open-provision-modal"
+      >
+        ⚡ Aprovisionar Nueva Tienda
+      </button>
+    </div>
+  </div>
+
+  <!-- Navegación por Pestañas Limpias (Nivel 1 vs Nivel 2) -->
+  <ul class="nav nav-tabs mb-4" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link fw-semibold"
+        [class.active]="activeTab() === 'tenants'"
+        (click)="setActiveTab('tenants')"
+        data-testid="tab-tenants"
+      >
+        🏪 Nivel 2 · Tiendas Virtuales Aprovisionadas
+        <span class="badge bg-dark text-white ms-1">{{ tenants().length }}</span>
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link fw-semibold"
+        [class.active]="activeTab() === 'communities'"
+        (click)="setActiveTab('communities')"
+        data-testid="tab-communities"
+      >
+        🏘️ Nivel 1 · Comunidades Territoriales
+        <span class="badge bg-secondary text-white ms-1">{{ communities().length }}</span>
+      </button>
+    </li>
+  </ul>
+
+  <!-- ========================================================================= -->
+  <!-- PESTAÑA NIVEL 2: Tiendas Virtuales Aprovisionadas (Ancho Completo)        -->
+  <!-- ========================================================================= -->
+  @if (activeTab() === 'tenants') {
+    <div class="sa-card">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+          <span class="section-subtitle d-block">Nivel 2 · Inquilinos Comerciales (CU-E02-01)</span>
+          <h3 class="h6 fw-semibold mb-0">
+            Tiendas Virtuales y Esquemas Aislados (<code>tenancy.tenants</code>)
+          </h3>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <select
+            class="form-select form-select-sm"
+            style="width: auto; min-width: 240px;"
+            [value]="selectedCommunityFilter() ?? ''"
+            (change)="onFilterTableByCommunity($event)"
+            data-testid="select-table-community-filter"
+          >
+            <option value="">Todas las comunidades ({{ tenants().length }})</option>
+            @for (comm of communities(); track comm.id) {
+              <option [value]="comm.id">{{ comm.name }} ({{ comm.domain }})</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table
+          class="table table-hover align-middle mb-0 community-list-table"
+          data-testid="provisioned-tenants-table"
+        >
+          <thead>
+            <tr>
+              <th>Comercio &amp; Esquema PostgreSQL</th>
+              <th>RIF</th>
+              <th>Comunidad</th>
+              <th>Subdominio Bi-Nivel (FQDN)</th>
+              <th>Plan</th>
+              <th class="text-center">Estado</th>
+              <th class="text-end">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (tenant of filteredTenantsForTable(); track tenant.id) {
+              <tr data-testid="provisioned-tenant-row">
+                <td>
+                  <div class="fw-semibold">{{ tenant.name }}</div>
+                  <div class="d-inline-flex align-items-center gap-1 mt-1">
+                    <span
+                      class="schema-pill"
+                      [title]="'Esquema completo: tenant_' + tenant.uuid"
+                    >
+                      tenant_{{ tenant.uuid.slice(0, 8) }}...
+                    </span>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-light border py-0 px-1"
+                      style="font-size: 0.72rem; line-height: 1.3;"
+                      (click)="copySchemaToClipboard(tenant.uuid)"
+                      [title]="'Copiar esquema: tenant_' + tenant.uuid"
+                    >
+                      {{ copiedUuid() === tenant.uuid ? '✅' : '📋' }}
+                    </button>
+                  </div>
+                </td>
+                <td class="small text-secondary fw-medium">
+                  {{ tenant.tax_id || '—' }}
+                </td>
+                <td>
+                  <span class="fw-medium">{{ tenant.community_name || 'El Encantado' }}</span>
+                </td>
+                <td>
+                  <a
+                    [href]="'http://' + (tenant.primary_domain || tenant.domain)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="hash-pill text-decoration-none"
+                  >
+                    {{ tenant.primary_domain || tenant.domain }} ↗
+                  </a>
+                </td>
+                <td>
+                  <span class="badge bg-light text-dark border">
+                    Nivel {{ tenant.plan_level || 1 }} · {{ tenant.plan_name || 'Básico' }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <span
+                    class="sa-badge"
+                    [ngClass]="tenant.status === 'active' ? 'badge-active' : 'badge-suspended'"
+                  >
+                    {{ tenant.status }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center"
+                    style="width: 32px; height: 32px;"
+                    (click)="openEditTenantModal(tenant)"
+                    title="Editar datos generales, fiscales o subdominio"
+                  >
+                    ✏️
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="text-center text-muted py-4">
+                  No existen tiendas aprovisionadas para la comunidad seleccionada.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- PESTAÑA NIVEL 1: Comunidades Territoriales (Ancho Completo)               -->
+  <!-- ========================================================================= -->
+  @if (activeTab() === 'communities') {
+    <div class="sa-card">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <span class="section-subtitle d-block">Nivel 1 · Territorio (CU-E02-00)</span>
+          <h3 class="h6 fw-semibold mb-0">Comunidades Activas en el Ecosistema</h3>
+        </div>
+        <span class="badge bg-light text-dark border">
+          Total: {{ communities().length }}
+        </span>
+      </div>
+
+      <div class="table-responsive">
+        <table
+          class="table table-hover align-middle mb-0 community-list-table"
+          data-testid="communities-table"
+        >
+          <thead>
+            <tr>
+              <th>Comunidad Territorial</th>
+              <th>Dominio Base</th>
+              <th class="text-center">Tiendas</th>
+              <th class="text-center">Estado</th>
+              <th class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (comm of communities(); track comm.id) {
+              <tr
+                [class.table-active]="selectedCommunityFilter() === comm.id"
+                data-testid="community-row"
+              >
+                <td>
+                  <div class="fw-semibold">{{ comm.name }}</div>
+                  <div class="small text-muted">
+                    {{ comm.city || 'Caracas' }}, {{ comm.state || 'Miranda' }}
+                  </div>
+                </td>
+                <td>
+                  <span class="hash-pill">{{ comm.domain }}</span>
+                </td>
+                <td class="text-center">
+                  <span class="badge bg-light text-dark border">
+                    {{ comm.tenants_count ?? countTenantsForCommunity(comm.id) }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <span
+                    class="sa-badge"
+                    [ngClass]="comm.status === 'active' ? 'badge-active' : 'badge-suspended'"
+                  >
+                    {{ comm.status }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <div class="d-inline-flex align-items-center gap-1">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-dark d-inline-flex align-items-center justify-content-center"
+                      style="width: 32px; height: 32px;"
+                      (click)="openProvisionModalForCommunity(comm.id)"
+                      title="Aprovisionar nueva tienda en esta comunidad"
+                      [attr.data-testid]="'btn-provision-in-comm-' + comm.id"
+                    >
+                      ➕
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center"
+                      style="width: 32px; height: 32px;"
+                      (click)="openEditCommunityModal(comm)"
+                      title="Editar datos territoriales de la comunidad"
+                      [attr.data-testid]="'btn-edit-comm-' + comm.id"
+                    >
+                      ✏️
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="text-center text-muted py-4">
+                  No hay comunidades registradas en el ecosistema.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 1: Registrar Nueva Comunidad Territorial (Nivel 1 · CU-E02-00)       -->
+  <!-- ========================================================================= -->
+  @if (isCommunityModalOpen()) {
+    <div
+      class="sa-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-community-title"
+      data-testid="modal-create-community"
+    >
+      <div class="sa-modal-dialog">
+        <div class="sa-modal-header">
+          <div>
+            <span class="section-subtitle d-block">Nivel 1 · Territorio · CU-E02-00</span>
+            <h3 id="modal-community-title" class="h5 fw-semibold mb-0">
+              Registrar Nueva Comunidad Territorial
+            </h3>
+          </div>
+          <button
+            type="button"
+            class="btn-close"
+            aria-label="Cerrar"
+            (click)="closeCommunityModal()"
+          ></button>
+        </div>
+
+        <form [formGroup]="communityForm" (ngSubmit)="onSubmitCommunity()" novalidate>
+          <div class="sa-modal-body">
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label class="form-label small fw-medium mb-1">Nombre de la Comunidad *</label>
+                <input
+                  type="text"
+                  class="form-control form-control-sm"
+                  formControlName="name"
+                  placeholder="Ej: Sebucán"
+                  (input)="onCommunityNameInput()"
+                />
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label class="form-label small fw-medium mb-1">Slug Identificador *</label>
+                <input
+                  type="text"
+                  class="form-control form-control-sm"
+                  formControlName="slug"
+                  placeholder="Ej: sebucan"
+                />
+              </div>
+
+              <div class="col-12">
+                <label class="form-label small fw-medium mb-1">Dominio Base de la Comunidad *</label>
+                <input
+                  type="text"
+                  class="form-control form-control-sm"
+                  formControlName="domain"
+                  placeholder="Ej: sebucan.mall.local"
+                />
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label class="form-label small fw-medium mb-1">Estado / Región *</label>
+                <input type="text" class="form-control form-control-sm" formControlName="state" />
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label class="form-label small fw-medium mb-1">Ciudad / Municipio *</label>
+                <input type="text" class="form-control form-control-sm" formControlName="city" />
+              </div>
+            </div>
+          </div>
+
+          <div class="sa-modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="closeCommunityModal()">
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              class="sa-btn-primary btn-sm"
+              [disabled]="communityForm.invalid || isSubmittingCommunity()"
+            >
+              {{ isSubmittingCommunity() ? 'Registrando...' : 'Crear Comunidad' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 2: Aprovisionar Nueva Tienda Virtual + Conciliación Inicial         -->
+  <!-- ========================================================================= -->
+  @if (isProvisionModalOpen()) {
+    <div
+      class="sa-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-provision-title"
+      data-testid="modal-provision-tenant"
+    >
+      <div class="sa-modal-dialog sa-modal-lg">
+        <div class="sa-modal-header">
+          <div>
+            <span class="section-subtitle d-block">Nivel 2 · Schema-per-Tenant · CU-E02-01</span>
+            <h3 id="modal-provision-title" class="h5 fw-semibold mb-0">
+              Aprovisionar Nueva Tienda Virtual y Esquema Aislado
+            </h3>
+          </div>
+          <button type="button" class="btn-close" (click)="closeProvisionModal()"></button>
+        </div>
+
+        <form [formGroup]="provisionForm" (ngSubmit)="onSubmitProvision()" novalidate>
+          <div class="sa-modal-body" style="max-height: 75vh; overflow-y: auto;">
+            @if (provisionErrorMessage()) {
+              <div class="alert alert-danger py-2 px-3 small mb-3">
+                {{ provisionErrorMessage() }}
+              </div>
+            }
+
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label class="form-label small fw-medium mb-1">1. Comunidad Territorial Asignada *</label>
+                <select
+                  class="form-select form-select-sm"
+                  formControlName="community_id"
+                  (change)="onFormSelectionChange()"
+                >
+                  @for (comm of communities(); track comm.id) {
+                    <option [ngValue]="comm.id">{{ comm.name }} ({{ comm.domain }})</option>
+                  }
+                </select>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label class="form-label small fw-medium mb-1">2. Plan de Suscripción Inicial *</label>
+                <select class="form-select form-select-sm" formControlName="plan_id">
+                  @for (plan of plans(); track plan.id) {
+                    <option [ngValue]="plan.id">
+                      Nivel {{ plan.level }} · {{ plan.name }} (USD {{ plan.monthly_price }}/mes)
+                    </option>
+                  }
+                </select>
+              </div>
+
+              <div class="col-12 col-md-7">
+                <label class="form-label small fw-medium mb-1">Razón Social / Nombre Comercial *</label>
+                <input
+                  type="text"
+                  class="form-control form-control-sm"
+                  formControlName="name"
+                  placeholder="Ej: Dulcería Dulce Bocado"
+                  (input)="onStoreNameInput()"
+                />
+              </div>
+
+              <div class="col-12 col-md-5">
+                <label class="form-label small fw-medium mb-1">RIF / Identificación Fiscal *</label>
+                <input
+                  type="text"
+                  class="form-control form-control-sm text-uppercase"
+                  formControlName="tax_id"
+                  placeholder="Ej: J-41234567-8"
+                />
+              </div>
+
+              <div class="col-12">
+                <label class="form-label small fw-medium mb-1">Subdominio Asignado (RFC 1123) *</label>
+                <div class="input-group input-group-sm">
+                  <input
+                    type="text"
+                    class="form-control form-control-sm text-lowercase"
+                    formControlName="subdomain"
+                    placeholder="ej: dulcebocado"
+                    (input)="onSubdomainInput()"
+                  />
+                  <span class="input-group-text">.{{ selectedCommunityDomain() }}</span>
+                </div>
+              </div>
+
+              <div class="col-12 col-md-4">
+                <label class="form-label small fw-medium mb-1">Nombre del Propietario (Owner) *</label>
+                <input type="text" class="form-control form-control-sm" formControlName="owner_name" />
+              </div>
+
+              <div class="col-12 col-md-4">
+                <label class="form-label small fw-medium mb-1">Correo Electrónico (Owner) *</label>
+                <input type="email" class="form-control form-control-sm" formControlName="owner_email" />
+              </div>
+
+              <div class="col-12 col-md-4">
+                <label class="form-label small fw-medium mb-1">Contraseña Inicial (6-10 chars) *</label>
+                <div class="input-group input-group-sm">
+                  <input
+                    [type]="showOwnerPassword() ? 'text' : 'password'"
+                    class="form-control form-control-sm"
+                    formControlName="owner_password"
+                    maxlength="10"
+                    placeholder="Ej. Teque2026*"
+                  />
+                  <button
+                    type="button"
+                    class="btn btn-outline-secondary"
+                    (click)="toggleOwnerPasswordVisibility()"
+                    tabindex="-1"
+                  >
+                    {{ showOwnerPassword() ? '🙈' : '👁️' }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Conciliación de Ingreso Inicial de Suscripción -->
+              <div class="col-12">
+                <div class="p-3 rounded-3 border bg-light">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-semibold text-dark">
+                      💳 Registro Contable del Primer Ingreso (Suscripción Inicial)
+                    </span>
+                    <span class="badge bg-dark text-white">
+                      Total Inicial: USD {{ getEstimatedProvisionTotalUsd() }}
+                    </span>
+                  </div>
+                  <div class="row g-2">
+                    <div class="col-12 col-md-3">
+                      <label class="form-label small mb-1">Período Pagado *</label>
+                      <select class="form-select form-select-sm" formControlName="months">
+                        <option [ngValue]="1">1 Mes</option>
+                        <option [ngValue]="3">3 Meses</option>
+                        <option [ngValue]="6">6 Meses</option>
+                        <option [ngValue]="12">12 Meses</option>
+                      </select>
+                    </div>
+                    <div class="col-12 col-md-5">
+                      <label class="form-label small mb-1">Método de Pago *</label>
+                      <select class="form-select form-select-sm" formControlName="payment_method">
+                        <option value="Transferencia Bancaria / Pago Móvil">Transferencia / Pago Móvil</option>
+                        <option value="Zelle / Transferencia USD">Zelle / Transferencia USD</option>
+                        <option value="PayPal Corporativo">PayPal Corporativo</option>
+                        <option value="Efectivo Taquilla Administración">Efectivo Taquilla</option>
+                      </select>
+                    </div>
+                    <div class="col-12 col-md-4">
+                      <label class="form-label small mb-1">Nro. Referencia *</label>
+                      <input
+                        type="text"
+                        class="form-control form-control-sm"
+                        formControlName="payment_reference"
+                        placeholder="Ej. REF-0019283"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sa-modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="closeProvisionModal()">
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              class="sa-btn-primary btn-sm"
+              [disabled]="provisionForm.invalid || isProvisioningTenant()"
+            >
+              {{ isProvisioningTenant() ? 'Aprovisionando...' : '⚡ Aprovisionar Tienda e Ingreso' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 3: Editar Comunidad Territorial (Nivel 1)                           -->
+  <!-- ========================================================================= -->
+  @if (isEditCommunityModalOpen() && editingCommunity(); as comm) {
+    <div class="sa-modal-backdrop" role="dialog" aria-modal="true">
+      <div class="sa-modal-dialog">
+        <div class="sa-modal-header">
+          <div>
+            <span class="section-subtitle d-block">Nivel 1 · Gobernanza Territorial</span>
+            <h3 class="h5 fw-semibold mb-0">Editar Comunidad: {{ comm.name }}</h3>
+          </div>
+          <button type="button" class="btn-close" (click)="closeEditCommunityModal()"></button>
+        </div>
+
+        <form [formGroup]="editCommunityForm" (ngSubmit)="onSubmitEditCommunity()" novalidate>
+          <div class="sa-modal-body">
+            <div class="row g-3">
+              <div class="col-12 col-md-8">
+                <label class="form-label small fw-medium mb-1">Nombre de la Comunidad *</label>
+                <input type="text" class="form-control form-control-sm" formControlName="name" />
+              </div>
+
+              <div class="col-12 col-md-4">
+                <label class="form-label small fw-medium mb-1">Estado Operativo *</label>
+                <select class="form-select form-select-sm" formControlName="status">
+                  <option value="active">Activa (active)</option>
+                  <option value="inactive">Inactiva (inactive)</option>
+                </select>
+              </div>
+
+              <div class="col-12">
+                <label class="form-label small fw-medium mb-1">Dominio Base Territorial</label>
+                <input
+                  type="text"
+                  class="form-control form-control-sm"
+                  formControlName="domain"
+                  [readonly]="countTenantsForCommunity(comm.id) > 0"
+                />
+                @if (countTenantsForCommunity(comm.id) > 0) {
+                  <small class="text-muted d-block mt-1">
+                    🔒 Protegido: esta comunidad ya posee {{ countTenantsForCommunity(comm.id) }} tienda(s) aprovisionada(s).
+                  </small>
+                }
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label class="form-label small fw-medium mb-1">Estado / Región *</label>
+                <input type="text" class="form-control form-control-sm" formControlName="state" />
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label class="form-label small fw-medium mb-1">Ciudad / Municipio *</label>
+                <input type="text" class="form-control form-control-sm" formControlName="city" />
+              </div>
+            </div>
+          </div>
+
+          <div class="sa-modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="closeEditCommunityModal()">
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              class="sa-btn-primary btn-sm"
+              [disabled]="editCommunityForm.invalid || isSubmittingEditCommunity()"
+            >
+              {{ isSubmittingEditCommunity() ? 'Guardando...' : 'Guardar Cambios' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 4: Editar Datos Generales, Fiscales y Subdominio de Tienda (Nivel 2)-->
+  <!-- ========================================================================= -->
+  @if (isEditTenantModalOpen() && editingTenant(); as tenant) {
+    <div class="sa-modal-backdrop" role="dialog" aria-modal="true">
+      <div class="sa-modal-dialog">
+        <div class="sa-modal-header">
+          <div>
+            <span class="section-subtitle d-block">Nivel 2 · Esquema tenant_{{ tenant.uuid }}</span>
+            <h3 class="h5 fw-semibold mb-0">Editar Tienda Virtual: {{ tenant.name }}</h3>
+          </div>
+          <button type="button" class="btn-close" (click)="closeEditTenantModal()"></button>
+        </div>
+
+        <form [formGroup]="editTenantForm" (ngSubmit)="onSubmitEditTenant()" novalidate>
+          <div class="sa-modal-body">
+            <div class="row g-3">
+              <div class="col-12 col-md-7">
+                <label class="form-label small fw-medium mb-1">Razón Social / Nombre Comercial *</label>
+                <input type="text" class="form-control form-control-sm" formControlName="name" />
+              </div>
+
+              <div class="col-12 col-md-5">
+                <label class="form-label small fw-medium mb-1">RIF / Identificación Fiscal *</label>
+                <input type="text" class="form-control form-control-sm text-uppercase" formControlName="tax_id" />
+              </div>
+
+              <div class="col-12">
+                <div class="p-3 rounded-3 border bg-light">
+                  <div class="form-check form-switch mb-2">
+                    <input
+                      id="switch-reassign-subdomain"
+                      class="form-check-input"
+                      type="checkbox"
+                      [checked]="reassignSubdomainEnabled()"
+                      (change)="toggleReassignSubdomain($any($event.target).checked)"
+                    />
+                    <label class="form-check-label small fw-semibold" for="switch-reassign-subdomain">
+                      Habilitar Reasignación Técnica de Subdominio (FQDN)
+                    </label>
+                  </div>
+
+                  @if (!reassignSubdomainEnabled()) {
+                    <p class="small text-secondary mb-0">
+                      Subdominio actual: <code>{{ tenant.primary_domain || tenant.domain }}</code>.
+                      Se mantiene bloqueado por defecto para preservar enlaces PWA y enrutamiento activo.
+                    </p>
+                  } @else {
+                    <div class="alert alert-warning py-2 px-3 small mb-2">
+                      ⚠️ <strong>Atención Técnica:</strong> Al cambiar el subdominio se invalidará atómicamente la llave anterior en Redis y se hidratará el nuevo FQDN.
+                    </div>
+                    <div class="input-group input-group-sm">
+                      <input
+                        type="text"
+                        class="form-control form-control-sm text-lowercase"
+                        formControlName="subdomain"
+                        placeholder="nuevo-subdominio"
+                      />
+                      <span class="input-group-text">
+                        .{{ resolveEditingTenantBaseDomain(tenant) }}
+                      </span>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sa-modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="closeEditTenantModal()">
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              class="sa-btn-primary btn-sm"
+              [disabled]="editTenantForm.invalid || isSubmittingEditTenant()"
+            >
+              {{ isSubmittingEditTenant() ? 'Sincronizando...' : 'Actualizar Tienda' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</section>

@@ -1,0 +1,35 @@
+# Entornos y credenciales sensibles
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencias
+/vendor/
+/backend/vendor/
+node_modules/
+/frontend/node_modules/
+
+# Artefactos compilados y caché
+/frontend/dist/
+/frontend/.nx/
+/frontend/.angular/
+/backend/bootstrap/cache/*.php
+/backend/storage/framework/cache/*
+/backend/storage/framework/sessions/*
+/backend/storage/framework/views/*
+/backend/storage/logs/*.log
+/backend/public/storage
+/backend/public/hot
+
+# Archivos privados y medios subidos por inquilinos
+/backend/storage/app/tenants/*
+/backend/storage/app/public/tenants/*
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

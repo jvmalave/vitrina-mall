@@ -1,0 +1,22 @@
+:host {
+  display: block;
+  background-color: var(--surface-ground, #fafafa);
+  width: 100%;
+  min-height: 100vh;
+}
+
+.login-container {
+  padding: 1.5rem;
+}
+
+.login-card {
+  max-width: 440px;
+  width: 100%;
+  background: var(--surface-card, #ffffff);
+  border: 1px solid var(--border-subtle, #e5e7eb);
+}
+
+.login-brand {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  letter-spacing: -0.02em;
+}

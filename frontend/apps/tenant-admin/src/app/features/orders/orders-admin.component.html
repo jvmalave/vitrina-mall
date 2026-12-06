@@ -1,0 +1,364 @@
+<div class="orders-admin-page position-relative p-4 bg-light min-vh-100">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h2 class="fw-bold text-dark mb-1">Gestión y Verificación de Pedidos</h2>
+      <p class="text-muted small mb-0">Inspección de comprobantes bancarios, liquidación manual de Pago Móvil y control de órdenes.</p>
+    </div>
+    <div class="btn-group shadow-sm">
+      <button type="button" class="btn btn-sm" [class.btn-primary]="filterStatus() === ''" [class.btn-outline-secondary]="filterStatus() !== ''" (click)="onFilterChange('')">Todos</button>
+      <button type="button" class="btn btn-sm" [class.btn-primary]="filterStatus() === 'pending'" [class.btn-outline-secondary]="filterStatus() !== 'pending'" (click)="onFilterChange('pending')">Pendientes</button>
+      <button type="button" class="btn btn-sm" [class.btn-primary]="filterStatus() === 'paid'" [class.btn-outline-secondary]="filterStatus() !== 'paid'" (click)="onFilterChange('paid')">Pagados</button>
+      <button type="button" class="btn btn-sm" [class.btn-primary]="filterStatus() === 'rejected'" [class.btn-outline-secondary]="filterStatus() !== 'rejected'" (click)="onFilterChange('rejected')">Rechazados</button>
+    </div>
+  </div>
+
+  <!-- Tabla de Órdenes -->
+  <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+    <div class="table-responsive">
+      <table class="table align-middle table-hover mb-0">
+        <thead class="table-light text-muted small text-uppercase">
+          <tr>
+            <th class="ps-4"># ORDEN</th>
+            <th>FECHA</th>
+            <th>CLIENTE</th>
+            <th>MÉTODO</th>
+            <th>DATOS PAGO MÓVIL / COMPROBANTE</th>
+            <th>TOTAL</th>
+            <th>ESTADO</th>
+            <th class="text-end pe-4">ACCIONES</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (order of orderService.orders(); track order.id) {
+            <tr>
+              <!-- Enlace interactivo con cursor pointer y estilo explícito -->
+              <td class="ps-4">
+                <button
+                  type="button"
+                  class="btn btn-link p-0 text-decoration-none fw-bold text-dark font-monospace text-start"
+                  (click)="openOrderDetail(order)"
+                  title="Ver detalle del pedido"
+                >
+                  #{{ order.id }}
+                </button>
+              </td>
+              <td class="small text-muted">{{ order.created_at | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td>
+                <div class="fw-semibold text-dark">{{ order.customer_name }}</div>
+                <div class="text-muted small">{{ order.customer_email }}</div>
+                @if (order.customer_phone) {
+                  <div class="text-muted small font-monospace">{{ order.customer_phone }}</div>
+                }
+              </td>
+              <td>
+                <span class="badge rounded-pill bg-light text-dark border px-2 py-1">
+                  {{ order.payment_method === 'pago_movil' ? 'Pago Móvil' : 'Stripe (Pro)' }}
+                </span>
+              </td>
+              <td>
+                @if (order.payment_method === 'pago_movil' && order.pago_movil) {
+                  <div class="small">
+                    <div><strong>Ref:</strong> <span class="font-monospace">{{ order.pago_movil.reference }}</span></div>
+                    <div><strong>Banco:</strong> {{ order.pago_movil.bank_code }} | <strong>CI:</strong> {{ order.pago_movil.id_number }}</div>
+                    @if (order.pago_movil.receipt_url) {
+                      <button
+                        type="button"
+                        class="btn btn-link btn-sm p-0 text-decoration-none mt-1 d-inline-flex align-items-center gap-1 text-primary fw-semibold"
+                        (click)="openReceiptModal(order.pago_movil.receipt_url)"
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                          <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                        Ver Capture Bancario
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  <span class="text-muted small">Automatizado vía Pasarela</span>
+                }
+              </td>
+              <td class="fw-bold font-monospace text-dark">${{ order.grand_total }}</td>
+              <td>
+                <span
+                  class="badge px-2 py-1"
+                  [class.bg-warning]="order.status === 'pending'"
+                  [class.text-dark]="order.status === 'pending'"
+                  [class.bg-success]="order.status === 'paid'"
+                  [class.bg-danger]="order.status === 'rejected'"
+                >
+                  {{ order.status | uppercase }}
+                </span>
+              </td>
+              <td class="text-end pe-4">
+                @if (order.status === 'pending') {
+                  <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-success text-white px-3" (click)="onApprovePayment(order)">Aprobar</button>
+                    <button type="button" class="btn btn-outline-danger px-3" (click)="onRejectPayment(order)">Rechazar</button>
+                  </div>
+                } @else {
+                  <span class="text-muted small fst-italic">Procesada</span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="text-center py-5 text-muted">
+                No hay pedidos registrados en este momento.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MODAL 1: DETALLE DEL PEDIDO (Estilos en línea fijos con z-index superior) -->
+  @if (selectedOrderDetail()) {
+    <div
+      class="d-flex align-items-center justify-content-center p-3"
+      style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(15, 23, 42, 0.75); z-index: 10000; overflow-y: auto;"
+      (click)="closeOrderDetail()"
+    >
+      <div
+        class="bg-white rounded-4 shadow-lg overflow-hidden my-auto border"
+        style="width: 100%; max-width: 820px; max-height: 90vh; display: flex; flex-direction: column;"
+        (click)="$event.stopPropagation()"
+      >
+        <!-- Cabecera -->
+        <div class="d-flex justify-content-between align-items-center bg-light px-4 py-3 border-bottom">
+          <div>
+            <h5 class="fw-bold mb-0 text-dark">Detalle del Pedido</h5>
+            <span class="font-monospace text-muted small">#{{ selectedOrderDetail()?.id }}</span>
+          </div>
+          <button type="button" class="btn-close" (click)="closeOrderDetail()"></button>
+        </div>
+
+        <!-- Contenido -->
+        <div class="px-4 py-3" style="overflow-y: auto;">
+          <div class="row g-3 mb-4">
+            <div class="col-md-6">
+              <div class="p-3 bg-light rounded-3 border">
+                <h6 class="fw-bold mb-2 text-dark small text-uppercase">Información del Cliente</h6>
+                <div class="fw-semibold text-dark">{{ selectedOrderDetail()?.customer_name }}</div>
+                <div class="text-muted small">{{ selectedOrderDetail()?.customer_email }}</div>
+                @if (selectedOrderDetail()?.customer_phone) {
+                  <div class="text-muted small font-monospace">{{ selectedOrderDetail()?.customer_phone }}</div>
+                }
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="p-3 bg-light rounded-3 border">
+                <h6 class="fw-bold mb-2 text-dark small text-uppercase">Información del Pago</h6>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="text-muted small">Método:</span>
+                  <span class="badge border bg-white text-dark">
+                    {{ selectedOrderDetail()?.payment_method === 'pago_movil' ? 'Pago Móvil (Single)' : 'Stripe (Pro)' }}
+                  </span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="text-muted small">Estado:</span>
+                  <span
+                    class="badge"
+                    [class.bg-warning]="selectedOrderDetail()?.status === 'pending'"
+                    [class.text-dark]="selectedOrderDetail()?.status === 'pending'"
+                    [class.bg-success]="selectedOrderDetail()?.status === 'paid'"
+                    [class.bg-danger]="selectedOrderDetail()?.status === 'rejected'"
+                  >
+                    {{ selectedOrderDetail()?.status | uppercase }}
+                  </span>
+                </div>
+                @if (selectedOrderDetail()?.pago_movil?.reference) {
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted small">Ref. Bancaria:</span>
+                    <span class="fw-semibold small font-monospace text-dark">{{ selectedOrderDetail()?.pago_movil?.reference }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- Artículos -->
+          <h6 class="fw-bold mb-2 text-dark small text-uppercase">Artículos Solicitados</h6>
+          <div class="table-responsive border rounded-3 mb-4">
+            <table class="table align-middle mb-0">
+              <thead class="table-light small">
+                <tr>
+                  <th>PRODUCTO / SKU</th>
+                  <th class="text-center">CANTIDAD</th>
+                  <th class="text-end">PRECIO UNITARIO</th>
+                  <th class="text-end pe-3">SUBTOTAL</th>
+                </tr>
+              </thead>
+              <tbody class="small">
+                @for (item of selectedOrderDetail()?.items; track item.id || item.sku) {
+                  <tr>
+                    <td>
+                      <div class="fw-semibold text-dark">{{ item.product_name }}</div>
+                      <div class="text-muted font-monospace small">SKU: {{ item.sku }}</div>
+                    </td>
+                    <td class="text-center">{{ item.quantity }}</td>
+                    <td class="text-end">${{ item.unit_price }}</td>
+                    <td class="text-end pe-3 fw-bold">${{ item.line_subtotal || (item.unit_price * item.quantity) }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="4" class="text-center py-3 text-muted">No se registran líneas en este pedido.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Resumen -->
+          <!-- <div class="row justify-content-end">
+            <div class="col-md-6 col-lg-5">
+              <div class="d-flex justify-content-between mb-1 small">
+                <span class="text-muted">Subtotal:</span>
+                <span class="fw-semibold text-dark">${{ selectedOrderDetail()?.subtotal }}</span>
+              </div>
+              <div class="d-flex justify-content-between mb-2 small">
+                <span class="text-muted">Impuestos (IVA):</span>
+                <span class="fw-semibold text-dark">${{ selectedOrderDetail()?.tax_amount }}</span>
+              </div>
+              <div class="d-flex justify-content-between pt-2 border-top">
+                <span class="fw-bold text-dark">Total a Cobrar:</span>
+                <span class="fw-bold fs-5 text-primary">${{ selectedOrderDetail()?.grand_total }}</span>
+              </div>
+            </div>
+          </div> -->
+          <!-- Resumen Financiero -->
+          <div class="row justify-content-end">
+          <div class="col-md-6 col-lg-5">
+            <div class="d-flex justify-content-between mb-1 small">
+              <span class="text-muted">Subtotal:</span>
+              <span class="fw-semibold text-dark">${{ selectedOrderDetail()?.subtotal }}</span>
+            </div>
+
+            <!-- Descuento por Cupón (evaluando discount_amount o discount_total) -->
+            @if (
+              (selectedOrderDetail()?.discount_amount && selectedOrderDetail()?.discount_amount !== '0.0000' && selectedOrderDetail()?.discount_amount !== 0) ||
+              (selectedOrderDetail()?.discount_total && selectedOrderDetail()?.discount_total !== '0.0000' && selectedOrderDetail()?.discount_total !== 0)
+            ) {
+              <div class="d-flex justify-content-between mb-1 small text-success fw-semibold">
+                <span>
+                  Descuento @if (selectedOrderDetail()?.coupon_code) { (Cupón: {{ selectedOrderDetail()?.coupon_code }}) }:
+                </span>
+                <span>-${{ selectedOrderDetail()?.discount_amount || selectedOrderDetail()?.discount_total }}</span>
+              </div>
+            }
+
+            <div class="d-flex justify-content-between mb-2 small">
+              <span class="text-muted">Impuestos (IVA 16%):</span>
+              <span class="fw-semibold text-dark">${{ selectedOrderDetail()?.tax_amount }}</span>
+            </div>
+            <div class="d-flex justify-content-between pt-2 border-top">
+              <span class="fw-bold text-dark">Total a Cobrar:</span>
+              <span class="fw-bold fs-5 text-primary">${{ selectedOrderDetail()?.grand_total }}</span>
+            </div>
+          </div>
+          </div> 
+          <!-- Auditoría de Notificaciones Multicanal (US-E08-03) -->
+          <div class="mt-4 pt-3 border-top">
+            <h6 class="fw-bold mb-2 text-dark small text-uppercase">Auditoría de Notificaciones Multicanal</h6>
+            <div class="table-responsive border rounded-3">
+              <table class="table table-sm align-middle mb-0">
+                <thead class="table-light small">
+                  <tr>
+                    <th class="ps-3">CANAL</th>
+                    <th>DESTINATARIO</th>
+                    <th>ID EXTERNO / WAMID</th>
+                    <th>ESTADO</th>
+                    <th class="pe-3 text-end">FECHA (UTC)</th>
+                  </tr>
+                </thead>
+                <tbody class="small">
+                  @for (log of selectedOrderDetail()?.notification_logs; track log.id) {
+                    <tr>
+                      <td class="ps-3 fw-semibold">
+                        {{ log.channel === 'email' ? 'Correo + Factura PDF' : 'WhatsApp Cloud API' }}
+                      </td>
+                      <td class="font-monospace">{{ log.recipient }}</td>
+                      <td class="font-monospace text-muted">{{ log.external_message_id || 'N/A' }}</td>
+                      <td>
+                        <span
+                          class="badge"
+                          [class.bg-success]="log.status === 'sent'"
+                          [class.bg-danger]="log.status === 'failed'"
+                        >
+                          {{ log.status | uppercase }}
+                        </span>
+                      </td>
+                      <td class="pe-3 text-end text-muted">{{ log.sent_at | date:'dd/MM/yyyy HH:mm:ss':'UTC' }}</td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="5" class="text-center py-2 text-muted">
+                        Sin notificaciones registradas aún (pendiente de pago o en proceso en Redis).
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="d-flex justify-content-between align-items-center bg-light px-4 py-3 border-top">
+          @if (selectedOrderDetail()?.pago_movil?.receipt_url) {
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
+              (click)="openReceiptModal(selectedOrderDetail()?.pago_movil?.receipt_url)"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              Ver Capture Bancario
+            </button>
+          } @else {
+            <div></div>
+          }
+          <button type="button" class="btn btn-secondary btn-sm px-4" (click)="closeOrderDetail()">
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- MODAL 2: PREVISUALIZACIÓN DE COMPROBANTE BANCARIO -->
+  @if (previewReceiptUrl()) {
+    <div
+      class="d-flex align-items-center justify-content-center p-3"
+      style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(15, 23, 42, 0.8); z-index: 10010; overflow-y: auto;"
+      (click)="closeReceiptModal()"
+    >
+      <div
+        class="bg-white rounded-4 shadow-lg overflow-hidden my-auto border"
+        style="width: 100%; max-width: 650px;"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="d-flex justify-content-between align-items-center bg-light px-4 py-3 border-bottom">
+          <h5 class="fw-bold mb-0 text-dark">Comprobante de Pago Bancario</h5>
+          <button type="button" class="btn-close" (click)="closeReceiptModal()"></button>
+        </div>
+        <div class="p-4 text-center bg-dark">
+          <img
+            [src]="previewReceiptUrl()"
+            alt="Capture Bancario"
+            class="img-fluid rounded-3 shadow-sm"
+            style="max-height: 65vh; object-fit: contain;"
+          />
+        </div>
+        <div class="d-flex justify-content-end bg-light px-4 py-3 border-top">
+          <button type="button" class="btn btn-secondary btn-sm px-4" (click)="closeReceiptModal()">
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

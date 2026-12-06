@@ -1,0 +1,282 @@
+<div class="container-fluid py-4">
+  <div class="row mb-4">
+    <div class="col-12">
+      <h1 class="h3 font-weight-bold text-gray-900 mb-1">Motor de Promociones y Cupones</h1>
+      <p class="text-muted small mb-0">Parametrización de beneficios comerciales locales con segmentación granular para la tienda.</p>
+    </div>
+  </div>
+
+  <div class="row">
+    <!-- Formulario de Creación -->
+    <div class="col-lg-5 mb-4">
+      <div class="card border-0 shadow-sm rounded-lg">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h6 font-weight-bold text-gray-800 mb-0">Nuevo Cupón de Descuento</h2>
+        </div>
+        <div class="card-body p-4">
+          <form [formGroup]="couponForm" (ngSubmit)="onSubmit()">
+            <!-- Código Alfanumérico -->
+            <div class="form-group mb-3">
+              <label class="form-label text-dark font-weight-semibold small" for="couponCode">Código Promocional *</label>
+              <input
+                id="couponCode"
+                type="text"
+                class="form-control text-uppercase"
+                placeholder="EJ: PROMO10"
+                formControlName="code"
+                [class.is-invalid]="couponForm.get('code')?.touched && couponForm.get('code')?.invalid"
+              />
+              <div class="invalid-feedback small">El código es requerido (entre 3 y 50 caracteres alfanuméricos).</div>
+            </div>
+
+            <!-- Tipo y Valor del Descuento -->
+            <div class="row">
+              <div class="col-md-6 form-group mb-3">
+                <label class="form-label text-dark font-weight-semibold small" for="couponType">Tipo *</label>
+                <select id="couponType" class="form-select" formControlName="type">
+                  <option value="percentage">Porcentaje (%)</option>
+                  <option value="fixed_amount">Monto Fijo ($)</option>
+                </select>
+              </div>
+              <div class="col-md-6 form-group mb-3">
+                <label class="form-label text-dark font-weight-semibold small" for="couponValue">
+                  Valor {{ couponForm.get('type')?.value === 'percentage' ? '(%)' : '($)' }} *
+                </label>
+                <input
+                  id="couponValue"
+                  type="number"
+                  step="0.01"
+                  class="form-control"
+                  formControlName="value"
+                  [class.is-invalid]="couponForm.get('value')?.touched && couponForm.get('value')?.invalid"
+                />
+                <div class="invalid-feedback small">Valor numérico fuera de rango permitido.</div>
+              </div>
+            </div>
+
+            <!-- Ámbito de Aplicación (US-E07-01.B) -->
+            <div class="form-group mb-3">
+              <label class="form-label text-dark font-weight-semibold small" for="couponScope">Ámbito de Aplicación *</label>
+              <select id="couponScope" class="form-select" formControlName="scope">
+                <option value="ALL">Toda la Tienda (Global)</option>
+                <option value="CATEGORIES">Categorías Específicas</option>
+                <option value="PRODUCTS">Productos Específicos</option>
+              </select>
+            </div>
+
+            <!-- Selector Multiselección de Categorías Condicional -->
+            <div *ngIf="couponForm.get('scope')?.value === 'CATEGORIES'" class="form-group mb-3">
+              <label class="form-label text-dark font-weight-semibold small" for="couponCategories">
+                Seleccione las Categorías Elegibles *
+              </label>
+              <select
+                id="couponCategories"
+                multiple
+                class="form-select multi-select"
+                (change)="onCategorySelectionChange($event)"
+                [class.is-invalid]="couponForm.get('category_ids')?.touched && couponForm.get('category_ids')?.invalid"
+              >
+                <option *ngFor="let cat of categories()" [value]="cat.id">
+                  {{ cat.name }}
+                </option>
+              </select>
+              <div class="form-text small text-muted">Mantenga presionado Ctrl (o Cmd) para seleccionar múltiples categorías.</div>
+              <div class="invalid-feedback small">Debe seleccionar al menos una categoría.</div>
+            </div>
+
+            <!-- Selector Multiselección de Productos Condicional -->
+            <div *ngIf="couponForm.get('scope')?.value === 'PRODUCTS'" class="form-group mb-3">
+              <label class="form-label text-dark font-weight-semibold small" for="couponProducts">
+                Seleccione los Productos Elegibles *
+              </label>
+              <select
+                id="couponProducts"
+                multiple
+                class="form-select multi-select"
+                (change)="onProductSelectionChange($event)"
+                [class.is-invalid]="couponForm.get('product_ids')?.touched && couponForm.get('product_ids')?.invalid"
+              >
+                <option *ngFor="let prod of products()" [value]="prod.id">
+                  {{ prod.name }} (Base: ${{ prod.base_price ?? prod.basePrice }})
+                </option>
+              </select>
+              <div class="form-text small text-muted">Mantenga presionado Ctrl (o Cmd) para seleccionar múltiples productos.</div>
+              <div class="invalid-feedback small">Debe seleccionar al menos un producto.</div>
+            </div>
+
+            <!-- Compra Mínima y Límites -->
+            <div class="row">
+              <div class="col-md-6 form-group mb-3">
+                <label class="form-label text-dark font-weight-semibold small" for="minPurchase">Compra Mínima ($)</label>
+                <input id="minPurchase" type="number" step="0.01" class="form-control" formControlName="min_purchase_amount" />
+              </div>
+              <div class="col-md-6 form-group mb-3">
+                <label class="form-label text-dark font-weight-semibold small" for="usageGlobal">Límite Global</label>
+                <input id="usageGlobal" type="number" class="form-control" placeholder="Ilimitado" formControlName="usage_limit_global" />
+              </div>
+            </div>
+
+            <!-- Límites por Cliente -->
+            <div class="form-group mb-3">
+              <label class="form-label text-dark font-weight-semibold small" for="usagePerUser">Usos por Cliente *</label>
+              <input id="usagePerUser" type="number" class="form-control" formControlName="usage_limit_per_user" />
+            </div>
+
+            <!-- Fechas de Vigencia -->
+            <div class="row">
+              <div class="col-md-6 form-group mb-3">
+                <label class="form-label text-dark font-weight-semibold small" for="startsAt">Inicia (Opcional)</label>
+                <input id="startsAt" type="datetime-local" class="form-control" formControlName="starts_at" />
+              </div>
+              <div class="col-md-6 form-group mb-3">
+                <label class="form-label text-dark font-weight-semibold small" for="expiresAt">Expira (Obligatorio) *</label>
+                <input
+                  id="expiresAt"
+                  type="datetime-local"
+                  class="form-control"
+                  formControlName="expires_at"
+                  [class.is-invalid]="couponForm.get('expires_at')?.touched && couponForm.get('expires_at')?.invalid"
+                />
+                <div class="invalid-feedback small">La fecha de vencimiento debe ser futura.</div>
+              </div>
+            </div>
+
+            <!-- Regla de Exclusión de Ofertas Flash (No Acumulación) -->
+            <div class="form-check form-switch mb-4">
+              <input
+                id="excludeFlash"
+                type="checkbox"
+                class="form-check-input"
+                formControlName="exclude_flash_items"
+              />
+              <label class="form-check-label text-dark small font-weight-semibold" for="excludeFlash">
+                Excluir variantes con Oferta Flash activa (No acumulable)
+              </label>
+            </div>
+
+            <!-- Botones de Acción -->
+            <div class="d-flex justify-content-end gap-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm" (click)="resetForm()" [disabled]="couponService.loading()">
+                Limpiar
+              </button>
+              <button type="submit" class="btn btn-dark btn-sm px-3" [disabled]="couponService.loading()">
+                <span *ngIf="couponService.loading()" class="spinner-border spinner-border-sm me-1" role="status"></span>
+                {{ couponService.loading() ? 'Guardando...' : 'Crear Cupón' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabla Reactiva de Cupones Emitidos -->
+  
+    <!-- Columna Derecha: Cupones Registrados de la Tienda -->
+    <div class="col-lg-7">
+      <div class="card p-3 shadow-sm border-0">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="d-flex align-items-center gap-2">
+            <h5 class="mb-0 fw-bold">Cupones Registrados</h5>
+            <span class="badge bg-secondary">Total: {{ couponService.coupons().length }}</span>
+          </div>
+
+          <!-- Botón de Revocación Masiva -->
+          @if (hasSelection()) {
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-danger d-flex align-items-center gap-1 shadow-sm"
+              (click)="onBulkRevoke()"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+              </svg>
+              Revocar Seleccionados ({{ selectedCouponIds().size }})
+            </button>
+          }
+        </div>
+
+        @if (couponService.coupons().length === 0) {
+          <div class="alert alert-light text-center border py-4">
+            No se han emitido cupones en esta tienda todavía.
+          </div>
+        } @else {
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th style="width: 40px;" class="text-center">
+                    <input
+                      type="checkbox"
+                      class="form-check-input"
+                      [checked]="isAllSelected()"
+                      (change)="toggleSelectAll($event)"
+                      title="Seleccionar todos"
+                    />
+                  </th>
+                  <th>CÓDIGO</th>
+                  <th>ÁMBITO</th>
+                  <th>BENEFICIO</th>
+                  <th>CANJES</th>
+                  <th>ESTADO</th>
+                  <th>VENCE</th>
+                  <th class="text-end">ACCIÓN</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (coupon of couponService.coupons(); track coupon.id) {
+                  <tr>
+                    <td class="text-center">
+                      <input
+                        type="checkbox"
+                        class="form-check-input"
+                        [checked]="isCouponSelected(coupon.id)"
+                        (change)="toggleSelectCoupon(coupon.id, $event)"
+                      />
+                    </td>
+                    <td><strong>{{ coupon.code }}</strong></td>
+                    <td>
+                      <span class="badge bg-light text-dark border">
+                        {{ coupon.scope ?? 'GLOBAL' }}
+                      </span>
+                    </td>
+                    <td>
+                      {{ coupon.type === 'percentage' ? coupon.value + '%' : '$' + coupon.value }}
+                    </td>
+                    <td>
+                      {{ coupon.times_used ?? coupon.used_count ?? 0 }} / {{ coupon.usage_limit_global ?? coupon.usage_limit ?? '∞' }}
+                    </td>
+                    <td>
+                      <span
+                        class="badge"
+                        [class.bg-success]="coupon.status === 'active' || coupon.is_active"
+                        [class.bg-secondary]="coupon.status !== 'active' && !coupon.is_active"
+                      >
+                        {{ (coupon.status === 'active' || coupon.is_active) ? 'ACTIVO' : 'INACTIVO' }}
+                      </span>
+                    </td>
+                    <td class="small text-muted">
+                      {{ coupon.expires_at | date:'dd/MM/yyyy HH:mm' }}
+                    </td>
+                    <td class="text-end">
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        [class.btn-outline-danger]="coupon.status === 'active' || coupon.is_active"
+                        [class.btn-outline-success]="coupon.status !== 'active' && !coupon.is_active"
+                        (click)="onToggleCoupon(coupon)"
+                        [title]="(coupon.status === 'active' || coupon.is_active) ? 'Revocar cupón' : 'Reactivar cupón'"
+                      >
+                        {{ (coupon.status === 'active' || coupon.is_active) ? 'Revocar' : 'Reactivar' }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</div>

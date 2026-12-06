@@ -1,0 +1,72 @@
+{
+  "name": "superadmin-portal",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "vitrina-sa",
+  "sourceRoot": "apps/superadmin-portal/src",
+  "tags": ["scope:superadmin", "type:app"],
+  "targets": {
+    "build": {
+      "executor": "@angular-devkit/build-angular:application",
+      "outputs": ["{options.outputPath}"],
+      "options": {
+        "outputPath": "dist/apps/superadmin-portal",
+        "index": "apps/superadmin-portal/index.html",
+        "browser": "apps/superadmin-portal/src/main.ts",
+        "polyfills": ["zone.js"],
+        "tsConfig": "apps/superadmin-portal/tsconfig.app.json",
+        "inlineStyleLanguage": "scss",
+        "assets": [],
+        "styles": ["apps/superadmin-portal/src/styles.scss"],
+        "scripts": []
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "500kb",
+              "maximumError": "1mb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "4kb",
+              "maximumError": "8kb"
+            }
+          ],
+          "outputHashing": "all"
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        }
+      },
+      "defaultConfiguration": "production"
+    },
+    "serve": {
+      "executor": "@angular-devkit/build-angular:dev-server",
+      "options": {
+        "port": 4202,
+        "host": "0.0.0.0",
+        "allowedHosts": ["superadmin.mall.local", "localhost"]
+      },
+      "configurations": {
+        "production": {
+          "buildTarget": "superadmin-portal:build:production"
+        },
+        "development": {
+          "buildTarget": "superadmin-portal:build:development"
+        }
+      },
+      "defaultConfiguration": "development"
+    },
+    "test": {
+      "executor": "@nx/vite:test",
+      "outputs": ["{options.reportsDirectory}"],
+      "options": {
+        "reportsDirectory": "../../coverage/apps/superadmin-portal"
+      }
+    }
+  }
+}

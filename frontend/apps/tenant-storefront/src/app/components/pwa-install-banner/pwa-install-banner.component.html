@@ -1,0 +1,34 @@
+@if (pwaService.canInstall() && !pwaService.isInstalled()) {
+  <aside class="pwa-install-banner" role="alert" aria-live="polite">
+    <div class="banner-content">
+      <img
+        src="assets/icons/icon-192x192.png"
+        alt="Icono Vitrina Mall"
+        class="banner-icon"
+        width="36"
+        height="36"
+      />
+      <div class="banner-texts">
+        <strong class="banner-title">Instala nuestra App</strong>
+        <span class="banner-caption">Compra rápida, ligera y con soporte sin conexión</span>
+      </div>
+    </div>
+    <div class="banner-actions">
+      <button
+        type="button"
+        class="btn-install"
+        (click)="onInstallClicked()"
+      >
+        Instalar
+      </button>
+      <button
+        type="button"
+        class="btn-dismiss"
+        aria-label="Cerrar aviso"
+        (click)="onDismissClicked()"
+      >
+        &times;
+      </button>
+    </div>
+  </aside>
+}

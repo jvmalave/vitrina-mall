@@ -1,0 +1,380 @@
+<div class="checkout-container">
+  <div class="checkout-grid">
+    <!-- Columna Izquierda: Formulario de Checkout -->
+    <div class="checkout-card">
+      <h2 class="section-title">Finalizar Compra</h2>
+      <p class="section-subtitle">
+        Complete sus datos de facturación y confirme el pago de su orden.
+      </p>
+
+      <form [formGroup]="checkoutForm" (ngSubmit)="onSubmit()">
+        <!-- 1. Datos del Comprador -->
+        <div class="block-title">1. Datos del Comprador</div>
+
+        <div class="form-group">
+          <label for="customer_name">Nombre Completo *</label>
+          <input
+            id="customer_name"
+            type="text"
+            class="form-control"
+            formControlName="customer_name"
+            placeholder="Ej: Juan Pérez"
+          />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="customer_email">Correo Electrónico *</label>
+            <input
+              id="customer_email"
+              type="email"
+              class="form-control"
+              formControlName="customer_email"
+              placeholder="juan.perez@example.com"
+            />
+          </div>
+          <div class="form-group">
+            <label for="customer_phone">Teléfono Móvil (WhatsApp) *</label>
+            <input
+              id="customer_phone"
+              type="tel"
+              class="form-control"
+              formControlName="customer_phone"
+              placeholder="+584121234567"
+            />
+          </div>
+        </div>
+
+        <!-- 2. Método de Pago según Plan del Inquilino -->
+        <div class="block-title">2. Método de Pago</div>
+
+        @if (paymentTier() === 'pro' && availableMethods().length > 1) {
+          <div class="payment-tabs mb-3 d-flex gap-2 flex-wrap">
+            @for (method of availableMethods(); track method.id) {
+              <button
+                type="button"
+                class="btn-tab flex-fill"
+                [class.active]="selectedMethod() === method.id"
+                (click)="onSelectMethod(method.id)"
+              >
+                @if (method.id === 'pago_movil') {
+                  📲 Pago Móvil (Bs.)
+                } @else if (method.id === 'stripe') {
+                  💳 Tarjeta / Stripe (USD)
+                } @else {
+                  {{ method.name }}
+                }
+              </button>
+            }
+          </div>
+        } @else {
+          <div class="alert-single-mode">
+            <strong>📲 Pago Móvil Interbancario:</strong> Este comercio procesa transacciones vía <strong>Pago Móvil en Bolívares (Bs.)</strong> a la Tasa Oficial BCV vigente con confirmación por WhatsApp.
+          </div>
+        }
+
+        <!-- 3. Tarjeta de Datos Bancarios Receptores del Comercio + Formulario de Pago Móvil -->
+        @if (selectedMethod() === 'pago_movil') {
+          <!-- Tarjeta de Datos Bancarios Receptores del Comercio con Copy-to-Clipboard -->
+          <div class="merchant-bank-card">
+            <div class="merchant-bank-header">
+              <div>
+                <div class="merchant-bank-title">🏦 Datos para Realizar el Pago Móvil</div>
+                <div class="merchant-bank-subtitle">
+                  Transfiera el monto exacto en Bolívares a la cuenta receptora del comercio:
+                </div>
+              </div>
+              <button
+                type="button"
+                id="btnCopyAllBankData"
+                class="btn-copy-all"
+                (click)="copyAllMerchantBankData()"
+              >
+                {{ copiedField() === 'all' ? '✓ Datos Copiados' : '📋 Copiar Todos los Datos' }}
+              </button>
+            </div>
+
+            <div class="merchant-bank-grid">
+              <div class="bank-data-item">
+                <span class="bank-label">Banco Receptor</span>
+                <div class="bank-value-row">
+                  <strong class="bank-value">{{ merchantPagoMovil().bank_code }} - {{ merchantPagoMovil().bank_name }}</strong>
+                  <button
+                    type="button"
+                    class="btn-copy-inline"
+                    (click)="copyToClipboard(merchantPagoMovil().bank_code, 'bank')"
+                    title="Copiar código de banco"
+                  >
+                    {{ copiedField() === 'bank' ? '✓' : 'Copiar' }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="bank-data-item">
+                <span class="bank-label">Teléfono Afiliado</span>
+                <div class="bank-value-row">
+                  <strong class="bank-value font-monospace">{{ merchantPagoMovil().phone_number }}</strong>
+                  <button
+                    type="button"
+                    id="btnCopyMerchantPhone"
+                    class="btn-copy-inline"
+                    (click)="copyToClipboard(merchantPagoMovil().phone_number, 'phone')"
+                    title="Copiar teléfono afiliado"
+                  >
+                    {{ copiedField() === 'phone' ? '✓' : 'Copiar' }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="bank-data-item">
+                <span class="bank-label">RIF / Cédula del Comercio</span>
+                <div class="bank-value-row">
+                  <strong class="bank-value font-monospace">{{ merchantPagoMovil().id_number }}</strong>
+                  <button
+                    type="button"
+                    id="btnCopyMerchantId"
+                    class="btn-copy-inline"
+                    (click)="copyToClipboard(merchantPagoMovil().id_number, 'id')"
+                    title="Copiar RIF o Cédula"
+                  >
+                    {{ copiedField() === 'id' ? '✓' : 'Copiar' }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="bank-data-item highlight-ves">
+                <span class="bank-label">Monto Exacto a Transferir (Bs.)</span>
+                <div class="bank-value-row">
+                  <strong class="bank-value font-monospace ves-amount">Bs. {{ grandTotalVes().toFixed(2) }}</strong>
+                  <button
+                    type="button"
+                    id="btnCopyVesAmount"
+                    class="btn-copy-inline"
+                    (click)="copyToClipboard(grandTotalVes().toFixed(2), 'amount')"
+                    title="Copiar monto exacto en Bolívares"
+                  >
+                    {{ copiedField() === 'amount' ? '✓' : 'Copiar' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="bcv-rate-footnote">
+              <span>🏛️ Tasa Oficial BCV aplicada: <strong>Bs. {{ exchangeRateVes() }} / USD</strong></span>
+              @if (exchangeRateValueDate()) {
+                <span> · Fecha Valor: <strong>{{ exchangeRateValueDate() }}</strong></span>
+              }
+            </div>
+          </div>
+
+          <div formGroupName="pago_movil" class="pago-movil-box">
+            <div class="box-header">Detalle del Pago Móvil Realizado por Usted</div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="bank_code">Su Banco Emisor *</label>
+                <select id="bank_code" class="form-select" formControlName="bank_code">
+                  @for (bank of bankOptions; track bank.code) {
+                    <option [value]="bank.code">{{ bank.name }}</option>
+                  }
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="id_number">Cédula o RIF del Titular Pagador *</label>
+                <input
+                  id="id_number"
+                  type="text"
+                  class="form-control"
+                  formControlName="id_number"
+                  placeholder="V-12345678"
+                />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="phone_number">Teléfono Pagador *</label>
+                <input
+                  id="phone_number"
+                  type="tel"
+                  class="form-control"
+                  formControlName="phone_number"
+                  placeholder="04141234567"
+                />
+              </div>
+              <div class="form-group">
+                <label for="reference">Número de Referencia Bancaria *</label>
+                <input
+                  id="reference"
+                  type="text"
+                  class="form-control"
+                  formControlName="reference"
+                  placeholder="Últimos 4 a 6 dígitos"
+                />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="amount">Monto Transferido en Bolívares (Bs.) *</label>
+                <input
+                  id="amount"
+                  type="number"
+                  step="0.01"
+                  class="form-control"
+                  formControlName="amount"
+                />
+                <div class="form-hint">
+                  Equivalente exacto a <strong>Bs. {{ grandTotalVes().toFixed(2) }}</strong> (${{ grandTotal().toFixed(2) }} USD a tasa BCV).
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="payment_date">Fecha de Pago *</label>
+                <input
+                  id="payment_date"
+                  type="date"
+                  class="form-control"
+                  formControlName="payment_date"
+                />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="receipt_file">Capture de Pantalla (Comprobante) *</label>
+              <input
+                id="receipt_file"
+                type="file"
+                class="form-control"
+                accept="image/png, image/jpeg, image/webp"
+                (change)="onFileSelected($event)"
+              />
+              <div class="form-hint">Formatos admitidos: JPG, PNG, WebP (máx. 5 MB).</div>
+            </div>
+
+            @if (receiptImagePreview()) {
+              <div class="receipt-preview-container">
+                <p>Vista previa del comprobante adjunto:</p>
+                <img [src]="receiptImagePreview()" alt="Comprobante bancario" />
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Botón de Confirmación con Identidad de Marca del Inquilino -->
+        <button
+          type="submit"
+          class="btn-tenant-submit"
+          [disabled]="checkoutService.isProcessing()"
+        >
+          @if (checkoutService.isProcessing()) {
+            <span class="spinner"></span>
+          }
+          {{ selectedMethod() === 'pago_movil' ? 'Confirmar Pedido y Enviar Comprobante (Bs. ' + grandTotalVes().toFixed(2) + ')' : 'Pagar con Tarjeta ($' + grandTotal().toFixed(2) + ' USD)' }}
+        </button>
+      </form>
+    </div>
+
+    <!-- Columna Derecha: Resumen de Compra, Ítems, Conversión BCV y Cupón -->
+    <div class="checkout-card summary-card">
+      <h3 class="section-title" style="font-size: 1.25rem;">Resumen de Compra</h3>
+
+      <!-- 1. Lista Dinámica de Productos en el Carrito Real -->
+      <div class="cart-items-preview mb-3">
+        @for (item of cartItems(); track item.variant_id) {
+          <div class="item-row">
+            <div class="item-info">
+              <div class="item-name">{{ item.product_name }}</div>
+              <div class="item-sku">SKU: {{ item.sku }} | Cantidad: {{ item.quantity }}</div>
+            </div>
+            <div class="item-price">
+              ${{ (item.quantity * (+item.price)).toFixed(2) }}
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- 2. Módulo de Cupón de Descuento (US-E07-02) -->
+      <div class="coupon-section">
+        <label for="coupon_code_input" class="coupon-label">¿Tienes un cupón de descuento?</label>
+        @if (!appliedCouponCode()) {
+          <div class="coupon-input-group">
+            <input
+              id="coupon_code_input"
+              type="text"
+              class="form-control coupon-input"
+              placeholder="Ej: PROMO10"
+              [formControl]="$any(checkoutForm.get('coupon_code_input'))"
+            />
+            <button
+              type="button"
+              class="btn-apply-coupon"
+              [disabled]="isApplyingCoupon()"
+              (click)="applyCoupon()"
+            >
+              @if (isApplyingCoupon()) {
+                <span class="spinner spinner-dark"></span>
+              } @else {
+                Aplicar
+              }
+            </button>
+          </div>
+        } @else {
+          <div class="coupon-applied-badge">
+            <span class="badge-text">Cupón <strong>{{ appliedCouponCode() }}</strong> aplicado</span>
+            <button type="button" class="btn-remove-coupon" (click)="removeCoupon()">Remover</button>
+          </div>
+        }
+      </div>
+
+      <hr class="divider" />
+
+      <!-- 3. Desglose Financiero Inmutable -->
+      <div class="summary-line">
+        <span>Subtotal (USD)</span>
+        <span class="value">${{ subtotal().toFixed(2) }}</span>
+      </div>
+
+      @if (discountAmount() > 0) {
+        <div class="summary-line discount">
+          <span>Descuento aplicado</span>
+          <span class="value">-${{ discountAmount().toFixed(2) }}</span>
+        </div>
+      }
+
+      <div class="summary-line">
+        <span>Base Imponible</span>
+        <span class="value">${{ taxableBase().toFixed(2) }}</span>
+      </div>
+
+      <div class="summary-line">
+        <span>Impuesto (IVA 16%)</span>
+        <span class="value">${{ taxAmount().toFixed(2) }}</span>
+      </div>
+
+      <hr class="divider" />
+
+      <div class="summary-total">
+        <span class="label">Total en USD</span>
+        <span class="total-amount">${{ grandTotal().toFixed(2) }}</span>
+      </div>
+
+      <!-- Conversión Oficial BCV a Bolívares (Bs.) -->
+      <div class="ves-conversion-box">
+        <div class="ves-conversion-row">
+          <span class="ves-label">Total a Pagar en Bolívares</span>
+          <strong class="ves-total-value">Bs. {{ grandTotalVes().toFixed(2) }}</strong>
+        </div>
+        <div class="ves-rate-meta">
+          Calculado a Tasa Oficial BCV: <strong>Bs. {{ exchangeRateVes() }} / USD</strong>
+          @if (exchangeRateValueDate()) {
+            <span> (Fecha Valor: {{ exchangeRateValueDate() }})</span>
+          }
+        </div>
+      </div>
+
+      <div class="inmutable-notice">
+        Precios congelados e inmutables garantizados al centavo con precisión BCMath.
+      </div>
+    </div>
+  </div>
+</div>

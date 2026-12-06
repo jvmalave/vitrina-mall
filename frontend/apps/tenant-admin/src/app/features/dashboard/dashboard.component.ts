@@ -1,0 +1,165 @@
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import {
+  CategoryFinancialBreakdown,
+  DashboardSummary,
+  LowStockAlert
+} from '../../core/models/dashboard.model';
+import {
+  DashboardPeriodOption,
+  TenantDashboardClientService
+} from '../../core/services/tenant-dashboard-client.service';
+
+@Component({
+  selector: 'app-dashboard',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink],
+  templateUrl: './dashboard.component.html',
+  styleUrls: ['./dashboard.component.scss']
+})
+export class DashboardComponent implements OnInit {
+  private readonly dashboardService = inject(TenantDashboardClientService);
+
+  // Estado Reactivo con Angular Signals
+  readonly summarySignal = signal<DashboardSummary | null>(null);
+  readonly isLoading = signal<boolean>(true);
+  readonly errorMessage = signal<string | null>(null);
+
+  // Filtros Temporales
+  readonly selectedPeriod = signal<DashboardPeriodOption>('all');
+  readonly customFrom = signal<string>(this.getTodayIsoLocal());
+  readonly customTo = signal<string>(this.getTodayIsoLocal());
+
+  // Señales Computadas Puras
+  readonly criticalStockAlerts = computed<LowStockAlert[]>(() => {
+    return this.summarySignal()?.low_stock_alerts ?? [];
+  });
+
+  readonly categoryBreakdown = computed<CategoryFinancialBreakdown[]>(() => {
+    return this.summarySignal()?.category_breakdown ?? [];
+  });
+
+  readonly isEmptyState = computed<boolean>(() => {
+    const summary = this.summarySignal();
+    if (!summary) {
+      return false;
+    }
+    return !summary.has_transactions && summary.low_stock_alerts.length === 0;
+  });
+
+  readonly periodLabel = computed<string>(() => {
+    switch (this.selectedPeriod()) {
+      case 'today':
+        return 'Hoy';
+      case 'week':
+        return 'Esta Semana';
+      case 'month':
+        return 'Este Mes';
+      case 'custom':
+        return `${this.customFrom()} → ${this.customTo()}`;
+      default:
+        return 'Histórico Completo';
+    }
+  });
+
+  ngOnInit(): void {
+    this.loadSummary();
+  }
+
+  private getTodayIsoLocal(): string {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  selectPeriod(period: DashboardPeriodOption): void {
+    this.selectedPeriod.set(period);
+    if (period !== 'custom') {
+      this.loadSummary();
+    }
+  }
+
+  applyCustomRange(): void {
+    if (this.customFrom() && this.customTo()) {
+      this.selectedPeriod.set('custom');
+      this.loadSummary();
+    }
+  }
+
+  /**
+   * Carga o refresca las métricas financieras, rentabilidad y alertas de la tienda.
+   */
+  loadSummary(): void {
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+
+    this.dashboardService
+      .getSummary(this.selectedPeriod(), this.customFrom(), this.customTo())
+      .subscribe({
+        next: (summary: DashboardSummary) => {
+          this.summarySignal.set(summary);
+          this.isLoading.set(false);
+        },
+        error: () => {
+          this.errorMessage.set('No fue posible sincronizar las métricas operativas del comercio.');
+          this.isLoading.set(false);
+        }
+      });
+  }
+
+  /**
+   * Exporta el reporte financiero y desglose por categoría en formato CSV compatible con Excel (UTF-8 BOM).
+   */
+  exportExcelReport(): void {
+    const summary = this.summarySignal();
+    if (!summary) {
+      return;
+    }
+
+    const lines: string[] = [];
+    lines.push('REPORTE FINANCIERO Y OPERATIVO - VITRINA MALL');
+    lines.push(`Período,${this.periodLabel()}`);
+    lines.push(`Tasa Oficial BCV (Bs./USD),${summary.exchange_rate?.rate_ves ?? 'N/A'},Fecha Valor,${summary.exchange_rate?.value_date ?? ''}`);
+    lines.push('');
+    lines.push('RESUMEN EJECUTIVO');
+    lines.push('Indicador,Valor');
+    lines.push(`Ventas Confirmadas (USD),${Number(summary.total_sales).toFixed(2)}`);
+    lines.push(`Ventas Confirmadas (Bs.),${Number(summary.total_sales_ves).toFixed(2)}`);
+    lines.push(`Inversión / Costo de Ventas (USD),${Number(summary.total_cost).toFixed(2)}`);
+    lines.push(`Ganancia Neta (USD),${Number(summary.net_profit).toFixed(2)}`);
+    lines.push(`Margen de Ganancia (%),${summary.profit_margin_pct}%`);
+    lines.push(`Pedidos Confirmados,${summary.paid_orders_count}`);
+    lines.push(`Pedidos Pendientes,${summary.pending_orders}`);
+    lines.push(`Ticket Promedio (USD),${Number(summary.average_ticket).toFixed(2)}`);
+    lines.push(`Inventario Valorizado al Costo (USD),${Number(summary.inventory_cost_value).toFixed(2)}`);
+    lines.push(`Inventario Valorizado a Venta (USD),${Number(summary.inventory_retail_value).toFixed(2)}`);
+    lines.push('');
+    lines.push('DESGLOSE POR CATEGORÍA');
+    lines.push('Categoría,Unidades Vendidas,Ventas (USD),Inversión/Costo (USD),Ganancia (USD),Stock Restante,Valor Inv. Costo (USD)');
+
+    for (const cat of summary.category_breakdown) {
+      lines.push([
+        `"${cat.category_name.replace(/"/g, '""')}"`,
+        cat.units_sold,
+        Number(cat.sales_usd).toFixed(2),
+        Number(cat.cost_usd).toFixed(2),
+        Number(cat.profit_usd).toFixed(2),
+        cat.remaining_units,
+        Number(cat.remaining_cost_value).toFixed(2),
+      ].join(','));
+    }
+
+    const csvContent = '\uFEFF' + lines.join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `reporte-financiero-${this.selectedPeriod()}-${this.getTodayIsoLocal()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+}

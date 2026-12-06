@@ -1,0 +1,203 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\Api\V1\AttributeController;
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CartController;
+use App\Http\Controllers\Api\V1\CartCouponController;
+use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\CheckoutController;
+
+use App\Http\Controllers\Api\V1\CouponAdminController;
+use App\Http\Controllers\Api\V1\FlashSaleAdminController;
+use App\Http\Controllers\Api\V1\InventoryBatchController;
+use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\ProductImageController;
+use App\Http\Controllers\Api\V1\StorefrontCatalogController;
+use App\Http\Controllers\Api\V1\TenantDashboardController;
+use App\Http\Controllers\Api\V1\TenantSettingsController;
+use App\Http\Controllers\Api\V1\OrderAdminController;
+use App\Http\Controllers\Api\V1\PaymentWebhookController;
+use App\Http\Controllers\Api\V1\SaaS\TenantProvisioningController;
+use App\Http\Controllers\Api\V1\SaaS\TenantLifecycleController;
+use App\Http\Controllers\Api\V1\SaaS\SaaSAnalyticsController;
+use App\Http\Controllers\Api\V1\SaaS\ForensicAuditController;
+use App\Http\Controllers\Api\V1\SaaS\ExchangeRateAdminController;
+
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function () {
+
+    // ------------------------------------------------------------------------
+    // Autenticación Desacoplada y Sesión (US-E01-04)
+    // ------------------------------------------------------------------------
+    Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/forgot-password/request-pin', [AuthController::class, 'requestForgotPasswordPin']);
+    Route::post('/auth/forgot-password/reset', [AuthController::class, 'resetForgottenPassword']);
+
+    // ------------------------------------------------------------------------
+    // Configuración e Identidad Pública de la Tienda (US-S3-03)
+    // ------------------------------------------------------------------------
+    Route::get('/tenant/settings', [TenantSettingsController::class, 'show']);
+
+    // ------------------------------------------------------------------------
+    // Catálogo Público para Storefront PWA (US-E04-02 / US-E06-02)
+    // ------------------------------------------------------------------------
+    // Rutas canónicas consumidas por CatalogClientService en Angular
+    Route::get('/products', [StorefrontCatalogController::class, 'index'])
+        ->name('api.v1.products.index');
+
+    Route::get('/products/{idOrSlug}', [StorefrontCatalogController::class, 'show'])
+        ->name('api.v1.products.show');
+
+    // Alias canónico /catalog/products para compatibilidad con la especificación original
+    Route::get('/catalog/products', [StorefrontCatalogController::class, 'index'])
+        ->name('api.v1.catalog.products.index');
+
+    Route::get('/catalog/products/{idOrSlug}', [StorefrontCatalogController::class, 'show'])
+        ->name('api.v1.catalog.products.show');
+
+    // ------------------------------------------------------------------------
+    // Carrito de Compras Asíncrono para Invitados en Redis (US-E06-03 / US-E07-02)
+    // ------------------------------------------------------------------------
+    Route::prefix('cart')->group(function () {
+        Route::get('/', [CartController::class, 'getSummary'])->name('cart.summary');
+        Route::post('/items', [CartController::class, 'addItem'])->name('cart.items.add');
+        Route::delete('/items/{variantId}', [CartController::class, 'removeItem'])->name('cart.items.remove');
+        Route::delete('/', [CartController::class, 'clear'])->name('cart.clear');
+
+        // Aplicación y desglose financiero de cupones con aritmética bcmath (US-E07-02)
+        Route::post('/apply-coupon', [CartCouponController::class, 'apply'])->name('cart.apply-coupon');
+    });
+
+    // ------------------------------------------------------------------------
+    // Checkout Transaccional y Creación de Órdenes (US-E08-01 - Modalidades Pro y Single)
+    // ------------------------------------------------------------------------
+    Route::prefix('checkout')->group(function () {
+        Route::get('/payment-methods', [CheckoutController::class, 'paymentMethods']);
+        Route::post('/orders', [CheckoutController::class, 'store'])->name('api.v1.checkout.orders.store');
+    });
+
+    // ------------------------------------------------------------------------
+    // Módulo de Webhooks de Pago Criptográficos (US-E08-02 - Modalidad Pro)
+    // ------------------------------------------------------------------------
+    Route::post('/webhooks/{gateway}', [PaymentWebhookController::class, 'handle'])
+        ->name('api.v1.webhooks.handle');
+
+    // ------------------------------------------------------------------------
+    // Módulo Administrativo de Órdenes y Validación Manual (US-E08-02 - Single)
+    // ------------------------------------------------------------------------
+
+    Route::prefix('admin/orders')->group(function () {
+        Route::get('/', [OrderAdminController::class, 'index'])->name('api.v1.admin.orders.index');
+        Route::get('/{id}', [OrderAdminController::class, 'show'])->name('api.v1.admin.orders.show');
+        Route::get('/{id}/receipt', [OrderAdminController::class, 'receipt'])->name('api.v1.admin.orders.receipt');
+        Route::patch('/{id}/verify-payment', [OrderAdminController::class, 'verifyPayment'])->name('api.v1.admin.orders.verify-payment');
+    });
+
+    // ------------------------------------------------------------------------
+    // Rutas Administrativas Públicas / Semi-protegidas
+    // ------------------------------------------------------------------------
+    Route::prefix('admin/coupons')->group(function () {
+        Route::get('/', [CouponAdminController::class, 'index'])->name('api.v1.admin.coupons.index');
+        Route::post('/', [CouponAdminController::class, 'store'])->name('api.v1.admin.coupons.store');
+        Route::post('/bulk-revoke', [CouponAdminController::class, 'bulkRevoke'])->name('api.v1.admin.coupons.bulk-revoke');
+        Route::patch('/{coupon}/toggle', [CouponAdminController::class, 'toggle'])->name('api.v1.admin.coupons.toggle');
+    });
+
+    // ------------------------------------------------------------------------
+    // Perímetro Protegido por JWT (Guardia Multi-Tenant: tenant.auth)
+    // ------------------------------------------------------------------------
+    Route::middleware(['tenant.auth'])->group(function () {
+
+        // Ciclo de vida y seguridad de contraseñas (US-E01-05)
+        Route::post('auth/force-change-password', [AuthController::class, 'forceChangePassword']);
+        Route::post('auth/password/request-pin', [AuthController::class, 'requestPasswordPin']);
+        Route::post('auth/password/change', [AuthController::class, 'changePasswordWithPin']);
+        Route::post('auth/logout', [AuthController::class, 'logout']);
+
+        // Gestión taxonómica de categorías multinivel (US-E04-01)
+        Route::get('categories', [CategoryController::class, 'index']);
+        Route::post('categories', [CategoryController::class, 'store']);
+        Route::put('categories/{id}', [CategoryController::class, 'update']);
+        Route::delete('categories/{id}', [CategoryController::class, 'destroy']);
+
+        // Diccionario de atributos y valores de variantes (US-E04-01)
+        Route::get('attributes', [AttributeController::class, 'index']);
+        Route::post('attributes', [AttributeController::class, 'store']);
+        Route::put('attributes/{id}', [AttributeController::class, 'update']);
+        Route::delete('attributes/{id}', [AttributeController::class, 'destroy']);
+
+        // CRUD administrativo de productos base y variantes (Backoffice - US-E04-02)
+        Route::apiResource('admin/products', ProductController::class)
+            ->names('admin.products');
+
+        // Rutas canónicas CU-E04-02 para creación, actualización y borrado autenticado en /api/v1/products
+        Route::post('products', [ProductController::class, 'store'])->name('api.v1.products.store');
+        Route::put('products/{product}', [ProductController::class, 'update'])->name('api.v1.products.update');
+        Route::delete('products/{product}', [ProductController::class, 'destroy'])->name('api.v1.products.destroy');
+
+        // Gestión multimedia y optimización WebP segregada (US-E04-03)
+        Route::post('products/{productId}/images', [ProductImageController::class, 'store']);
+        Route::delete('products/{productId}/images/{imageId}', [ProductImageController::class, 'destroy']);
+        Route::patch('products/{productId}/images/{imageId}/default', [ProductImageController::class, 'setDefault']);
+
+        // Gestión reactiva de inventario en lote (US-E05-02)
+        Route::get('admin/inventory', [InventoryBatchController::class, 'index'])->name('admin.inventory.index');
+        Route::patch('admin/inventory', [InventoryBatchController::class, 'updateBatch'])->name('admin.inventory.update-batch');
+
+        // Dashboard local de operaciones y alertas de stock bajo (US-E05-03)
+        Route::get('admin/dashboard/summary', [TenantDashboardController::class, 'summary'])
+            ->name('tenant.dashboard.summary');
+
+        // Configuración comercial, fiscal, branding y métodos de pago por plan (US-S3-03 / CU-11)
+        Route::get('admin/settings', [TenantSettingsController::class, 'adminShow'])
+            ->name('tenant.settings.admin.show');
+        Route::put('admin/settings', [TenantSettingsController::class, 'update'])
+            ->name('tenant.settings.admin.update');
+        Route::post('admin/settings/media', [TenantSettingsController::class, 'uploadMedia'])
+            ->name('tenant.settings.admin.media');
+
+        // Gestión de usuarios y roles del equipo de tienda (owner, manager, staff - RN-E05-01.1)
+        Route::prefix('admin/users')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Api\V1\Admin\TenantUserController::class, 'index'])->name('tenant.users.admin.index');
+            Route::post('/', [\App\Http\Controllers\Api\V1\Admin\TenantUserController::class, 'store'])->name('tenant.users.admin.store');
+            Route::put('/{userId}', [\App\Http\Controllers\Api\V1\Admin\TenantUserController::class, 'update'])->name('tenant.users.admin.update');
+            Route::patch('/{userId}/toggle-status', [\App\Http\Controllers\Api\V1\Admin\TenantUserController::class, 'toggleStatus'])->name('tenant.users.admin.toggle-status');
+            Route::delete('/{userId}', [\App\Http\Controllers\Api\V1\Admin\TenantUserController::class, 'destroy'])->name('tenant.users.admin.destroy');
+        });
+
+        // Parametrización y gestión de Ventas Flash (US-E07-03)
+        Route::prefix('admin/flash-sales')->group(function () {
+            Route::get('/', [FlashSaleAdminController::class, 'index']);
+            Route::get('/selector-products', [FlashSaleAdminController::class, 'selectorProducts']);
+            Route::post('/', [FlashSaleAdminController::class, 'store']);
+            Route::post('/batch', [FlashSaleAdminController::class, 'batch']);
+            Route::post('/batch-revoke', [FlashSaleAdminController::class, 'batchRevoke']);
+            Route::delete('/{variantId}', [FlashSaleAdminController::class, 'destroy']);
+        });
+    });
+});
+
+// =========================================================================
+// ÉPICA 2 & ÉPICA 3: GOBERNANZA GLOBAL SAAS (SUPERADMIN) & AUDITORÍA WORM
+// =========================================================================
+Route::prefix('v1/saas')->group(function (): void {
+    Route::get('/communities', [TenantProvisioningController::class, 'communities']);
+    Route::post('/communities', [TenantProvisioningController::class, 'storeCommunity']);
+    Route::get('/tenants', [TenantProvisioningController::class, 'index']);
+    Route::post('/tenants', [TenantProvisioningController::class, 'store']);
+    Route::get('/plans', [TenantLifecycleController::class, 'plans']);
+    Route::post('/tenants/{id}/suspend', [TenantLifecycleController::class, 'suspend']);
+    Route::post('/tenants/{id}/reactivate', [TenantLifecycleController::class, 'reactivate']);
+    Route::put('/communities/{id}', [TenantProvisioningController::class, 'updateCommunity']);
+    Route::put('/tenants/{id}', [TenantProvisioningController::class, 'update']);
+    Route::post('/tenants/{id}/subscription', [TenantLifecycleController::class, 'updateSubscription']);
+    Route::get('/analytics/summary', [SaaSAnalyticsController::class, 'summary']);
+    Route::get('/audit/logs', [ForensicAuditController::class, 'index']);
+    Route::post('/audit/verify-chain', [ForensicAuditController::class, 'verifyChain']);
+    Route::get('/exchange-rates/status', [ExchangeRateAdminController::class, 'status']);
+    Route::post('/exchange-rates/manual', [ExchangeRateAdminController::class, 'storeManual']);
+    Route::post('/exchange-rates/sync', [ExchangeRateAdminController::class, 'triggerSync']);
+});

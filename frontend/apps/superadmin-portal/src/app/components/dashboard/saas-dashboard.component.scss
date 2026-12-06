@@ -1,0 +1,57 @@
+/**
+ * Estilos encapsulados — SaasDashboardComponent (US-E02-03)
+ * Adherido al Manual de Estilo Vitrina Mall (Efecto Galería de Arte y sobriedad institucional).
+ */
+
+.kpi-value {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.kpi-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.evolution-progress-track {
+  height: 8px;
+  background-color: #F3F4F6;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.evolution-progress-bar {
+  background-color: var(--mall-primary);
+  border-radius: 9999px;
+  transition: width 0.35s ease-in-out;
+}
+
+.table-breakdown {
+  th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border-subtle);
+    padding-top: 0.65rem;
+    padding-bottom: 0.65rem;
+  }
+
+  td {
+    font-size: 0.875rem;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+}

@@ -1,0 +1,408 @@
+<div class="product-form-container container-fluid py-4">
+  <div class="row justify-content-center">
+    <div class="col-12 col-xl-11">
+      <!-- Encabezado de Página -->
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+          <h1 class="h3 fw-bold text-primary mb-1">
+            {{ isEditMode() ? 'Editar Ficha de Producto' : 'Registrar Nuevo Producto' }}
+          </h1>
+          <p class="text-secondary small mb-0">
+            {{ isEditMode() ? 'Modifica precios, stock de variantes o complementa fotografías.' : 'Define la ficha comercial, fotografías obligatorias y la matriz combinatoria de variantes.' }}
+          </p>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-secondary px-3" (click)="cancel()">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary px-4 fw-semibold"
+            [disabled]="!isFormSubmitReady()"
+            (click)="onSubmit()"
+          >
+            <span *ngIf="isSaving()" class="spinner-border spinner-border-sm me-2" role="status"></span>
+            {{ isSaving() ? 'Guardando catálogo...' : (isEditMode() ? 'Actualizar Producto' : 'Guardar Producto') }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Estado de Carga Inicial -->
+      <div *ngIf="isLoading()" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status">
+          <span class="visually-hidden">Cargando producto...</span>
+        </div>
+        <p class="text-secondary small mt-2">Cargando datos del producto y taxonomía...</p>
+      </div>
+
+      <div *ngIf="!isLoading()" class="row g-4">
+        <!-- Columna Izquierda: Ficha Maestra y Zona Multimedia -->
+        <div class="col-12 col-lg-5">
+          <!-- Tarjeta 1: Ficha del Producto -->
+          <div class="card border-subtle shadow-sm p-4 mb-4">
+            <h2 class="h5 fw-bold text-primary mb-3">1. Ficha del Producto Maestro</h2>
+
+            <!-- Nombre -->
+            <div class="mb-3">
+              <label for="prodName" class="form-label small fw-semibold text-primary">Nombre del Producto *</label>
+              <input
+                id="prodName"
+                type="text"
+                class="form-control"
+                [ngModel]="name()"
+                (ngModelChange)="name.set($event); regenerateVariantMatrix()"
+                placeholder="Ej. Torta de Parchita / Zapatilla Runner Pro"
+              />
+            </div>
+
+            <!-- Categoría -->
+            <div class="mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="prodCat" class="form-label small fw-semibold text-primary mb-0">Categoría *</label>
+                <a routerLink="/categories" class="small text-decoration-none">+ Gestionar categorías</a>
+              </div>
+              <select
+                id="prodCat"
+                class="form-select"
+                [ngModel]="selectedCategoryId()"
+                (ngModelChange)="onCategoryChange($event)"
+              >
+                <option [ngValue]="null">Seleccione una categoría...</option>
+                <option *ngFor="let cat of flattenedCategories()" [ngValue]="cat.id">
+                  {{ cat.label }}
+                </option>
+              </select>
+              <small *ngIf="flattenedCategories().length === 0" class="text-warning d-block mt-1">
+                Aún no tienes categorías creadas en esta tienda. <a routerLink="/categories">Crear categoría aquí</a>.
+              </small>
+            </div>
+
+            <!-- Precios Base y Costos -->
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <label for="prodBasePrice" class="form-label small fw-semibold text-primary">Precio Base *</label>
+                <div class="input-group">
+                  <span class="input-group-text">$</span>
+                  <input
+                    id="prodBasePrice"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="form-control"
+                    [ngModel]="basePrice()"
+                    (ngModelChange)="basePrice.set($event)"
+                    placeholder="0.00"
+                  />
+                </div>
+              </div>
+
+              <div class="col-6">
+                <label for="prodBaseCost" class="form-label small fw-semibold text-primary">Costo Base</label>
+                <div class="input-group">
+                  <span class="input-group-text">$</span>
+                  <input
+                    id="prodBaseCost"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="form-control"
+                    [ngModel]="baseCostPrice()"
+                    (ngModelChange)="baseCostPrice.set($event)"
+                    placeholder="0.00"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Descripción -->
+            <div class="mb-0">
+              <label for="prodDesc" class="form-label small fw-semibold text-primary">Descripción</label>
+              <textarea
+                id="prodDesc"
+                rows="3"
+                class="form-control"
+                [ngModel]="description()"
+                (ngModelChange)="description.set($event)"
+                placeholder="Detalla ingredientes, materiales o características comerciales..."
+              ></textarea>
+            </div>
+          </div>
+
+          <!-- Tarjeta 2: Multimedia Obligatoria y Galería -->
+          <div class="card border-subtle shadow-sm p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div>
+                <h2 class="h5 fw-bold text-primary mb-0">2. Multimedia y Fotografías *</h2>
+                <small class="text-secondary">Obligatorio al menos 1 imagen de portada (WebP máx 2MB)</small>
+              </div>
+              <span
+                class="badge"
+                [ngClass]="hasCoverImage() ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning'"
+              >
+                {{ hasCoverImage() ? 'Portada OK' : 'Portada pendiente' }}
+              </span>
+            </div>
+
+            <!-- Fotos ya guardadas en servidor (Modo edición) -->
+            <div *ngIf="existingImages().length > 0" class="mb-3">
+              <span class="small fw-semibold text-secondary d-block mb-2">Imágenes activas en la tienda:</span>
+              <div class="row g-2">
+                <div *ngFor="let img of existingImages()" class="col-4">
+                  <div class="preview-card position-relative border rounded-3 overflow-hidden p-1 bg-light text-center">
+                    <img [src]="img.thumbnail_url || img.url" class="img-fluid rounded w-100 preview-img" alt="Foto guardada" />
+
+                    <span *ngIf="img.is_default" class="badge bg-dark position-absolute top-0 start-0 m-1" style="font-size: 0.65rem;">
+                      Portada
+                    </span>
+                    <button
+                      *ngIf="!img.is_default"
+                      type="button"
+                      class="btn btn-xs btn-outline-dark position-absolute top-0 start-0 m-1 bg-white py-0 px-1 shadow-sm"
+                      style="font-size: 0.60rem; line-height: 1.2;"
+                      title="Establecer como fotografía de portada"
+                      (click)="setAsCover(img)"
+                    >
+                      Portada
+                    </button>
+
+                    <button
+                      type="button"
+                      class="btn btn-link btn-sm p-0 text-danger position-absolute top-0 end-0 m-1 bg-white rounded-circle px-1"
+                      title="Eliminar del servidor"
+                      (click)="deletePersistedImage(img.id)"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Zona de Carga / Drag and Drop -->
+            <div class="upload-dropzone p-4 text-center mb-3 border border-dashed rounded-3">
+              <div class="mb-2 fs-2 text-secondary">📷</div>
+              <p class="small fw-semibold text-primary mb-1">
+                {{ isEditMode() ? 'Agregar nueva fotografía de portada' : 'Cargar Fotografía de Portada' }}
+              </p>
+              <p class="text-muted small mb-3">Formatos admitidos: JPEG, PNG o WebP (Hasta 2 MB)</p>
+              <label class="btn btn-sm btn-outline-dark px-3 cursor-pointer">
+                Examinar Archivo
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  class="d-none"
+                  (change)="onCoverImageSelected($event)"
+                />
+              </label>
+            </div>
+
+            <!-- Botón secundario para galería -->
+            <div class="mb-3">
+              <label class="btn btn-sm btn-light border w-100 text-secondary cursor-pointer">
+                + Añadir fotos complementarias a la galería
+                <input
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp"
+                  class="d-none"
+                  (change)="onGalleryImagesSelected($event)"
+                />
+              </label>
+            </div>
+
+            <!-- Previsualización de Nuevas Fotos Pendientes -->
+            <div *ngIf="pendingImages().length > 0" class="row g-2">
+              <div *ngFor="let img of pendingImages(); let i = index" class="col-4">
+                <div class="preview-card position-relative border rounded-3 overflow-hidden p-1 bg-light text-center">
+                  <img [src]="img.previewUrl" class="img-fluid rounded w-100 preview-img" alt="Previsualización" />
+
+                  <span *ngIf="img.isCover" class="badge bg-dark position-absolute top-0 start-0 m-1" style="font-size: 0.65rem;">
+                    Nueva Portada
+                  </span>
+                  <button
+                    *ngIf="!img.isCover"
+                    type="button"
+                    class="btn btn-xs btn-outline-secondary position-absolute top-0 start-0 m-1 bg-white py-0 px-1 shadow-sm"
+                    style="font-size: 0.60rem; line-height: 1.2;"
+                    title="Establecer como nueva portada"
+                    (click)="setPendingAsCover(i)"
+                  >
+                    Hacer Portada
+                  </button>
+
+                  <div class="d-flex justify-content-between align-items-center mt-1">
+                    <button
+                      type="button"
+                      class="btn btn-link btn-sm p-0 text-danger ms-auto"
+                      style="font-size: 0.75rem;"
+                      title="Quitar foto"
+                      (click)="removePendingImage(i)"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna Derecha: Atributos y Matriz Cartesiana -->
+        <div class="col-12 col-lg-7">
+          <div class="card border-subtle shadow-sm p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h2 class="h5 fw-bold text-primary mb-0">3. Selección de Atributos y Opciones</h2>
+              <a routerLink="/attributes" class="small text-decoration-none">+ Gestionar atributos</a>
+            </div>
+            <p class="text-secondary small mb-3">Marca las opciones para conformar tus combinaciones de variantes.</p>
+
+            <div *ngIf="attributes().length === 0" class="alert alert-light border small text-secondary mb-3">
+              No hay atributos personalizados registrados aún. Puedes <a routerLink="/attributes">crear atributos</a> (ej. Presentación, Tamaño, Color) o agregar una variante estándar directa abajo.
+            </div>
+
+            <div *ngFor="let attr of attributes()" class="mb-3 pb-3 border-bottom border-light">
+              <span class="d-block fw-semibold text-primary small mb-2">{{ attr.name }}</span>
+              <div class="d-flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  *ngFor="let val of attr.values"
+                  class="btn btn-sm"
+                  [ngClass]="isAttributeValueSelected(attr.id, val.id) ? 'btn-dark' : 'btn-outline-secondary'"
+                  (click)="toggleAttributeValue(attr, val)"
+                >
+                  {{ val.value }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Acciones de Generación e Inclusión -->
+            <div class="d-flex flex-wrap gap-2 pt-2 mb-4">
+              <button
+                type="button"
+                class="btn btn-sm btn-dark px-3"
+                [disabled]="currentlySelectedValues().length === 0"
+                (click)="addCurrentCombination()"
+              >
+                + Agregar Combinación Seleccionada
+                <span *ngIf="currentlySelectedValues().length > 0" class="badge bg-secondary ms-1">
+                  {{ currentlySelectedValues().length }} opción(es)
+                </span>
+              </button>
+
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-dark px-3"
+                [disabled]="currentlySelectedValues().length < 2"
+                (click)="generateCartesianMatrix()"
+              >
+                Generar Combinatoria Completa
+              </button>
+
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary px-3 ms-auto"
+                (click)="addStandardVariant()"
+              >
+                + Variante Única / Estándar
+              </button>
+            </div>
+
+            <!-- Tabla de la Matriz de Variantes -->
+            <div class="card border-subtle shadow-sm p-4">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                  <h2 class="h5 fw-bold text-primary mb-0">4. Matriz de Variantes</h2>
+                  <small class="text-secondary">{{ variantRows().length }} variantes registradas</small>
+                </div>
+              </div>
+
+              <div *ngIf="variantRows().length > 0" class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <thead class="table-light small">
+                    <tr>
+                      <th>Combinación</th>
+                      <th style="min-width: 130px;">SKU *</th>
+                      <th style="min-width: 100px;">Precio (Heredable)</th>
+                      <th style="min-width: 100px;">Costo</th>
+                      <th style="min-width: 80px;">Stock *</th>
+                      <th class="text-center" style="width: 50px;">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let row of variantRows(); let i = index">
+                      <td>
+                        <div class="d-flex gap-1 flex-wrap">
+                          <span *ngFor="let attrVal of row.attributeValues" class="badge bg-secondary-subtle text-dark border small">
+                            {{ attrVal.value }}
+                          </span>
+                          <span *ngIf="!row.attributeValues || row.attributeValues.length === 0" class="badge bg-light text-secondary border small">
+                            Estándar ({{ row.sku }})
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <input
+                          type="text"
+                          class="form-control form-control-sm font-monospace"
+                          [ngModel]="row.sku"
+                          (ngModelChange)="updateRowSku(i, $event)"
+                          placeholder="SKU-CODE"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          class="form-control form-control-sm"
+                          [ngModel]="row.price"
+                          (ngModelChange)="updateRowPrice(i, $event)"
+                          [placeholder]="basePrice() || '0.00'"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          class="form-control form-control-sm"
+                          [ngModel]="row.cost_price"
+                          (ngModelChange)="updateRowCostPrice(i, $event)"
+                          [placeholder]="baseCostPrice() || '0.00'"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          class="form-control form-control-sm"
+                          [ngModel]="row.stock"
+                          (ngModelChange)="updateRowStock(i, $event)"
+                        />
+                      </td>
+                      <td class="text-center">
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-outline-danger border-0 py-0 px-1"
+                          title="Descartar esta combinación"
+                          (click)="removeVariantRow(i)"
+                        >
+                          🗑️
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div *ngIf="variantRows().length === 0" class="alert alert-secondary text-center py-4 mb-0 small">
+                No hay variantes seleccionadas o todas fueron descartadas. Selecciona atributos arriba o pulsa "+ Variante Única / Estándar".
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

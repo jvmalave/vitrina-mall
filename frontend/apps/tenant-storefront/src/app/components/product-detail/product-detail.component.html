@@ -1,0 +1,139 @@
+<div class="tenant-storefront-wrapper">
+  @if (state.product(); as prod) {
+    <div class="product-detail-container">
+      
+      <!-- Columna 1: Galería Multimedia Interactiva -->
+      <section class="gallery-section" aria-label="Galería de imágenes del producto">
+        <div class="main-image-frame">
+          @if (selectedImage()) {
+            <img
+              [src]="selectedImage()?.url || selectedImage()"
+              [alt]="selectedImage()?.altText || prod.name"
+              class="active-image"
+            />
+          } @else {
+            <div class="placeholder-image">Sin Imagen Disponible</div>
+          }
+        </div>
+
+        <!-- Miniaturas de la Galería -->
+        @if (state.activeGallery().length > 1) {
+          <div class="thumbnails-grid">
+            @for (img of state.activeGallery(); track $index) {
+              <button
+                type="button"
+                class="thumbnail-btn"
+                [class.active]="isSelectedThumbnail(img)"
+                (click)="onSelectThumbnail(img)"
+              >
+                <img
+                  [src]="img.url || img"
+                  [alt]="img.altText || prod.name || 'Miniatura'"
+                  loading="lazy"
+                />
+              </button>
+            }
+          </div>
+        }
+      </section>
+
+      <!-- Columna 2: Ficha Comercial y Selectores de Variantes -->
+      <section class="info-section" aria-label="Detalles de compra">
+        <header class="header-box">
+          <span class="category-tag">{{ prod.categoryName || 'Calzado Deportivo' }}</span>
+          <h1 class="product-title">{{ prod.name }}</h1>
+          <p class="sku-text">SKU: {{ state.activeVariant()?.sku || 'N/A' }}</p>
+
+          <!-- Banner de Venta Flash Sincronizado en UTC (US-E07-03) -->
+          @if (state.activeVariant()?.isFlashActive || state.activeVariant()?.is_flash_active) {
+            <div class="flash-sale-badge-container">
+              <vm-flash-countdown
+                [flashEndsAt]="state.activeVariant()?.flashEndsAt || state.activeVariant()?.flash_ends_at || ''"
+                [serverTimeUtc]="prod.serverTimeUtc || prod.server_time_utc || ''"
+                (expired)="onFlashExpired()"
+              ></vm-flash-countdown>
+            </div>
+          }
+
+          <!-- Visualización Reactiva de Precios -->
+          <div class="price-container">
+            @if (state.activeVariant()?.isFlashActive || state.activeVariant()?.is_flash_active) {
+              <span class="flash-price">${{ (state.activeVariant()?.flashPrice || state.activeVariant()?.flash_price) | number:'1.2-2' }}</span>
+              <span class="original-price-crossed">${{ state.activeVariant()?.price | number:'1.2-2' }}</span>
+            } @else {
+              <span class="regular-price">${{ (state.activeVariant()?.price || prod.basePrice || prod.base_price) | number:'1.2-2' }}</span>
+            }
+          </div>
+        </header>
+
+        <!-- Selector Directo de Combinaciones en Venta Flash -->
+        @if (promoVariantCombos().length > 0) {
+          <div class="flash-combos-strip">
+            <span class="flash-combos-title">⚡ Variantes disponibles en Oferta Flash:</span>
+            <div class="flash-combos-list">
+              @for (combo of promoVariantCombos(); track combo.id) {
+                <button
+                  type="button"
+                  class="flash-combo-chip"
+                  [class.active]="isPromoComboActive(combo.attributes)"
+                  (click)="onSelectPromoCombo(combo.attributes)"
+                >
+                  <span>⚡</span>
+                  <span>{{ combo.label }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Selector Matricial de Atributos (Color / Talla) -->
+        <div class="attributes-selector">
+          @for (attr of prod.attributes; track attr.id || attr.name) {
+            <div class="attribute-group">
+              <label class="attribute-label">{{ attr.name }}:</label>
+              <div class="options-pills">
+                @for (opt of attr.options; track getOptionValue(opt)) {
+                  <button
+                    type="button"
+                    class="pill-btn"
+                    [class.selected]="isOptionSelected(attr.name, getOptionValue(opt))"
+                    [class.has-flash-option]="hasOptionFlashSale(attr.name, getOptionValue(opt))"
+                    (click)="onSelectAttribute(attr.name, getOptionValue(opt))"
+                    [title]="hasOptionFlashSale(attr.name, getOptionValue(opt)) ? 'Variante en Venta Flash activa' : ''"
+                  >
+                    @if (hasOptionFlashSale(attr.name, getOptionValue(opt))) {
+                      <span class="pill-flash-bolt" aria-hidden="true">⚡</span>
+                    }
+                    @if (getOptionHexColor(opt)) {
+                      <span class="color-swatch" [style.background-color]="getOptionHexColor(opt)"></span>
+                    }
+                    {{ getOptionLabel(opt) }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Acciones de Compra -->
+        <div class="purchase-actions">
+          <button
+            type="button"
+            class="btn-add-to-cart"
+            [disabled]="isAddingToCart() || (state.activeVariant() && state.activeVariant()!.stock <= 0)"
+            (click)="onAddToCart()"
+          >
+            @if (isAddingToCart()) {
+              Añadiendo...
+            } @else if (state.activeVariant() && state.activeVariant()!.stock <= 0) {
+              Agotado
+            } @else {
+              Agregar al Carrito
+            }
+          </button>
+        </div>
+      </section>
+
+    </div>
+  }
+</div>

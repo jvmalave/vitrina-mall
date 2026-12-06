@@ -1,0 +1,115 @@
+/**
+ * Estilos encapsulados — CommunitiesProvisioningComponent (US-E02-01)
+ * Diseño de Galería con Tablas Maestras Bi-Nivel y Modales bajo demanda.
+ */
+
+.section-subtitle {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+}
+
+.domain-preview-box {
+  background-color: #F8FAFC;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 8px;
+  padding: 0.65rem 0.9rem;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.8125rem;
+  color: var(--mall-primary);
+}
+
+.community-list-table {
+  th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border-subtle);
+    padding-top: 0.7rem;
+    padding-bottom: 0.7rem;
+  }
+
+  td {
+    font-size: 0.875rem;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+}
+
+.reserved-tag {
+  font-family: monospace;
+  font-size: 0.72rem;
+  background-color: rgba(239, 68, 68, 0.08);
+  color: #991B1B;
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+}
+
+.schema-pill {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.72rem;
+  background-color: #F3F4F6;
+  color: var(--text-secondary);
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+}
+
+/* Modal Institucional Reactivo (Controlado por Signals) */
+.sa-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.sa-modal-dialog {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 560px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+
+  &.sa-modal-lg {
+    max-width: 760px;
+  }
+}
+
+.sa-modal-header {
+  padding: 1.1rem 1.5rem;
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: #FAFAFA;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.sa-modal-body {
+  padding: 1.5rem;
+}
+
+.sa-modal-footer {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--border-subtle);
+  background-color: #FAFAFA;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}

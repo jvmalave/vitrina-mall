@@ -1,0 +1,218 @@
+<section class="container-fluid py-3" data-testid="saas-dashboard-view">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h2 class="h4 mb-1 brand-heading">Dashboard Ejecutivo Global SaaS</h2>
+      <p class="text-secondary mb-0 small">
+        Métricas financieras consolidadas sobre <code>tenancy.subscriptions</code> y
+        <code>tenancy.global_sales_projections</code> (Caché Redis TTL 300s · RN-E02-03.1).
+      </p>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+      @if (summary(); as data) {
+        <span class="sa-badge badge-active" data-testid="cache-status-badge">
+          ● Sincronizado UTC: {{ data.generated_at | date:'HH:mm:ss' }}
+        </span>
+      }
+      <button
+        type="button"
+        class="sa-btn-primary btn-sm d-inline-flex align-items-center gap-2"
+        [disabled]="isRefreshing()"
+        (click)="onRefreshMetrics(true)"
+        data-testid="btn-refresh-analytics"
+      >
+        @if (isRefreshing()) {
+          <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+          <span>Recalculando...</span>
+        } @else {
+          <span>↻ Recalcular KPIs en Vivo</span>
+        }
+      </button>
+    </div>
+  </div>
+
+  @if (errorMessage()) {
+    <div
+      class="alert alert-danger d-flex align-items-center justify-content-between"
+      role="alert"
+      data-testid="dashboard-error-alert"
+    >
+      <span>{{ errorMessage() }}</span>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-danger"
+        (click)="onRefreshMetrics(false)"
+      >
+        Reintentar
+      </button>
+    </div>
+  }
+
+  @if (summary(); as kpi) {
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="sa-card h-100">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="kpi-label">MRR (Ingreso Mensual)</span>
+            <span class="sa-badge badge-active">RN-E02-03.2</span>
+          </div>
+          <div class="kpi-value mb-1" data-testid="kpi-mrr-value">
+            USD ${{ formatMoney(kpi.mrr) }}
+          </div>
+          <div class="small text-secondary">
+            Calculado exclusivamente sobre <strong>{{ kpi.active_tenants_count }}</strong> suscripciones activas.
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="sa-card h-100">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="kpi-label">ARR (Proyección Anual)</span>
+            <span class="badge bg-light text-dark border">MRR × 12</span>
+          </div>
+          <div class="kpi-value mb-1" data-testid="kpi-arr-value">
+            USD ${{ formatMoney(kpi.arr) }}
+          </div>
+          <div class="small text-secondary">
+            Ingreso recurrente anualizado proyectado con aritmética <code>bcmath</code>.
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="sa-card h-100">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="kpi-label">Churn Rate Mensual</span>
+            <span
+              class="sa-badge"
+              [ngClass]="toNumber(kpi.churn_rate) > 5 ? 'badge-suspended' : 'badge-active'"
+            >
+              {{ toNumber(kpi.churn_rate) > 5 ? 'Alerta Retención' : 'Saludable' }}
+            </span>
+          </div>
+          <div class="kpi-value mb-1" data-testid="kpi-churn-value">
+            {{ toNumber(kpi.churn_rate) | number:'1.2-2' }}%
+          </div>
+          <div class="small text-secondary">
+            Tiendas suspendidas actual: <strong>{{ kpi.suspended_tenants_count }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="sa-card h-100">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="kpi-label">GMV Consolidado Mall</span>
+            <span class="badge bg-dark text-white">
+              {{ kpi.total_communities_count ?? kpi.communities_count ?? kpi.community_breakdown.length }} Comunidades
+            </span>
+          </div>
+          <div class="kpi-value mb-1" data-testid="kpi-gmv-value">
+            USD ${{ formatMoney(kpi.gmv) }}
+          </div>
+          <div class="small text-secondary">
+            Volumen transaccional bruto proyectado desde eventos <code>OrderPaidEvent</code>.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-12 col-lg-5">
+        <div class="sa-card h-100">
+          <h3 class="h6 fw-semibold mb-3">Evolución de MRR (Últimos Períodos)</h3>
+
+          @if (kpi.mrr_evolution && kpi.mrr_evolution.length > 0) {
+            <div class="d-flex flex-column gap-3" data-testid="mrr-evolution-list">
+              @for (point of kpi.mrr_evolution; track point.period) {
+                <div>
+                  <div class="d-flex justify-content-between small mb-1">
+                    <span class="fw-medium text-secondary">{{ point.period }}</span>
+                    <span class="fw-semibold">USD ${{ formatMoney(point.value) }}</span>
+                  </div>
+                  <div class="progress evolution-progress-track">
+                    <div
+                      class="progress-bar evolution-progress-bar"
+                      role="progressbar"
+                      [style.width.%]="computeBarPercentage(point)"
+                    ></div>
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="text-muted small mb-0">Sin serie temporal disponible para el período.</p>
+          }
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-7">
+        <div class="sa-card h-100">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3 class="h6 fw-semibold mb-0">
+              Rendimiento Bi-Nivel por Comunidad Territorial (<code>tenancy.communities</code>)
+            </h3>
+            <span class="text-secondary small">
+              Total Comunidades: <strong>{{ kpi.community_breakdown.length }}</strong>
+            </span>
+          </div>
+
+          <div class="table-responsive">
+            <table
+              class="table table-sm align-middle mb-0 table-breakdown"
+              data-testid="community-breakdown-table"
+            >
+              <thead>
+                <tr>
+                  <th>Comunidad</th>
+                  <th>Slug / Dominio</th>
+                  <th class="text-center">Tiendas</th>
+                  <th class="text-end">MRR Comunidad</th>
+                  <th class="text-end">GMV Acumulado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (comm of kpi.community_breakdown; track comm.community_id) {
+                  <tr data-testid="community-breakdown-row">
+                    <td class="fw-semibold">{{ comm.community_name || comm.name }}</td>
+                    <td>
+                      <span class="hash-pill">{{ comm.domain || comm.community_slug || comm.slug }}</span>
+                    </td>
+                    <td class="text-center">
+                      <span class="sa-badge badge-active">
+                        {{ comm.active_tenants ?? comm.tenants_count ?? 0 }}
+                      </span>
+                    </td>
+                    <td class="text-end fw-semibold">
+                      USD ${{ formatMoney(comm.mrr ?? comm.community_mrr) }}
+                    </td>
+                    <td class="text-end">USD ${{ formatMoney(comm.gmv ?? '0.00') }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="text-center text-muted py-3">
+                      No existen comunidades registradas aún.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  } @else if (isRefreshing()) {
+    <div class="row g-3" data-testid="dashboard-skeleton">
+      @for (item of [1, 2, 3, 4]; track item) {
+        <div class="col-12 col-sm-6 col-xl-3">
+          <div class="sa-card placeholder-glow">
+            <span class="placeholder col-6 mb-2"></span>
+            <span class="placeholder col-8 py-3 mb-2"></span>
+            <span class="placeholder col-10"></span>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</section>

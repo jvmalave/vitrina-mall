@@ -1,0 +1,225 @@
+<div class="login-container d-flex justify-content-center align-items-center min-vh-100 py-5">
+  <div class="card login-card border-0 shadow-sm rounded-4 p-4 p-md-5" style="max-width: 460px; width: 100%;">
+    <div class="text-center mb-4">
+      <div class="login-brand fw-bold fs-4 text-dark mb-1">Vitrina Mall</div>
+      <p class="text-secondary small mb-0">
+        @if (mode() === 'login') {
+          Panel de Operaciones del Comerciante
+        } @else {
+          Recuperación Segura de Credenciales
+        }
+      </p>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="alert alert-danger py-2 px-3 small rounded-3 mb-3 text-center" role="alert">
+        {{ errorMessage() }}
+      </div>
+    }
+
+    @if (infoMessage()) {
+      <div class="alert alert-info py-2 px-3 small rounded-3 mb-3" role="status">
+        {{ infoMessage() }}
+      </div>
+    }
+
+    <!-- MODO 1: INICIO DE SESIÓN ESTÁNDAR -->
+    @if (mode() === 'login') {
+      <form (ngSubmit)="onLogin()">
+        <div class="mb-3">
+          <label for="email" class="form-label small fw-semibold text-secondary">Correo Electrónico</label>
+          <input
+            id="email"
+            type="email"
+            class="form-control"
+            [(ngModel)]="email"
+            name="email"
+            placeholder="nombre@comercio.local"
+            required
+            autocomplete="username"
+          />
+        </div>
+
+        <div class="mb-2">
+          <label for="password" class="form-label small fw-semibold text-secondary">Contraseña</label>
+          <div class="input-group">
+            <input
+              id="password"
+              [type]="showPassword() ? 'text' : 'password'"
+              class="form-control"
+              [(ngModel)]="password"
+              name="password"
+              placeholder="••••••••"
+              required
+              autocomplete="current-password"
+            />
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              (click)="toggleLoginPassword()"
+              [title]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              tabindex="-1"
+            >
+              {{ showPassword() ? '🙈' : '👁️' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end mb-4">
+          <button
+            type="button"
+            class="btn btn-link btn-sm p-0 text-decoration-none text-secondary"
+            (click)="switchToForgotPassword()"
+          >
+            ¿Olvidaste tu contraseña?
+          </button>
+        </div>
+
+        <button
+          type="submit"
+          class="btn btn-dark w-100 py-2 fw-semibold"
+          [disabled]="isLoading()"
+        >
+          <span *ngIf="isLoading()" class="spinner-border spinner-border-sm me-2" role="status"></span>
+          {{ isLoading() ? 'Autenticando...' : 'Iniciar Sesión' }}
+        </button>
+      </form>
+    }
+
+    <!-- MODO 2: SOLICITAR PIN DE RECUPERACIÓN -->
+    @if (mode() === 'forgot_request') {
+      <form (ngSubmit)="onRequestRecoveryPin()">
+        <p class="text-muted small mb-3">
+          Ingresa tu correo electrónico registrado en esta tienda. Te enviaremos un <strong>PIN numérico de 6 dígitos</strong> con vigencia de 15 minutos para definir una nueva contraseña.
+        </p>
+
+        <div class="mb-4">
+          <label for="recoveryEmail" class="form-label small fw-semibold text-secondary">Correo Electrónico Registrado</label>
+          <input
+            id="recoveryEmail"
+            type="email"
+            class="form-control"
+            [ngModel]="recoveryEmail()"
+            (ngModelChange)="recoveryEmail.set($event)"
+            name="recoveryEmail"
+            placeholder="usuario@correo.com"
+            required
+          />
+        </div>
+
+        <button
+          type="submit"
+          class="btn btn-primary w-100 py-2 fw-semibold mb-2"
+          [disabled]="isLoading()"
+        >
+          {{ isLoading() ? 'Enviando PIN...' : '📩 Enviar PIN de Recuperación' }}
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-outline-secondary w-100 py-2 btn-sm"
+          (click)="switchToLogin()"
+          [disabled]="isLoading()"
+        >
+          ← Volver al inicio de sesión
+        </button>
+      </form>
+    }
+
+    <!-- MODO 3: VERIFICAR PIN Y ESTABLECER NUEVA CONTRASEÑA -->
+    @if (mode() === 'forgot_reset') {
+      <form (ngSubmit)="onConfirmRecoveryReset()">
+        <div class="mb-3">
+          <label for="recoveryPin" class="form-label small fw-semibold text-secondary">PIN de 6 Dígitos (15 min de vigencia)</label>
+          <input
+            id="recoveryPin"
+            type="text"
+            inputmode="numeric"
+            maxlength="6"
+            class="form-control fw-bold text-center"
+            style="letter-spacing: 4px;"
+            [ngModel]="recoveryPin()"
+            (ngModelChange)="onRecoveryPinInput($event)"
+            name="recoveryPin"
+            placeholder="000000"
+            required
+          />
+        </div>
+
+        <div class="mb-3">
+          <label for="recoveryNewPwd" class="form-label small fw-semibold text-secondary">Nueva Contraseña (6 a 10 caracteres)</label>
+          <div class="input-group">
+            <input
+              id="recoveryNewPwd"
+              [type]="showRecoveryPassword() ? 'text' : 'password'"
+              class="form-control"
+              maxlength="10"
+              [ngModel]="recoveryNewPassword()"
+              (ngModelChange)="recoveryNewPassword.set($event)"
+              name="recoveryNewPassword"
+              placeholder="Ej. Clave2026_"
+              required
+            />
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              (click)="toggleRecoveryPassword()"
+              tabindex="-1"
+            >
+              {{ showRecoveryPassword() ? '🙈' : '👁️' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label for="recoveryConfirmPwd" class="form-label small fw-semibold text-secondary">Confirmar Nueva Contraseña</label>
+          <input
+            id="recoveryConfirmPwd"
+            [type]="showRecoveryPassword() ? 'text' : 'password'"
+            class="form-control"
+            maxlength="10"
+            [ngModel]="recoveryConfirmPassword()"
+            (ngModelChange)="recoveryConfirmPassword.set($event)"
+            name="recoveryConfirmPassword"
+            placeholder="Repite la nueva contraseña"
+            required
+          />
+          @if (recoveryConfirmPassword().length > 0 && !recoveryPasswordsMatch()) {
+            <small class="text-danger d-block mt-1">Las contraseñas no coinciden.</small>
+          }
+        </div>
+
+        <div class="mb-3">
+          <app-password-checklist [password]="recoveryNewPassword()" />
+        </div>
+
+        <button
+          type="submit"
+          class="btn btn-success text-white w-100 py-2 fw-semibold mb-2"
+          [disabled]="!canSubmitRecovery() || isLoading()"
+        >
+          {{ isLoading() ? 'Verificando...' : 'Restablecer Contraseña' }}
+        </button>
+
+        <div class="d-flex justify-content-between">
+          <button
+            type="button"
+            class="btn btn-link btn-sm p-0 text-decoration-none text-secondary"
+            (click)="onRequestRecoveryPin()"
+            [disabled]="isLoading()"
+          >
+            Reenviar PIN
+          </button>
+          <button
+            type="button"
+            class="btn btn-link btn-sm p-0 text-decoration-none text-secondary"
+            (click)="switchToLogin()"
+            [disabled]="isLoading()"
+          >
+            Cancelar
+          </button>
+        </div>
+      </form>
+    }
+  </div>
+</div>

@@ -1,0 +1,93 @@
+{
+    "name": "tenant-storefront",
+    "$schema": "../../node_modules/nx/schemas/project-schema.json",
+    "projectType": "application",
+    "prefix": "app",
+    "sourceRoot": "apps/tenant-storefront/src",
+    "tags": [],
+    "targets": {
+        "build": {
+            "executor": "@nx/angular:application",
+            "outputs": [
+                "{options.outputPath}"
+            ],
+            "options": {
+                "outputPath": "dist/apps/tenant-storefront",
+                "index": "apps/tenant-storefront/src/index.html",
+                "browser": "apps/tenant-storefront/src/main.ts",
+                "polyfills": [
+                    "zone.js"
+                ],
+                "tsConfig": "apps/tenant-storefront/tsconfig.app.json",
+                "inlineStyleLanguage": "scss",
+                "assets": [
+                    "apps/tenant-storefront/src/favicon.ico",
+                    "apps/tenant-storefront/src/assets",
+                    "apps/tenant-storefront/src/manifest.webmanifest"
+                ],
+                "styles": [
+                    "apps/tenant-storefront/src/styles.scss"
+                ],
+                "scripts": [],
+                "serviceWorker": "apps/tenant-storefront/ngsw-config.json"
+            },
+            "configurations": {
+                "production": {
+                    "serviceWorker": "apps/tenant-storefront/ngsw-config.json",
+                    "optimization": {
+                        "scripts": true,
+                        "styles": {
+                            "minify": true,
+                            "inlineCritical": false
+                        },
+                        "fonts": false
+                    }
+                },
+                "development": {
+                    "optimization": false,
+                    "extractLicenses": false,
+                    "sourceMap": true
+                }
+            },
+            "defaultConfiguration": "production"
+        },
+        "serve": {
+            "executor": "@nx/angular:dev-server",
+            "configurations": {
+                "production": {
+                    "buildTarget": "tenant-storefront:build:production"
+                },
+                "development": {
+                    "buildTarget": "tenant-storefront:build:development"
+                }
+            },
+            "defaultConfiguration": "development"
+        },
+        "extract-i18n": {
+            "executor": "@angular-devkit/build-angular:extract-i18n",
+            "options": {
+                "buildTarget": "tenant-storefront:build"
+            }
+        },
+        "lint": {
+            "executor": "@nx/eslint:lint"
+        },
+        "test": {
+            "executor": "@nx/vite:test",
+            "outputs": [
+                "{options.reportsDirectory}"
+            ],
+            "options": {
+                "reportsDirectory": "../../coverage/apps/tenant-storefront"
+            }
+        },
+        "serve-static": {
+            "executor": "@nx/web:file-server",
+            "options": {
+                "buildTarget": "tenant-storefront:build",
+                "staticFilePath": "dist/apps/tenant-storefront/browser",
+                "spa": true
+            }
+        }
+    }
+}

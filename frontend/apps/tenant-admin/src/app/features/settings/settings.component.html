@@ -1,0 +1,661 @@
+<div class="settings-container container-fluid py-3">
+  <div class="row justify-content-center">
+    <div class="col-12 col-xl-11">
+      <!-- Encabezado y Botón de Guardado Transaccional -->
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+          <h1 class="h3 fw-bold text-dark mb-1">Configuración Administrativa de la Tienda</h1>
+          <p class="text-secondary small mb-0">
+            Administra la identidad visual (logo y banner), datos fiscales, impuestos, métodos de cobro y equipo operativo.
+          </p>
+        </div>
+        <div>
+          <button
+            type="button"
+            class="btn btn-primary px-4 fw-semibold shadow-sm d-inline-flex align-items-center gap-2"
+            [disabled]="!isFormValid() || isSaving() || isLoading()"
+            (click)="onSaveSettings()"
+          >
+            <span *ngIf="isSaving()" class="spinner-border spinner-border-sm" role="status"></span>
+            <span>💾</span>
+            <span>{{ isSaving() ? 'Sincronizando...' : 'Guardar Configuración' }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Estado de Carga -->
+      <div *ngIf="isLoading()" class="card border-0 shadow-sm rounded-4 p-5 text-center my-4">
+        <div class="spinner-border text-primary mx-auto mb-3" role="status">
+          <span class="visually-hidden">Cargando configuración...</span>
+        </div>
+        <p class="text-secondary small mb-0">Consultando gobernanza, identidad y métodos de pago del inquilino...</p>
+      </div>
+
+      <div *ngIf="!isLoading()">
+        <!-- Banner Compacto del Plan de Suscripción -->
+        <div class="card border-0 shadow-sm rounded-4 p-3 px-4 mb-4 plan-banner-card">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-3">
+              <div class="plan-badge-icon rounded-3 d-flex align-items-center justify-content-center">
+                <span class="fs-5">{{ allowsPaymentGateways() ? '🚀' : '🏪' }}</span>
+              </div>
+              <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span class="badge bg-dark text-uppercase">{{ planInfo().name }}</span>
+                  <span class="badge bg-success-subtle text-success border border-success-subtle">
+                    Suscripción Activa (Nivel {{ planInfo().level }})
+                  </span>
+                  <span *ngIf="communityName()" class="badge bg-light text-secondary border">
+                    📍 {{ communityName() }}
+                  </span>
+                </div>
+                <p class="text-secondary small mb-0 mt-1">
+                  Catálogo: <strong>{{ planInfo().max_products }} prod.</strong> ·
+                  Comisión: <strong>{{ planInfo().commission_rate }}%</strong> ·
+                  Cobro: <strong>{{ allowsPaymentGateways() ? 'Pago Móvil + Pasarelas' : 'Pago Móvil Directo' }}</strong>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Navegación por Pestañas Limpias -->
+        <ul class="nav nav-tabs mb-4" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button
+              type="button"
+              class="nav-link fw-semibold"
+              [class.active]="activeSettingsTab() === 'branding'"
+              (click)="setSettingsTab('branding')"
+            >
+              🎨 Identidad, Logo y Banner
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button
+              type="button"
+              class="nav-link fw-semibold"
+              [class.active]="activeSettingsTab() === 'finance'"
+              (click)="setSettingsTab('finance')"
+            >
+              💳 Finanzas y Pago Móvil
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button
+              type="button"
+              class="nav-link fw-semibold"
+              [class.active]="activeSettingsTab() === 'gateways'"
+              (click)="setSettingsTab('gateways')"
+            >
+              🌐 Pasarelas Automatizadas
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button
+              type="button"
+              class="nav-link fw-semibold"
+              [class.active]="activeSettingsTab() === 'team'"
+              (click)="setSettingsTab('team')"
+            >
+              👥 Equipo y Roles
+              <span class="badge bg-secondary ms-1">{{ teamService.teamMembersSignal().length }}</span>
+            </button>
+          </li>
+        </ul>
+
+        <!-- ===================================================================== -->
+        <!-- PESTAÑA 1: IDENTIDAD COMERCIAL, LOGO Y BANNER HERO DE VITRINA         -->
+        <!-- ===================================================================== -->
+        <div *ngIf="activeSettingsTab() === 'branding'" class="row g-4">
+          <div class="col-12 col-lg-6">
+            <div class="card border-subtle shadow-sm rounded-4 p-4 h-100">
+              <h2 class="h5 fw-bold text-dark mb-1">Identidad Comercial y Datos Fiscales</h2>
+              <p class="text-secondary small mb-3">
+                Estos datos encabezan tu Storefront PWA y las notas de entrega enviadas a tus clientes.
+              </p>
+
+              <div class="mb-3">
+                <label for="storeName" class="form-label small fw-semibold">Nombre Comercial de la Tienda *</label>
+                <input
+                  id="storeName"
+                  type="text"
+                  class="form-control"
+                  [ngModel]="name()"
+                  (ngModelChange)="name.set($event)"
+                  placeholder="Ej. Tequeteando / Dulcería Dulce Bocado"
+                />
+              </div>
+
+              <div class="row g-3 mb-3">
+                <div class="col-12 col-sm-6">
+                  <label for="storeTaxId" class="form-label small fw-semibold">RIF / Identificación Fiscal</label>
+                  <input
+                    id="storeTaxId"
+                    type="text"
+                    class="form-control font-monospace text-uppercase"
+                    [ngModel]="taxId()"
+                    (ngModelChange)="taxId.set($event)"
+                    placeholder="J-12345678-9 / V-12345678-0"
+                  />
+                </div>
+                <div class="col-12 col-sm-6">
+                  <label for="storeWhatsApp" class="form-label small fw-semibold">Teléfono WhatsApp (E.164) *</label>
+                  <input
+                    id="storeWhatsApp"
+                    type="text"
+                    class="form-control font-monospace"
+                    [ngModel]="whatsappPhone()"
+                    (ngModelChange)="whatsappPhone.set($event)"
+                    placeholder="+584122722086"
+                  />
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <label for="storeEmail" class="form-label small fw-semibold">Correo Electrónico de Contacto y Órdenes *</label>
+                <input
+                  id="storeEmail"
+                  type="email"
+                  class="form-control"
+                  [ngModel]="contactEmail()"
+                  (ngModelChange)="contactEmail.set($event)"
+                  placeholder="contacto@tutienda.mall.local"
+                />
+              </div>
+
+              <div class="mb-3">
+                <label for="storeAddress" class="form-label small fw-semibold">Dirección Comercial / Punto de Despacho</label>
+                <textarea
+                  id="storeAddress"
+                  rows="2"
+                  class="form-control"
+                  [ngModel]="address()"
+                  (ngModelChange)="address.set($event)"
+                  placeholder="Av. Principal de la Comunidad, Local 4B, Caracas..."
+                ></textarea>
+              </div>
+
+              <hr class="my-3" />
+
+              <div class="row g-3 align-items-end">
+                <div class="col-12 col-sm-6">
+                  <label for="primaryColorHex" class="form-label small fw-semibold">Color Primario de Marca *</label>
+                  <div class="input-group">
+                    <input
+                      type="color"
+                      class="form-control form-control-color"
+                      [ngModel]="primaryColor()"
+                      (ngModelChange)="primaryColor.set($event)"
+                    />
+                    <input
+                      id="primaryColorHex"
+                      type="text"
+                      class="form-control font-monospace text-uppercase"
+                      [ngModel]="primaryColor()"
+                      (ngModelChange)="primaryColor.set($event)"
+                    />
+                  </div>
+                </div>
+                <div class="col-12 col-sm-6">
+                  <label for="secondaryColorHex" class="form-label small fw-semibold">Color Secundario / Acento</label>
+                  <div class="input-group">
+                    <input
+                      type="color"
+                      class="form-control form-control-color"
+                      [ngModel]="secondaryColor()"
+                      (ngModelChange)="secondaryColor.set($event)"
+                    />
+                    <input
+                      id="secondaryColorHex"
+                      type="text"
+                      class="form-control font-monospace text-uppercase"
+                      [ngModel]="secondaryColor()"
+                      (ngModelChange)="secondaryColor.set($event)"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12 col-lg-6">
+            <div class="card border-subtle shadow-sm rounded-4 p-4 h-100">
+              <h2 class="h5 fw-bold text-dark mb-1">Logotipo y Banner Promocional de Vitrina</h2>
+              <p class="text-secondary small mb-3">
+                Personaliza la presencia visual de tu tienda en la vitrina pública (formatos PNG, JPG, WebP o SVG hasta 4 MB).
+              </p>
+
+              <!-- Carga y Vista Previa de Logotipo -->
+              <div class="p-3 rounded-3 border bg-light mb-3">
+                <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap">
+                  <div class="d-flex align-items-center gap-3">
+                    <div
+                      class="rounded-3 border bg-white d-flex align-items-center justify-content-center overflow-hidden"
+                      style="width: 68px; height: 68px;"
+                    >
+                      <img
+                        *ngIf="logoUrl()"
+                        [src]="logoUrl()"
+                        alt="Logo de tienda"
+                        style="width: 100%; height: 100%; object-fit: contain;"
+                      />
+                      <span *ngIf="!logoUrl()" class="fw-bold text-secondary fs-5">
+                        {{ (name() || 'TM').slice(0, 2).toUpperCase() }}
+                      </span>
+                    </div>
+                    <div>
+                      <div class="fw-semibold small text-dark">Logotipo Oficial de la Tienda</div>
+                      <div class="text-secondary" style="font-size: 0.78rem;">
+                        Recomendado: formato cuadrado 512×512 px.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label class="btn btn-sm btn-outline-dark fw-semibold mb-0">
+                      <span *ngIf="isUploadingLogo()" class="spinner-border spinner-border-sm me-1"></span>
+                      {{ isUploadingLogo() ? 'Subiendo...' : '📤 Subir Logo' }}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                        class="d-none"
+                        [disabled]="isUploadingLogo()"
+                        (change)="onMediaFileSelected($event, 'logo')"
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Carga y Vista Previa de Banner Hero -->
+              <div class="p-3 rounded-3 border bg-light mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div>
+                    <div class="fw-semibold small text-dark">Banner Principal de Vitrina (Hero)</div>
+                    <div class="text-secondary" style="font-size: 0.78rem;">
+                      Recomendado: panorámico 1200×360 px. Encabeza tu catálogo público.
+                    </div>
+                  </div>
+                  <label class="btn btn-sm btn-dark fw-semibold mb-0">
+                    <span *ngIf="isUploadingBanner()" class="spinner-border spinner-border-sm me-1"></span>
+                    {{ isUploadingBanner() ? 'Subiendo...' : '🖼️ Subir Banner' }}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      class="d-none"
+                      [disabled]="isUploadingBanner()"
+                      (change)="onMediaFileSelected($event, 'banner')"
+                    />
+                  </label>
+                </div>
+
+                <div
+                  class="rounded-3 border bg-white overflow-hidden d-flex align-items-center justify-content-center"
+                  style="height: 140px;"
+                >
+                  <img
+                    *ngIf="bannerUrl()"
+                    [src]="bannerUrl()"
+                    alt="Banner promocional"
+                    style="width: 100%; height: 100%; object-fit: cover;"
+                  />
+                  <div *ngIf="!bannerUrl()" class="text-center text-muted small px-3">
+                    Sin banner cargado. Se mostrará una cabecera degradada con tus colores de marca hasta que subas una imagen.
+                  </div>
+                </div>
+              </div>
+
+              <div class="row g-2">
+                <div class="col-12 col-sm-6">
+                  <label class="form-label small fw-semibold mb-1">Título Promocional del Banner</label>
+                  <input
+                    type="text"
+                    class="form-control form-control-sm"
+                    [ngModel]="bannerTitle()"
+                    (ngModelChange)="bannerTitle.set($event)"
+                    placeholder="Ej. ¡Los mejores tequeños de la zona!"
+                  />
+                </div>
+                <div class="col-12 col-sm-6">
+                  <label class="form-label small fw-semibold mb-1">Subtítulo / Llamado a la Acción</label>
+                  <input
+                    type="text"
+                    class="form-control form-control-sm"
+                    [ngModel]="bannerSubtitle()"
+                    (ngModelChange)="bannerSubtitle.set($event)"
+                    placeholder="Ej. Entrega inmediata en toda la comunidad"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- PESTAÑA 2: FINANZAS, IVA, TASA BCV Y PAGO MÓVIL INTERBANCARIO         -->
+        <!-- ===================================================================== -->
+        <div *ngIf="activeSettingsTab() === 'finance'" class="row g-4">
+          <div class="col-12 col-lg-5">
+            <div class="card border-subtle shadow-sm rounded-4 p-4 h-100">
+              <h2 class="h5 fw-bold text-dark mb-1">Parámetros Financieros y Tasa BCV</h2>
+              <p class="text-secondary small mb-3">
+                Configuración de moneda de referencia, alícuota impositiva y tipo de cambio oficial.
+              </p>
+
+              <div class="row g-3 mb-3">
+                <div class="col-6">
+                  <label for="storeCurrency" class="form-label small fw-semibold">Moneda Base</label>
+                  <input id="storeCurrency" type="text" class="form-control bg-light" [value]="currency()" readonly />
+                </div>
+                <div class="col-6">
+                  <label for="storeTaxRate" class="form-label small fw-semibold">Tasa Impositiva IVA (%) *</label>
+                  <div class="input-group">
+                    <input
+                      id="storeTaxRate"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="100"
+                      class="form-control"
+                      [ngModel]="taxRate()"
+                      (ngModelChange)="taxRate.set($event)"
+                    />
+                    <span class="input-group-text">%</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-3 rounded-3 border bg-light-subtle">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                  <span class="small fw-bold text-dark">🏛️ Tasa Oficial BCV Vigente</span>
+                  <span class="badge bg-secondary-subtle text-dark border">SSOT Central</span>
+                </div>
+                <div class="row g-2">
+                  <div class="col-6">
+                    <label class="form-label small text-secondary mb-1">Tipo de Cambio (Bs./USD)</label>
+                    <input type="text" class="form-control form-control-sm font-monospace fw-bold bg-light" [value]="'Bs. ' + bcvRateVes()" readonly />
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small text-secondary mb-1">Fecha Valor</label>
+                    <input type="text" class="form-control form-control-sm font-monospace bg-light" [value]="bcvValueDate() || 'Vigente hoy'" readonly />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12 col-lg-7">
+            <div class="card border-subtle shadow-sm rounded-4 p-4 h-100">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <div>
+                  <h2 class="h5 fw-bold text-dark mb-0">Pago Móvil Interbancario (Cierre Directo)</h2>
+                  <small class="text-secondary">Incluido en Plan Básico (Single), Plan Pro y Plan Enterprise</small>
+                </div>
+                <div class="form-check form-switch m-0">
+                  <input
+                    id="pagoMovilSwitch"
+                    class="form-check-input fs-5 cursor-pointer"
+                    type="checkbox"
+                    [ngModel]="pagoMovilEnabled()"
+                    (ngModelChange)="pagoMovilEnabled.set($event)"
+                  />
+                </div>
+              </div>
+
+              <div class="row g-3 mt-2" [class.opacity-50]="!pagoMovilEnabled()">
+                <div class="col-12">
+                  <label for="pmBank" class="form-label small fw-semibold">Banco Receptor *</label>
+                  <select
+                    id="pmBank"
+                    class="form-select"
+                    [disabled]="!pagoMovilEnabled()"
+                    [ngModel]="pagoMovilBankCode()"
+                    (ngModelChange)="pagoMovilBankCode.set($event)"
+                  >
+                    <option *ngFor="let bank of bankOptions" [value]="bank.code">
+                      {{ bank.name }}
+                    </option>
+                  </select>
+                </div>
+
+                <div class="col-12 col-sm-6">
+                  <label for="pmPhone" class="form-label small fw-semibold">Teléfono Afiliado a Pago Móvil *</label>
+                  <input
+                    id="pmPhone"
+                    type="text"
+                    class="form-control font-monospace"
+                    [disabled]="!pagoMovilEnabled()"
+                    [ngModel]="pagoMovilPhone()"
+                    (ngModelChange)="pagoMovilPhone.set($event)"
+                    placeholder="0412-2722086"
+                  />
+                </div>
+
+                <div class="col-12 col-sm-6">
+                  <label for="pmIdNumber" class="form-label small fw-semibold">RIF / Cédula del Titular *</label>
+                  <input
+                    id="pmIdNumber"
+                    type="text"
+                    class="form-control font-monospace text-uppercase"
+                    [disabled]="!pagoMovilEnabled()"
+                    [ngModel]="pagoMovilIdNumber()"
+                    (ngModelChange)="pagoMovilIdNumber.set($event)"
+                    placeholder="V-15618001 / J-401122339"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- PESTAÑA 3: PASARELAS DE PAGO AUTOMATIZADAS                            -->
+        <!-- ===================================================================== -->
+        <div *ngIf="activeSettingsTab() === 'gateways'">
+          <div class="card border-subtle shadow-sm rounded-4 p-4">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+              <div>
+                <h2 class="h5 fw-bold text-dark mb-1">Pasarelas de Pago Automatizadas (Strategy)</h2>
+                <p class="text-secondary small mb-0">
+                  Liquidación instantánea vía Webhooks criptográficos con deducción automática de inventario.
+                </p>
+              </div>
+              <span
+                class="badge"
+                [ngClass]="allowsPaymentGateways() ? 'bg-primary-subtle text-primary border border-primary-subtle' : 'bg-warning-subtle text-dark border border-warning'"
+              >
+                {{ allowsPaymentGateways() ? '🔓 Habilitado en ' + planInfo().name : '🔒 Exclusivo Plan Pro / Enterprise' }}
+              </span>
+            </div>
+
+            <div
+              *ngIf="!allowsPaymentGateways()"
+              class="alert alert-warning border-warning-subtle rounded-3 small py-2 px-3 mb-4"
+            >
+              <strong>Tu tienda opera bajo el {{ planInfo().name }}:</strong>
+              Las ventas se procesan mediante <strong>Pago Móvil</strong> con verificación de comprobante. Para activar cobros automatizados con <strong>Stripe, Mercado Pago o PayPal</strong>, solicita la actualización a <strong>Plan Pro</strong> o <strong>Enterprise</strong>.
+            </div>
+
+            <div class="row g-3">
+              <div class="col-12 col-lg-4">
+                <div class="gateway-box border rounded-3 p-3 h-100" [class.gateway-locked]="!allowsPaymentGateways()">
+                  <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="fw-bold text-dark">💳 Stripe</span>
+                    <div class="form-check form-switch m-0">
+                      <input class="form-check-input" type="checkbox" [disabled]="!allowsPaymentGateways()" [ngModel]="stripeEnabled()" (ngModelChange)="stripeEnabled.set($event)" />
+                    </div>
+                  </div>
+                  <div class="mb-2">
+                    <input type="text" class="form-control form-control-sm font-monospace" [disabled]="!allowsPaymentGateways() || !stripeEnabled()" [ngModel]="stripePublicKey()" (ngModelChange)="stripePublicKey.set($event)" placeholder="pk_live_... / pk_test_..." />
+                  </div>
+                  <div>
+                    <input type="password" class="form-control form-control-sm font-monospace" [disabled]="!allowsPaymentGateways() || !stripeEnabled()" [ngModel]="stripeSecretKey()" (ngModelChange)="stripeSecretKey.set($event)" placeholder="sk_live_... / sk_test_..." />
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-12 col-lg-4">
+                <div class="gateway-box border rounded-3 p-3 h-100" [class.gateway-locked]="!allowsPaymentGateways()">
+                  <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="fw-bold text-dark">🤝 Mercado Pago</span>
+                    <div class="form-check form-switch m-0">
+                      <input class="form-check-input" type="checkbox" [disabled]="!allowsPaymentGateways()" [ngModel]="mercadopagoEnabled()" (ngModelChange)="mercadopagoEnabled.set($event)" />
+                    </div>
+                  </div>
+                  <div class="mb-2">
+                    <input type="text" class="form-control form-control-sm font-monospace" [disabled]="!allowsPaymentGateways() || !mercadopagoEnabled()" [ngModel]="mercadopagoPublicKey()" (ngModelChange)="mercadopagoPublicKey.set($event)" placeholder="APP_USR-public-key..." />
+                  </div>
+                  <div>
+                    <input type="password" class="form-control form-control-sm font-monospace" [disabled]="!allowsPaymentGateways() || !mercadopagoEnabled()" [ngModel]="mercadopagoAccessToken()" (ngModelChange)="mercadopagoAccessToken.set($event)" placeholder="APP_USR-access-token..." />
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-12 col-lg-4">
+                <div class="gateway-box border rounded-3 p-3 h-100" [class.gateway-locked]="!allowsPaymentGateways()">
+                  <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="fw-bold text-dark">🌐 PayPal Commerce</span>
+                    <div class="form-check form-switch m-0">
+                      <input class="form-check-input" type="checkbox" [disabled]="!allowsPaymentGateways()" [ngModel]="paypalEnabled()" (ngModelChange)="paypalEnabled.set($event)" />
+                    </div>
+                  </div>
+                  <div class="mb-2">
+                    <input type="text" class="form-control form-control-sm font-monospace" [disabled]="!allowsPaymentGateways() || !paypalEnabled()" [ngModel]="paypalClientId()" (ngModelChange)="paypalClientId.set($event)" placeholder="PayPal Client ID..." />
+                  </div>
+                  <div>
+                    <input type="password" class="form-control form-control-sm font-monospace" [disabled]="!allowsPaymentGateways() || !paypalEnabled()" [ngModel]="paypalSecretKey()" (ngModelChange)="paypalSecretKey.set($event)" placeholder="PayPal Secret Key..." />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- PESTAÑA 4: EQUIPO DE TRABAJO Y CONTROL DE ROLES                       -->
+        <!-- ===================================================================== -->
+        <div *ngIf="activeSettingsTab() === 'team'" data-testid="team-management-section">
+          <div class="card border-subtle shadow-sm rounded-4 p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+              <div>
+                <h2 class="h5 fw-bold text-dark mb-1">Equipo de Trabajo y Control de Roles</h2>
+                <p class="text-secondary small mb-0">
+                  Administra los colaboradores internos de tu tienda bajo el Principio de Menor Privilegio (<code>RN-E05-01.1</code>).
+                </p>
+              </div>
+              <span class="badge bg-light text-dark border">
+                {{ teamService.teamMembersSignal().length }} miembros
+              </span>
+            </div>
+
+            <div class="p-3 rounded-3 border bg-light mb-4">
+              <h3 class="h6 fw-semibold text-dark mb-3">+ Incorporar Nuevo Miembro al Equipo</h3>
+              <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-3">
+                  <label for="newMemberName" class="form-label small fw-semibold">Nombre Completo *</label>
+                  <input id="newMemberName" type="text" class="form-control form-control-sm" [ngModel]="newMemberName()" (ngModelChange)="newMemberName.set($event)" placeholder="Ej: María Pérez" />
+                </div>
+
+                <div class="col-12 col-md-3">
+                  <label for="newMemberEmail" class="form-label small fw-semibold">Correo Electrónico *</label>
+                  <input id="newMemberEmail" type="email" class="form-control form-control-sm" [ngModel]="newMemberEmail()" (ngModelChange)="newMemberEmail.set($event)" placeholder="colaborador@tienda.com" />
+                </div>
+
+                <div class="col-12 col-md-2">
+                  <label for="newMemberPassword" class="form-label small fw-semibold">Contraseña Inicial *</label>
+                  <div class="input-group input-group-sm">
+                    <input
+                      id="newMemberPassword"
+                      [type]="showNewMemberPassword() ? 'text' : 'password'"
+                      class="form-control form-control-sm"
+                      maxlength="10"
+                      [ngModel]="newMemberPassword()"
+                      (ngModelChange)="newMemberPassword.set($event)"
+                      placeholder="Colab2026*"
+                    />
+                    <button type="button" class="btn btn-outline-secondary" (click)="toggleNewMemberPassword()" tabindex="-1">
+                      {{ showNewMemberPassword() ? '🙈' : '👁️' }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="col-12 col-md-2">
+                  <label for="newMemberRole" class="form-label small fw-semibold">Rol Asignado *</label>
+                  <select id="newMemberRole" class="form-select form-select-sm" [ngModel]="newMemberRole()" (ngModelChange)="newMemberRole.set($event)">
+                    <option value="staff">Staff (Operador)</option>
+                    <option value="manager">Manager (Gerente)</option>
+                    @if (isCurrentUserOwner()) {
+                      <option value="owner">Owner (Propietario)</option>
+                    }
+                  </select>
+                </div>
+
+                <div class="col-12 col-md-2">
+                  <button
+                    type="button"
+                    class="btn btn-dark btn-sm w-100 fw-semibold"
+                    [disabled]="isSubmittingMember() || !isNewMemberFormValid()"
+                    (click)="onAddTeamMember()"
+                  >
+                    {{ isSubmittingMember() ? 'Creando...' : '+ Crear Usuario' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0 small" data-testid="team-members-table">
+                <thead class="table-light">
+                  <tr>
+                    <th>Colaborador</th>
+                    <th>Rol</th>
+                    <th>Estado</th>
+                    <th class="text-end">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (member of teamService.teamMembersSignal(); track member.id) {
+                    <tr>
+                      <td>
+                        <div class="fw-semibold text-dark">{{ member.name }}</div>
+                        <div class="text-secondary">{{ member.email }}</div>
+                      </td>
+                      <td>
+                        <select
+                          class="form-select form-select-sm"
+                          style="width: auto;"
+                          [ngModel]="member.role"
+                          (ngModelChange)="onChangeMemberRole(member, $event)"
+                        >
+                          <option value="staff">Staff</option>
+                          <option value="manager">Manager</option>
+                          <option value="owner">Owner</option>
+                        </select>
+                      </td>
+                      <td>
+                        <span class="badge" [ngClass]="member.is_active ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'">
+                          {{ member.is_active ? 'Activo' : 'Inactivo' }}
+                        </span>
+                      </td>
+                      <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                          <button type="button" class="btn btn-sm btn-outline-warning" (click)="onToggleMemberStatus(member)" [title]="member.is_active ? 'Desactivar' : 'Activar'">
+                            {{ member.is_active ? '⏸️' : '▶️' }}
+                          </button>
+                          <button type="button" class="btn btn-sm btn-outline-danger" (click)="onRemoveTeamMember(member)" title="Revocar acceso">
+                            🗑️
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

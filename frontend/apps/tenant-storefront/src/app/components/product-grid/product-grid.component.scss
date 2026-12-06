@@ -1,0 +1,778 @@
+.product-grid-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+
+  .catalog-header {
+    margin-bottom: 2rem;
+    .catalog-title {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    .catalog-subtitle {
+      font-size: 0.875rem;
+      color: #64748b;
+      margin-top: 0.25rem;
+    }
+  }
+
+  .grid-layout {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1.75rem;
+  }
+
+  .product-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.08);
+    }
+
+    .card-link {
+      text-decoration: none;
+      color: inherit;
+      display: flex;
+      flex-direction: column;
+      flex-grow: 1;
+    }
+
+    .image-wrapper {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      background: #f8fafc;
+      overflow: hidden;
+
+      .product-image {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .badge-flash-card {
+        position: absolute;
+        top: 0.75rem;
+        left: 0.75rem;
+        padding: 0.3rem 0.6rem;
+        border-radius: 6px;
+        font-size: 0.6875rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        color: #ffffff;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+        z-index: 2;
+
+        &.badge-full {
+          background-color: #ef4444; // Rojo promocional puro
+        }
+
+        &.badge-partial {
+          background-color: #d97706; // Ámbar informativo para variantes seleccionadas
+        }
+      }
+    }
+
+    .card-body {
+      padding: 1rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      flex-grow: 1;
+
+      .product-name {
+        font-size: 1rem;
+        font-weight: 600;
+        color: #0f172a;
+        margin: 0;
+        line-height: 1.35;
+      }
+
+      .price-container {
+        display: flex;
+        align-items: baseline;
+        gap: 0.5rem;
+        margin-top: auto;
+
+        .regular-price {
+          font-size: 1.125rem;
+          font-weight: 700;
+          color: #0f172a;
+        }
+
+        .flash-price {
+          font-size: 1.25rem;
+          font-weight: 800;
+          color: #dc2626;
+        }
+
+        .original-price-crossed {
+          font-size: 0.875rem;
+          font-weight: 500;
+          color: #94a3b8;
+          text-decoration: line-through;
+        }
+
+        .partial-price-block {
+          display: flex;
+          align-items: baseline;
+          gap: 0.35rem;
+
+          .price-prefix {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #64748b;
+            text-transform: uppercase;
+          }
+        }
+      }
+    }
+
+    .card-footer {
+      padding: 0 1.25rem 1.25rem 1.25rem;
+
+      .btn-view-product {
+        display: block;
+        width: 100%;
+        text-align: center;
+        padding: 0.625rem;
+        border-radius: 8px;
+        // Inyección del token de identidad del inquilino con fallback defensivo al azul institucional
+        background-color: var(--tenant-primary, #1e3a8a);
+        color: var(--tenant-primary-contrast, #ffffff);
+        text-decoration: none;
+        font-size: 0.875rem;
+        font-weight: 600;
+        transition: filter 0.2s ease, opacity 0.2s ease;
+
+        &:hover {
+          filter: brightness(0.9);
+        }
+
+        &:active {
+          filter: brightness(0.8);
+        }
+      }
+    }
+  }
+
+  .skeleton-card {
+    border-color: #f1f5f9;
+    .skeleton-image {
+      aspect-ratio: 1 / 1;
+      background: #f1f5f9;
+    }
+    .skeleton-text {
+      height: 1rem;
+      background: #f1f5f9;
+      border-radius: 4px;
+      margin: 0.75rem 1.25rem 0;
+
+      &.title { width: 70%; }
+      &.price { width: 40%; margin-bottom: 1.25rem; }
+    }
+  }
+
+  .empty-catalog {
+    text-align: center;
+    padding: 4rem 1rem;
+    .empty-title {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: #334155;
+    }
+    .empty-desc {
+      font-size: 0.875rem;
+      color: #64748b;
+    }
+  }
+}
+/* Hero Banner Personalizado del Inquilino (100% Brillante y de Alta Visibilidad) */
+.store-hero-banner {
+  border-radius: 16px;
+  padding: 2.5rem;
+  margin-bottom: 2rem;
+  color: #ffffff;
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.15);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-content {
+  max-width: 620px;
+  z-index: 2;
+}
+
+.hero-store-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(255, 255, 255, 0.95);
+  color: #0f172a;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  margin-bottom: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.hero-pill-logo {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  object-fit: contain;
+}
+
+.hero-title {
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  font-weight: 850;
+  line-height: 1.1;
+  margin: 0 0 0.6rem 0;
+  color: #ffffff;
+  /* Sombra de texto de alta legibilidad sobre fondos claros u oscuros */
+  text-shadow: 0 2px 8px rgba(15, 23, 42, 0.75), 0 1px 2px rgba(15, 23, 42, 0.9);
+}
+
+.hero-subtitle {
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: #ffffff;
+  margin: 0 0 1.25rem 0;
+  line-height: 1.35;
+  text-shadow: 0 2px 6px rgba(15, 23, 42, 0.8), 0 1px 2px rgba(15, 23, 42, 0.9);
+}
+
+.hero-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #facc15;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 0.86rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: 10px;
+  text-decoration: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+/* Sección Destacada de Ventas Flash */
+.flash-showcase-section {
+  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+  border: 1.5px solid #fde68a;
+  border-radius: 16px;
+  padding: 1.4rem;
+  margin-bottom: 2.25rem;
+}
+
+.flash-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+}
+
+.flash-kicker {
+  display: inline-block;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  margin-bottom: 0.3rem;
+}
+
+.flash-section-title {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0;
+}
+
+.flash-count-pill {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+}
+
+.flash-featured-card {
+  border: 1.5px solid #f59e0b !important;
+  box-shadow: 0 8px 20px -6px rgba(245, 158, 11, 0.22);
+}
+
+.flash-price-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.discount-tag {
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.12rem 0.45rem;
+  border-radius: 5px;
+}
+
+.btn-flash-cta {
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+}
+
+/* Hero Banner Personalizado del Inquilino (100% Brillante y de Alta Visibilidad) */
+.store-hero-banner {
+  border-radius: 16px;
+  padding: 2.5rem;
+  margin-bottom: 2rem;
+  color: #ffffff;
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.15);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-content {
+  max-width: 620px;
+  z-index: 2;
+}
+
+.hero-store-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(255, 255, 255, 0.95);
+  color: #0f172a;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  margin-bottom: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.hero-pill-logo {
+  width: 22px;
+  height: 22px;
+  border-radius: 50px;
+  object-fit: contain;
+}
+
+.hero-title {
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  font-weight: 850;
+  line-height: 1.1;
+  margin: 0 0 0.6rem 0;
+  margin-top: 6rem;
+  color: #ffffff;
+  /* Sombra de texto de alta legibilidad sobre fondos claros u oscuros */
+  text-shadow: 0 2px 8px rgba(15, 23, 42, 0.75), 0 1px 2px rgba(15, 23, 42, 0.9);
+}
+
+.hero-subtitle {
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: #ffffff;
+  margin: 0 0 1.25rem 0;
+  line-height: 1.35;
+  text-shadow: 0 2px 6px rgba(15, 23, 42, 0.8), 0 1px 2px rgba(15, 23, 42, 0.9);
+}
+
+.hero-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #facc15;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 0.86rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: 10px;
+  text-decoration: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+/* Sección Destacada de Ventas Flash */
+.flash-showcase-section {
+  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+  border: 1.5px solid #fde68a;
+  border-radius: 16px;
+  padding: 1.4rem;
+  margin-bottom: 2.25rem;
+}
+
+.flash-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+}
+
+.flash-kicker {
+  display: inline-block;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  margin-bottom: 0.3rem;
+}
+
+.flash-section-title {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0;
+}
+
+.flash-count-pill {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+}
+
+.flash-featured-card {
+  border: 1.5px solid #f59e0b !important;
+  box-shadow: 0 8px 20px -6px rgba(245, 158, 11, 0.22);
+}
+
+.flash-price-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.discount-tag {
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.12rem 0.45rem;
+  border-radius: 5px;
+}
+
+.btn-flash-cta {
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+}
+
+/* ============================================================================
+  OPTIMIZACIÓN MOBILE-FIRST PWA (Pantallas <= 767px)
+   ============================================================================ */
+.mobile-flash-bar {
+  margin: -0.5rem 0 1rem 0;
+}
+
+.mobile-flash-bar-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #facc15;
+  color: #0f172a;
+  font-weight: 800;
+  font-size: 0.82rem;
+  padding: 0.55rem 0.95rem;
+  border-radius: 10px;
+  text-decoration: none;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+@media (max-width: 767px) {
+  .store-hero-banner {
+    border-radius: 12px;
+    padding: 1rem 1.15rem;
+    min-height: auto;
+    margin-bottom: 1rem;
+  }
+
+  /* Si el comercio subió banner gráfico panorámico, respetar proporción sin recortar ni tapar arte */
+  .store-hero-banner.has-custom-banner {
+    aspect-ratio: 16 / 5.4;
+    min-height: 112px;
+    max-height: 145px;
+    padding: 0.65rem;
+    align-items: flex-start;
+  }
+
+  .store-hero-banner.has-custom-banner .hero-title,
+  .store-hero-banner.has-custom-banner .hero-subtitle,
+  .store-hero-banner.has-custom-banner .hero-cta-btn {
+    display: none;
+  }
+
+  .store-hero-banner.has-custom-banner .hero-store-pill {
+    font-size: 0.68rem;
+    padding: 0.22rem 0.55rem;
+    margin-bottom: 0;
+  }
+
+  /* Banner degradado (sin imagen subida): compacto para dejar ver productos arriba */
+  .hero-store-pill {
+    font-size: 0.7rem;
+    padding: 0.25rem 0.6rem;
+    margin-bottom: 0.55rem;
+  }
+
+  .hero-pill-logo {
+    width: 18px;
+    height: 18px;
+  }
+
+  .hero-title {
+    font-size: 1.25rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .hero-subtitle {
+    font-size: 0.82rem;
+    margin-bottom: 0.7rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .hero-cta-btn {
+    font-size: 0.78rem;
+    padding: 0.42rem 0.85rem;
+    border-radius: 8px;
+  }
+
+  .flash-showcase-section {
+    padding: 0.9rem;
+    border-radius: 12px;
+    margin-bottom: 1.35rem;
+  }
+
+  .flash-section-title {
+    font-size: 1.05rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .store-hero-banner.has-custom-banner .hero-store-pill {
+    display: none !important;
+  }
+
+  .store-hero-banner:not(.has-custom-banner) {
+    min-height: auto !important;
+    padding: 1rem 1.15rem !important;
+  }
+}
+
+/* Cronómetro de Urgencia en Tarjeta Flash */
+.flash-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  font-size: 0.74rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  margin-bottom: 0.45rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Resumen Compacto y Escalable de Variantes en Oferta */
+.promo-variants-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.35rem 0 0.55rem 0;
+}
+
+.promo-variants-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.promo-variant-chip {
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  padding: 0.1rem 0.42rem;
+  border-radius: 5px;
+}
+
+.promo-variant-chip.all {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.promo-variant-more {
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  padding: 0.1rem 0.42rem;
+  border-radius: 5px;
+}
+
+/* Banner gráfico en escritorio: relación panorámica limpia sin recortes ni textos encimados si están vacíos */
+.store-hero-banner.has-custom-banner {
+  aspect-ratio: 16 / 4.6;
+  min-height: 200px;
+  max-height: 310px;
+}
+
+/* Blindaje estricto de contenedor PWA Mobile-First (cero desbordamiento horizontal) */
+.product-grid-container {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+.store-hero-banner {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 767px) {
+  .store-hero-banner.has-custom-banner {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 118px !important;
+    min-height: 118px !important;
+    max-height: 118px !important;
+    aspect-ratio: unset !important;
+    background-size: cover !important;
+    background-position: center center !important;
+  }
+}
+
+/* Restaurar centrado moderno en escritorio (1200px) manteniendo ajuste 100% fluido en móvil */
+.product-grid-container {
+  width: 100% !important;
+  max-width: 1200px !important;
+  margin: 0 auto !important;
+  box-sizing: border-box !important;
+  overflow-x: hidden !important;
+}
+
+/* Barra Horizontal de Badges de Categorías */
+.category-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0.25rem 0 0.9rem 0;
+  margin-bottom: 0.75rem;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.category-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    border-color: var(--tenant-primary, #0f172a);
+    color: var(--tenant-primary, #0f172a);
+  }
+
+  &.active {
+    background: var(--tenant-primary, #0f172a);
+    border-color: var(--tenant-primary, #0f172a);
+    color: #ffffff;
+    box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.22);
+
+    .cat-count {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+  }
+
+  .cat-count {
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.08rem 0.42rem;
+    border-radius: 999px;
+  }
+}
+
+/* Margen inferior garantizado sobre .bottom-nav-bar (64px) */
+.product-grid-container {
+  padding-bottom: 6.5rem !important;
+}
+
+/* Personalización de bordes de tarjetas regulares con identidad de marca del inquilino */
+.product-card:not(.has-promo) {
+  border: 1.5px solid color-mix(in srgb, var(--tenant-primary, #0f172a) 26%, #e2e8f0) !important;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    border-color: var(--tenant-primary, #0f172a) !important;
+  }
+}
+
+/* Personalización de bordes de tarjetas regulares con identidad de marca del inquilino */
+.product-card:not(.has-promo) {
+  border: 1.5px solid color-mix(in srgb, var(--tenant-primary, #0f172a) 26%, #e2e8f0) !important;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    border-color: var(--tenant-primary, #0f172a) !important;
+  }
+}

@@ -1,0 +1,124 @@
+<!-- Banner de Instalación PWA (Móvil First) -->
+<app-pwa-install-banner></app-pwa-install-banner>
+
+<!-- Shell Principal del Storefront PWA (Soberanía del Inquilino) -->
+<div class="storefront-app-shell">
+  <!-- Encabezado Superior con Identidad Propia del Comercio -->
+  <header class="app-header">
+    <div class="header-inner">
+      <!-- Identidad de la Tienda (Logotipo / Avatar y Nombre Comercial) -->
+      <a routerLink="/" class="tenant-brand-link" aria-label="Ir al inicio de la tienda">
+        @if (logoUrl()) {
+          <img [src]="logoUrl()" [alt]="storeName()" class="tenant-logo" />
+        } @else {
+          <!-- Avatar de Marca con Iniciales y Color Primario del Inquilino -->
+          <div class="tenant-avatar">
+            <span>{{ getStoreInitials() }}</span>
+          </div>
+        }
+        <div class="tenant-text-block">
+          <span class="tenant-name">{{ storeName() }}</span>
+          <span class="tenant-community">{{ communityName() }}</span>
+          <span style="display: inline-flex; align-items: center; gap: 3px; font-size: 0.68rem; font-weight: 700; color: #059669; white-space: nowrap; line-height: 1.1; margin-top: 1px;">✓ Tienda Oficial</span>
+        </div>
+      </a>
+
+      <!-- Acciones Rápidas del Header -->
+      <div class="header-actions">
+        <!-- Botón Mi Cuenta / Login -->
+        @if (!isAuthenticated()) {
+          <button class="btn-header-auth" (click)="openLogin()">
+            <svg class="icon-header" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span class="auth-label">Entrar</span>
+          </button>
+        } @else {
+          <button class="btn-header-auth logged" (click)="handleLogout()" title="Cerrar Sesión">
+            <svg class="icon-header" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+            <span class="auth-label">Salir</span>
+          </button>
+        }
+
+        <!-- Botón Flotante del Carrito -->
+        <button class="btn-header-cart" (click)="openCart()" aria-label="Abrir carrito de compras">
+          <svg class="icon-header" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="9" cy="21" r="1"></circle>
+            <circle cx="20" cy="21" r="1"></circle>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+          </svg>
+          @if (totalItems() > 0) {
+            <span class="cart-pill-count">{{ totalItems() }}</span>
+          }
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido Central Dinámico (Rutas) -->
+  <main class="app-main-content">
+    <router-outlet></router-outlet>
+  </main>
+
+  <!-- Barra de Navegación Inferior Móvil (Bottom Navigation Bar PWA) -->
+  <nav class="bottom-nav-bar" aria-label="Navegación principal de la tienda">
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" class="nav-tab">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+        <polyline points="9 22 9 12 15 12 15 22"></polyline>
+      </svg>
+      <span class="nav-label">Catálogo</span>
+    </a>
+
+    <button type="button" class="nav-tab" (click)="openCart()">
+      <div class="nav-icon-wrapper">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="9" cy="21" r="1"></circle>
+          <circle cx="20" cy="21" r="1"></circle>
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+        </svg>
+        @if (totalItems() > 0) {
+          <span class="nav-badge">{{ totalItems() }}</span>
+        }
+      </div>
+      <span class="nav-label">Carrito</span>
+    </button>
+
+    @if (!isAuthenticated()) {
+      <button type="button" class="nav-tab" (click)="openLogin()">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+        <span class="nav-label">Mi Cuenta</span>
+      </button>
+    } @else {
+      <button type="button" class="nav-tab active-auth" (click)="handleLogout()">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+          <circle cx="8.5" cy="7" r="4"></circle>
+          <polyline points="17 11 19 13 23 9"></polyline>
+        </svg>
+        <span class="nav-label">Activa</span>
+      </button>
+    }
+  </nav>
+
+  <!-- Drawer Lateral del Carrito Flotante -->
+  <app-cart-drawer
+    [isOpen]="isCartDrawerOpen()"
+    (close)="closeCart()"
+    (proceedToCheckout)="handleProceedToCheckout()"
+  ></app-cart-drawer>
+
+  <!-- Modal de Autenticación de Clientes -->
+  <app-login-modal
+    [isOpen]="isLoginModalOpen()"
+    (loginSuccess)="handleLoginSuccess($event)"
+  ></app-login-modal>
+</div>

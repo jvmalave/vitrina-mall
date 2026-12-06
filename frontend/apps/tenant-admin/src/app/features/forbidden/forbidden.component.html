@@ -1,0 +1,25 @@
+<div class="forbidden-container d-flex flex-column justify-content-center align-items-center min-vh-100 py-5">
+  <div class="card forbidden-card border-0 shadow-sm rounded-4 p-5 text-center">
+    <div class="forbidden-code display-1 fw-bold text-danger mb-3">403</div>
+    <h1 class="h4 fw-bold text-dark mb-2">Acceso Restringido</h1>
+    <p class="text-secondary small mb-4">
+      Tu cuenta de operador no posee los privilegios administrativos requeridos para acceder a esta sección de la tienda. Si requieres acceso para tus labores, contacta al propietario del comercio.
+    </p>
+    <div class="d-flex justify-content-center gap-2">
+      <button
+        type="button"
+        class="btn btn-dark px-4 py-2 fw-semibold shadow-sm"
+        (click)="onPrimaryAction()"
+      >
+        Volver al Catálogo Autorizado
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline-secondary px-3 py-2"
+        (click)="forceLogoutToLogin()"
+      >
+        Cambiar de Usuario
+      </button>
+    </div>
+  </div>
+</div>

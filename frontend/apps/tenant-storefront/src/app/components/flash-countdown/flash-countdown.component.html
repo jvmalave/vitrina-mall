@@ -1,0 +1,24 @@
+@if (timerService.isFlashActive()) {
+  <div class="flash-badge-container" role="timer" aria-live="polite">
+    <div class="flash-badge-header">
+      <svg
+        class="flash-icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+      </svg>
+      <span class="flash-title">¡OFERTA FLASH!</span>
+    </div>
+
+    <div class="flash-timer-box">
+      <span class="flash-label">Termina en:</span>
+      <span class="flash-digits">{{ timerService.formattedCountdown() }}</span>
+    </div>
+  </div>
+}

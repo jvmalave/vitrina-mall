@@ -1,0 +1,228 @@
+<div class="product-list-container container-fluid py-4">
+  <div class="row justify-content-center">
+    <div class="col-12 col-xl-11">
+      <!-- Encabezado y Acción Principal -->
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+          <h1 class="h3 fw-bold text-primary mb-1">Catálogo de Productos</h1>
+          <p class="text-secondary small mb-0">Administra los productos maestros, existencias consolidadas y matrices de variantes.</p>
+        </div>
+        <div>
+          <button
+            type="button"
+            class="btn btn-primary d-inline-flex align-items-center gap-2 px-3 fw-semibold shadow-sm"
+            (click)="navigateToCreate()"
+          >
+            <span>+</span> Nuevo Producto
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de Filtro y Búsqueda Reactiva -->
+      <div class="card border-subtle shadow-sm p-3 mb-4">
+        <div class="row g-2 align-items-center">
+          <div class="col-12 col-md-6 col-lg-5">
+            <div class="input-group">
+              <span class="input-group-text bg-white border-end-0 text-muted">🔍</span>
+              <input
+                type="text"
+                class="form-control border-start-0"
+                placeholder="Buscar por nombre, slug, categoría o SKU..."
+                [ngModel]="searchTerm()"
+                (ngModelChange)="searchTerm.set($event)"
+              />
+              <button
+                *ngIf="searchTerm()"
+                class="btn btn-outline-secondary border-start-0"
+                type="button"
+                (click)="clearSearch()"
+                title="Limpiar búsqueda"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+          <div class="col-12 col-md-6 col-lg-7 text-md-end text-secondary small">
+            <span *ngIf="searchTerm()">
+              Filtrando: <strong>{{ filteredProducts().length }}</strong> de {{ products().length }} productos
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Estado de Carga -->
+      <div *ngIf="isLoading()" class="card border-subtle shadow-sm p-5 text-center my-4">
+        <div class="spinner-border text-primary mx-auto mb-3" role="status">
+          <span class="visually-hidden">Cargando catálogo...</span>
+        </div>
+        <p class="text-secondary small mb-0">Consultando productos en el catálogo de la tienda...</p>
+      </div>
+
+      <!-- Estado Vacío General (Empty State) -->
+      <div *ngIf="isEmpty()" class="card border-subtle shadow-sm p-5 text-center my-4">
+        <div class="empty-icon-circle mx-auto mb-3">
+          <span class="fs-3 text-secondary">📦</span>
+        </div>
+        <h2 class="h5 fw-bold text-primary mb-2">No hay productos registrados</h2>
+        <p class="text-secondary small mb-4 mx-auto" style="max-width: 420px;">
+          Tu catálogo aún se encuentra vacío. Registra tu primer producto con su fotografía de portada y variantes.
+        </p>
+        <div>
+          <button type="button" class="btn btn-outline-dark px-4 btn-sm fw-medium" (click)="navigateToCreate()">
+            Crear mi primer producto
+          </button>
+        </div>
+      </div>
+
+      <!-- Estado Sin Coincidencias de Búsqueda -->
+      <div *ngIf="hasNoSearchResults()" class="card border-subtle shadow-sm p-4 text-center my-4">
+        <p class="text-secondary mb-2">No se encontraron productos que coincidan con "<strong>{{ searchTerm() }}</strong>".</p>
+        <div>
+          <button type="button" class="btn btn-sm btn-link text-decoration-none" (click)="clearSearch()">
+            Restablecer búsqueda
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabla de Productos -->
+      <div *ngIf="!isLoading() && filteredProducts().length > 0" class="card border-subtle shadow-sm overflow-hidden mb-4">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small">
+              <tr>
+                <th style="width: 70px;">Portada</th>
+                <th style="min-width: 180px;">Producto</th>
+                <th style="min-width: 130px;">Categoría</th>
+                <th style="min-width: 100px;">Precio Base</th>
+                <th style="min-width: 130px;">Variantes</th>
+                <th style="min-width: 90px;">Stock Total</th>
+                <th style="min-width: 110px;" class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let product of filteredProducts()">
+                <!-- Miniatura WebP con Fallback Seguro -->
+                <td>
+                  <div class="product-thumb-box rounded-3 overflow-hidden border d-flex align-items-center justify-content-center">
+                    <img
+                      *ngIf="findCoverImage(product)"
+                      [src]="findCoverImage(product)"
+                      class="img-fluid w-100 h-100 object-fit-cover"
+                      alt="{{ product.name }}"
+                      (error)="onImageError($event)"
+                    />
+                    <div *ngIf="!findCoverImage(product)" class="no-img text-muted small">
+                      📷
+                    </div>
+                  </div>
+                </td>
+
+                <!-- Nombre y Slug -->
+                <td>
+                  <div class="d-flex flex-column">
+                    <span class="fw-semibold text-primary">{{ product.name }}</span>
+                    <small class="text-secondary font-monospace" style="font-size: 0.72rem;">
+                      {{ product.slug }}
+                    </small>
+                  </div>
+                </td>
+
+                <!-- Categoría -->
+                <td>
+                  <span class="badge bg-light text-dark border">
+                    {{ product.category?.name || 'Sin categoría' }}
+                  </span>
+                </td>
+
+                <!-- Precio Base -->
+                <td>
+                  <span class="fw-semibold text-primary">
+                    ${{ product.base_price }}
+                  </span>
+                </td>
+
+                <!-- Variantes -->
+                <td>
+                  <div class="d-flex flex-column gap-1">
+                    <span class="badge bg-secondary-subtle text-secondary small text-start">
+                      {{ product.variants?.length || 0 }} {{ (product.variants?.length === 1) ? 'combinación' : 'combinaciones' }}
+                    </span>
+                    <div class="d-flex gap-1 flex-wrap" *ngIf="product.variants && product.variants.length > 0">
+                      <span
+                        *ngFor="let v of product.variants.slice(0, 3)"
+                        class="badge bg-light text-muted border font-monospace"
+                        style="font-size: 0.65rem;"
+                      >
+                        {{ v.sku }}
+                      </span>
+                      <span *ngIf="product.variants.length > 3" class="text-secondary" style="font-size: 0.65rem;">
+                        +{{ product.variants.length - 3 }} más
+                      </span>
+                    </div>
+                  </div>
+                </td>
+
+                <!-- Stock Consolidado -->
+                <td>
+                  <span
+                    class="badge"
+                    [ngClass]="calculateTotalStock(product) > 0 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'"
+                  >
+                    {{ calculateTotalStock(product) }} unids.
+                  </span>
+                </td>
+
+                <!-- Acciones: Editar y Eliminar -->
+                <td class="text-end">
+                  <div class="btn-group btn-group-sm">
+                    <button
+                      type="button"
+                      class="btn btn-outline-secondary btn-sm"
+                      title="Editar ficha de producto"
+                      (click)="navigateToEdit(product)"
+                    >
+                      ✏️
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-outline-danger btn-sm"
+                      title="Eliminar producto"
+                      (click)="confirmDelete(product)"
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Paginación -->
+        <div class="d-flex justify-content-between align-items-center px-4 py-3 border-top border-light bg-light small">
+          <span class="text-secondary">
+            Mostrando página {{ currentPage() }} de {{ lastPage() }} (Total: {{ totalItems() }} productos)
+          </span>
+          <div class="d-flex gap-1" *ngIf="lastPage() > 1 && !searchTerm()">
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm"
+              [disabled]="currentPage() === 1"
+              (click)="changePage(currentPage() - 1)"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm"
+              [disabled]="currentPage() === lastPage()"
+              (click)="changePage(currentPage() + 1)"
+            >
+              Siguiente
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

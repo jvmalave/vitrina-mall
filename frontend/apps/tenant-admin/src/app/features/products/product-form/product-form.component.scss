@@ -1,0 +1,93 @@
+:host {
+  display: block;
+  background-color: var(--surface-ground, #fafafa);
+  min-height: 100vh;
+}
+
+.product-form-container {
+  .card {
+    background-color: var(--surface-card, #ffffff);
+    border: 1px solid var(--border-subtle, #e5e7eb);
+    border-radius: 12px;
+  }
+
+  .text-primary {
+    color: var(--text-primary, #111827) !important;
+  }
+
+  .text-secondary {
+    color: var(--text-secondary, #4b5563) !important;
+  }
+
+  .text-muted {
+    color: var(--text-muted, #9ca3af) !important;
+  }
+
+  .border-subtle {
+    border-color: var(--border-subtle, #e5e7eb) !important;
+  }
+
+  .form-control,
+  .form-select {
+    border-color: var(--border-subtle, #e5e7eb);
+    border-radius: 8px;
+    font-size: 0.875rem;
+
+    &:focus {
+      border-color: var(--text-primary, #111827);
+      box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.08);
+    }
+  }
+
+  .input-group-text {
+    background-color: var(--surface-ground, #fafafa);
+    border-color: var(--border-subtle, #e5e7eb);
+    color: var(--text-secondary, #4b5563);
+    font-size: 0.875rem;
+  }
+
+  .upload-dropzone {
+    border: 2px dashed var(--border-subtle, #e5e7eb) !important;
+    background-color: var(--surface-ground, #fafafa);
+    transition: border-color 0.2s ease-in-out;
+
+    &:hover {
+      border-color: var(--text-primary, #111827) !important;
+    }
+  }
+
+  .preview-card {
+    background-color: #ffffff;
+    border: 1px solid var(--border-subtle, #e5e7eb);
+
+    .preview-img {
+      height: 75px;
+      object-fit: cover;
+    }
+  }
+
+  .table {
+    th {
+      font-weight: 600;
+      color: var(--text-secondary, #4b5563);
+      border-bottom: 1px solid var(--border-subtle, #e5e7eb);
+      background-color: #f9fafb;
+      padding: 0.65rem 0.75rem;
+    }
+
+    td {
+      padding: 0.6rem 0.5rem;
+      border-bottom: 1px solid var(--border-subtle, #e5e7eb);
+    }
+  }
+
+  .badge {
+    font-weight: 500;
+    padding: 0.35rem 0.55rem;
+    border-radius: 6px;
+  }
+
+  .cursor-pointer {
+    cursor: pointer;
+  }
+}

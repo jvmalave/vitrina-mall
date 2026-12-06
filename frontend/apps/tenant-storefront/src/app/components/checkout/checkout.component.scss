@@ -1,0 +1,543 @@
+:host {
+  display: block;
+  background-color: #fafafa;
+  min-height: calc(100vh - 120px);
+  padding: 2rem 1rem 5rem 1rem;
+}
+
+.checkout-container {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.checkout-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 2rem;
+  align-items: start;
+
+  @media (max-width: 860px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.checkout-card {
+  background-color: #ffffff;
+  border: 1.5px solid color-mix(in srgb, var(--tenant-primary, #0f172a) 28%, #e2e8f0);
+  border-radius: 12px;
+  padding: 1.75rem;
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+}
+
+.section-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #111827;
+  margin: 0 0 0.5rem 0;
+}
+
+.section-subtitle {
+  font-size: 0.875rem;
+  color: #6b7280;
+  margin: 0 0 1.5rem 0;
+}
+
+.block-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1f2937;
+  border-bottom: 2px solid #f3f4f6;
+  padding-bottom: 0.5rem;
+  margin-top: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.form-group {
+  margin-bottom: 1rem;
+
+  label {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 0.35rem;
+  }
+
+  .form-control,
+  .form-select {
+    width: 100%;
+    padding: 0.65rem 0.85rem;
+    font-size: 0.875rem;
+    font-family: inherit;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background-color: #ffffff;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+    &:focus {
+      outline: none;
+      border-color: #0f172a;
+      box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.1);
+    }
+  }
+
+  .form-hint {
+    font-size: 0.75rem;
+    color: #6b7280;
+    margin-top: 0.25rem;
+  }
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+
+  @media (max-width: 580px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.alert-single-mode {
+  background-color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  margin-bottom: 1.25rem;
+
+  strong {
+    font-weight: 700;
+  }
+}
+
+.pago-movil-box {
+  background-color: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+
+  .box-header {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 1rem;
+  }
+}
+
+.receipt-preview-container {
+  margin-top: 0.75rem;
+  text-align: center;
+  background-color: #ffffff;
+  border: 1px dashed #d1d5db;
+  border-radius: 8px;
+  padding: 0.75rem;
+
+  p {
+    margin: 0 0 0.5rem 0;
+    font-size: 0.75rem;
+    color: #6b7280;
+  }
+
+  img {
+    max-height: 180px;
+    max-width: 100%;
+    border-radius: 6px;
+    object-fit: contain;
+  }
+}
+
+.payment-tabs {
+  display: flex;
+  gap: 0.5rem;
+
+  .btn-tab {
+    padding: 0.65rem 1rem;
+    border: 1.5px solid #cbd5e1;
+    background-color: #ffffff;
+    color: #0f172a;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    &:hover:not(.active) {
+      border-color: #0f172a;
+      background-color: #f8fafc;
+    }
+
+    &.active {
+      background-color: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+  }
+}
+
+/* ========================================================== */
+/* IDENTIDAD DE MARCA: Botón Dinámico según la tienda         */
+/* ========================================================== */
+.btn-tenant-submit {
+  width: 100%;
+  padding: 0.95rem 1.5rem;
+  background-color: #4BB543;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  box-shadow: 0 4px 12px -2px rgba(75, 181, 67, 0.38);
+  transition: background-color 0.2s ease, transform 0.1s ease;
+
+  &:hover:not(:disabled) {
+    background-color: #3ea037;
+    transform: translateY(-1px);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+/* Lista de Productos en el Resumen */
+.cart-items-preview {
+  border-bottom: 1px solid #f3f4f6;
+  padding-bottom: 0.75rem;
+
+  .item-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0;
+    border-bottom: 1px dashed #f3f4f6;
+
+    &:last-child {
+      border-bottom: none;
+    }
+
+    .item-name {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #111827;
+    }
+
+    .item-sku {
+      font-size: 0.75rem;
+      color: #6b7280;
+    }
+
+    .item-price {
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: #111827;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}
+
+/* Sección de Cupón de Descuento */
+.coupon-section {
+  margin: 1rem 0;
+
+  .coupon-label {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 0.35rem;
+  }
+
+  .coupon-input-group {
+    display: flex;
+    gap: 0.5rem;
+
+    .coupon-input {
+      flex: 1;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.875rem;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      text-transform: uppercase;
+    }
+
+    .btn-apply-coupon {
+      padding: 0.5rem 1.25rem;
+      background-color: var(--tenant-primary, #1e3a8a);
+      color: var(--tenant-primary-contrast, #ffffff);
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.8125rem;
+      cursor: pointer;
+
+      &:disabled {
+        opacity: 0.6;
+      }
+    }
+  }
+
+  .coupon-applied-badge {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+
+    .badge-text {
+      font-size: 0.8125rem;
+      color: #065f46;
+    }
+
+    .btn-remove-coupon {
+      background: none;
+      border: none;
+      color: #dc2626;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+  }
+}
+
+/* Resumen Financiero Lateral */
+.summary-card {
+  position: sticky;
+  top: 1.5rem;
+
+  .summary-line {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.875rem;
+    margin-bottom: 0.65rem;
+    color: #4b5563;
+
+    &.discount {
+      color: #10b981;
+      font-weight: 600;
+    }
+
+    .value {
+      font-weight: 600;
+      color: #111827;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .divider {
+    border: none;
+    border-top: 1px solid #e5e7eb;
+    margin: 1rem 0;
+  }
+
+  .summary-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 1rem;
+
+    .label {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .total-amount {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #0f172a;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .inmutable-notice {
+    background-color: #f3f4f6;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.75rem;
+    color: #4b5563;
+    text-align: center;
+  }
+}
+
+.spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  border-top-color: #ffffff;
+  animation: spin 0.7s linear infinite;
+
+  &.spinner-dark {
+    border-color: rgba(0, 0, 0, 0.2);
+    border-top-color: #111827;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Tarjeta de Datos Bancarios Receptores del Comercio (Copy-to-Clipboard) */
+.merchant-bank-card {
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 1.15rem;
+  margin-bottom: 1.25rem;
+
+  .merchant-bank-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.9rem;
+  }
+
+  .merchant-bank-title {
+    font-size: 0.925rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .merchant-bank-subtitle {
+    font-size: 0.78rem;
+    color: #475569;
+    margin-top: 0.15rem;
+  }
+
+  .btn-copy-all {
+    background-color: #0f172a;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+
+    &:hover {
+      opacity: 0.9;
+    }
+  }
+
+  .merchant-bank-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65rem;
+
+    @media (max-width: 580px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .bank-data-item {
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 0.6rem 0.75rem;
+
+    &.highlight-ves {
+      background-color: #eff6ff;
+      border-color: #93c5fd;
+    }
+
+    .bank-label {
+      display: block;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: #64748b;
+      margin-bottom: 0.2rem;
+    }
+
+    .bank-value-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .bank-value {
+      font-size: 0.85rem;
+      color: #0f172a;
+
+      &.ves-amount {
+        font-size: 0.95rem;
+        color: #1e3a8a;
+      }
+    }
+
+    .btn-copy-inline {
+      background-color: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      border-radius: 5px;
+      padding: 0.15rem 0.5rem;
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+
+      &:hover {
+        background-color: #e2e8f0;
+      }
+    }
+  }
+
+  .bcv-rate-footnote {
+    margin-top: 0.75rem;
+    font-size: 0.75rem;
+    color: #475569;
+    text-align: right;
+  }
+}
+
+/* Bloque de Conversión Oficial BCV en el Resumen Lateral */
+.ves-conversion-box {
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 1rem;
+
+  .ves-conversion-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 0.25rem;
+  }
+
+  .ves-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #1e3a8a;
+  }
+
+  .ves-total-value {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #1e3a8a;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ves-rate-meta {
+    font-size: 0.72rem;
+    color: #3b82f6;
+  }
+}

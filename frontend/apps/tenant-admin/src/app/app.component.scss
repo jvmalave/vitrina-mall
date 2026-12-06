@@ -1,0 +1,172 @@
+.admin-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--surface-ground, #fafafa);
+}
+
+.bg-mall-primary {
+  background-color: var(--mall-primary, #0f172a) !important;
+}
+
+.admin-topbar {
+  height: 58px;
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+}
+
+.btn-topbar-toggle {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+  }
+}
+
+.brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.admin-body {
+  display: flex;
+  flex: 1;
+  min-height: calc(100vh - 58px);
+  position: relative;
+}
+
+/* Barra Lateral (Sidebar) */
+.admin-sidebar {
+  width: 248px;
+  flex-shrink: 0;
+  background-color: #0f172a;
+  color: #e2e8f0;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  z-index: 1025;
+}
+
+.sidebar-nav-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.sidebar-section-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  margin-bottom: 0.2rem;
+  border-radius: 8px;
+  color: #cbd5e1;
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+  }
+
+  &.active {
+    background-color: #2563eb;
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+  }
+}
+
+.sidebar-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  font-size: 1.05rem;
+  flex-shrink: 0;
+}
+
+.sidebar-text {
+  transition: opacity 0.15s ease;
+}
+
+/* Estado Colapsado (Mini-Rail en Escritorio) */
+@media (min-width: 992px) {
+  .admin-sidebar.collapsed {
+    width: 68px;
+
+    .sidebar-section-label,
+    .sidebar-text {
+      display: none;
+    }
+
+    .sidebar-link {
+      justify-content: center;
+      padding: 0.65rem 0.5rem;
+    }
+  }
+}
+
+/* Comportamiento Drawer en Móvil y Tablet (< 992px) */
+@media (max-width: 991.98px) {
+  .admin-sidebar {
+    position: fixed;
+    top: 58px;
+    left: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    box-shadow: 4px 0 24px rgba(15, 23, 42, 0.35);
+
+    &.mobile-open {
+      transform: translateX(0);
+    }
+  }
+
+  .mobile-backdrop {
+    position: fixed;
+    top: 58px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+    z-index: 1020;
+  }
+}
+
+.admin-main-viewport {
+  flex: 1;
+  min-width: 0;
+  background-color: var(--surface-ground, #fafafa);
+}

@@ -1,0 +1,254 @@
+<div class="product-grid-container">
+  <!-- ========================================================================= -->
+  <!-- 1. BANNER HERO DE LA TIENDA                                               -->
+  <!-- ========================================================================= -->
+  <section
+    class="store-hero-banner"
+    [class.has-custom-banner]="!!bannerUrl()"
+    [style.background]="bannerUrl()
+      ? 'url(' + bannerUrl() + ') center/cover no-repeat'
+      : 'linear-gradient(125deg, ' + primaryColor() + ' 0%, ' + secondaryColor() + ' 100%)'"
+  >
+    @if (!bannerUrl()) {
+      <div class="hero-content">
+        <h1 class="hero-title">
+          {{ bannerTitle() || ('Bienvenido a ' + storeName()) }}
+        </h1>
+        <p class="hero-subtitle">
+          {{ bannerSubtitle() || 'Explora nuestra vitrina comunitaria con atención directa y despacho local.' }}
+        </p>
+
+        @if (flashProducts().length > 0) {
+          <a href="#ofertas-flash" class="hero-cta-btn shadow">
+            ⚡ Ver {{ flashProducts().length }} Oferta(s) Flash Activa(s)
+          </a>
+        }
+      </div>
+    } @else if (bannerTitle() || bannerSubtitle()) {
+      <div class="hero-content hero-custom-overlay-text">
+        @if (bannerTitle()) {
+          <h1 class="hero-title">{{ bannerTitle() }}</h1>
+        }
+        @if (bannerSubtitle()) {
+          <p class="hero-subtitle">{{ bannerSubtitle() }}</p>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- Barra compacta de acceso rápido a Ventas Flash en móvil cuando hay banner gráfico -->
+  @if (bannerUrl() && flashProducts().length > 0) {
+    <div class="mobile-flash-bar d-md-none">
+      <a href="#ofertas-flash" class="mobile-flash-bar-link">
+        <span>⚡ {{ flashProducts().length }} Oferta(s) Flash Activa(s)</span>
+        <span>Ver →</span>
+      </a>
+    </div>
+  }
+
+  <!-- Skeleton de Carga Inicial -->
+  @if (isLoading()) {
+    <div class="grid-layout">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="product-card skeleton-card">
+          <div class="skeleton-image"></div>
+          <div class="skeleton-text title"></div>
+          <div class="skeleton-text price"></div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- 2. SECCIÓN DESTACADA EN PRIMERA FILA: VENTAS FLASH CON CRONÓMETRO EN VIVO -->
+  <!-- ========================================================================= -->
+  @if (!isLoading() && selectedCategory() === 'ALL' && flashProducts().length > 0) {
+    <section id="ofertas-flash" class="flash-showcase-section">
+      <div class="flash-section-header">
+        <div>
+          <span class="flash-kicker">⚡ OFERTA IMPERDIBLE POR TIEMPO LIMITADO</span>
+          <h2 class="flash-section-title">Promociones y Ventas Flash</h2>
+        </div>
+        <span class="flash-count-pill">{{ flashProducts().length }} producto(s) en oferta</span>
+      </div>
+
+      <div class="grid-layout flash-grid">
+        @for (product of flashProducts(); track product.id) {
+          <article class="product-card has-promo flash-featured-card">
+            <a [routerLink]="['/products', product.slug || product.id]" class="card-link">
+              <div class="image-wrapper">
+                <span class="badge-flash-card badge-full">
+                  ⚡ {{ getDiscountPercentage(product) > 0 ? getDiscountPercentage(product) + '% OFF' : 'OFERTA FLASH' }}
+                </span>
+
+                <img
+                  [src]="getProductImage(product)"
+                  [alt]="product.name"
+                  loading="lazy"
+                  class="product-image"
+                />
+              </div>
+
+              <div class="card-body">
+                @if (getRemainingCountdown(product); as countdown) {
+                  <div class="flash-timer-pill" title="Tiempo restante de la oferta flash">
+                    <span>⏳ Termina en:</span>
+                    <strong>{{ countdown }}</strong>
+                  </div>
+                }
+
+                <h3 class="product-name">{{ product.name }}</h3>
+
+                @if ((product.flash_coverage || product.flashCoverage) === 'FULL') {
+                  <div class="promo-variants-box">
+                    <span class="promo-variant-chip all">✓ Todas las presentaciones en oferta</span>
+                  </div>
+                } @else if (getVisiblePromoVariants(product).length > 0) {
+                  <div class="promo-variants-box">
+                    <span class="promo-variants-label">En oferta:</span>
+                    @for (variantLabel of getVisiblePromoVariants(product); track variantLabel) {
+                      <span class="promo-variant-chip">{{ variantLabel }}</span>
+                    }
+                    @if (getHiddenPromoVariantsCount(product) > 0) {
+                      <span class="promo-variant-more">+{{ getHiddenPromoVariantsCount(product) }} más</span>
+                    }
+                  </div>
+                }
+
+                <div class="price-container">
+                  <span class="original-price-crossed d-block">
+                    US$ {{ (product.base_price_min ?? product.base_price ?? product.basePrice) | number:'1.2-2' }}
+                  </span>
+                  <div class="flash-price-row">
+                    @if ((product.flash_coverage || product.flashCoverage) === 'PARTIAL') {
+                      <span class="price-prefix">Desde</span>
+                    }
+                    <span class="flash-price">
+                      US$ {{ (product.min_flash_price ?? product.minFlashPrice) | number:'1.2-2' }}
+                    </span>
+                    @if (getDiscountPercentage(product) > 0) {
+                      <span class="discount-tag">{{ getDiscountPercentage(product) }}% OFF</span>
+                    }
+                  </div>
+                </div>
+              </div>
+            </a>
+
+            <div class="card-footer">
+              <a
+                [routerLink]="['/products', product.slug || product.id]"
+                class="btn-view-product btn-flash-cta"
+              >
+                Aprovechar Oferta
+              </a>
+            </div>
+          </article>
+        }
+      </div>
+    </section>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- 3. FILTRO RÁPIDO POR CATEGORÍAS + CATÁLOGO DE PRODUCTOS                   -->
+  <!-- ========================================================================= -->
+  @if (!isLoading() && products().length > 0) {
+    <section class="regular-catalog-section">
+      <!-- Barra de Badges de Categorías -->
+      @if (availableCategories().length > 0) {
+        <nav class="category-filter-bar" aria-label="Filtrar productos por categoría">
+          <button
+            type="button"
+            class="category-pill-btn"
+            [class.active]="selectedCategory() === 'ALL'"
+            (click)="selectCategory('ALL')"
+          >
+            <span>Todas</span>
+            <span class="cat-count">{{ products().length }}</span>
+          </button>
+
+          @for (cat of availableCategories(); track cat.name) {
+            <button
+              type="button"
+              class="category-pill-btn"
+              [class.active]="selectedCategory() === cat.name"
+              (click)="selectCategory(cat.name)"
+            >
+              <span>{{ cat.name }}</span>
+              <span class="cat-count">{{ cat.count }}</span>
+            </button>
+          }
+        </nav>
+      }
+
+      <header class="catalog-header">
+        <h2 class="catalog-title">
+          {{ selectedCategory() === 'ALL' ? 'Catálogo de Productos' : selectedCategory() }}
+        </h2>
+        <p class="catalog-subtitle">
+          {{ selectedCategory() === 'ALL'
+            ? 'Explora nuestra colección completa y selecciona tus favoritos.'
+            : 'Mostrando artículos disponibles en ' + selectedCategory() + '.' }}
+        </p>
+      </header>
+
+      <div class="grid-layout">
+        @for (product of regularProducts(); track product.id) {
+          <article class="product-card" [class.has-promo]="product.has_flash_sale || product.hasFlashSale">
+            <a [routerLink]="['/products', product.slug || product.id]" class="card-link">
+              <div class="image-wrapper">
+                @if (product.has_flash_sale || product.hasFlashSale) {
+                  <span class="badge-flash-card badge-full">
+                    ⚡ {{ getDiscountPercentage(product) > 0 ? getDiscountPercentage(product) + '% OFF' : 'OFERTA FLASH' }}
+                  </span>
+                }
+
+                <img
+                  [src]="getProductImage(product)"
+                  [alt]="product.name"
+                  loading="lazy"
+                  class="product-image"
+                />
+              </div>
+
+              <div class="card-body">
+                <h3 class="product-name">{{ product.name }}</h3>
+
+                <div class="price-container">
+                  @if (product.has_flash_sale || product.hasFlashSale) {
+                    <span class="flash-price">
+                      US$ {{ (product.min_flash_price ?? product.minFlashPrice) | number:'1.2-2' }}
+                    </span>
+                    <span class="original-price-crossed">
+                      US$ {{ (product.base_price_min ?? product.base_price ?? product.basePrice) | number:'1.2-2' }}
+                    </span>
+                  } @else {
+                    <span class="regular-price">
+                      US$ {{ (product.base_price ?? product.basePrice) | number:'1.2-2' }}
+                    </span>
+                  }
+                </div>
+              </div>
+            </a>
+
+            <div class="card-footer">
+              <a
+                [routerLink]="['/products', product.slug || product.id]"
+                class="btn-view-product"
+              >
+                Ver Opciones
+              </a>
+            </div>
+          </article>
+        }
+      </div>
+    </section>
+  }
+
+  <!-- Estado Vacío -->
+  @if (!isLoading() && products().length === 0) {
+    <div class="empty-catalog">
+      <p class="empty-title">No hay productos disponibles</p>
+      <p class="empty-desc">Pronto incorporaremos nuevos artículos al catálogo.</p>
+    </div>
+  }
+</div>

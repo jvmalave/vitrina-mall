@@ -1,0 +1,209 @@
+<div class="flash-sales-container">
+  <header class="section-header">
+    <h1 class="page-title">Ventas Flash y Promociones por Tiempo Limitado</h1>
+    <p class="page-subtitle">Configure ofertas temporales en lote con cronómetro sincronizado en tiempo real.</p>
+  </header>
+
+  <!-- Tarjeta Formulario de Configuración -->
+  <section class="card form-card">
+    <h2 class="card-title">Nueva Oferta Flash</h2>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="flash-form">
+      <!-- Fila 1: Cascada Producto Maestro -->
+      <div class="form-row">
+        <div class="form-group full-width">
+          <label for="product_id" class="form-label">Producto Maestro *</label>
+          <select
+            id="product_id"
+            formControlName="product_id"
+            class="form-control"
+            (change)="onProductChange($event)"
+          >
+            <option value="" disabled selected>Seleccione un producto...</option>
+            @for (prod of selectorProducts(); track prod.id) {
+              <option [value]="prod.id">
+                {{ prod.name }} (Base: ${{ prod.base_price | number:'1.2-2' }}) - {{ prod.variants.length }} variante(s)
+              </option>
+            }
+          </select>
+          @if (form.get('product_id')?.touched && form.get('product_id')?.invalid) {
+            <span class="error-text">Debe seleccionar un producto.</span>
+          }
+        </div>
+      </div>
+
+      <!-- Fila 2: Cascada y Selección Masiva de Variantes -->
+      @if (selectedProductId() && currentProductVariants().length > 0) {
+        <div class="variants-selection-box">
+          <div class="batch-header">
+            <label class="checkbox-container select-all-label">
+              <input
+                type="checkbox"
+                [checked]="applyToAll()"
+                (change)="toggleApplyToAll($event)"
+              />
+              <span class="checkmark"></span>
+              <strong>Aplicar a todas las variantes de este producto ({{ currentProductVariants().length }})</strong>
+            </label>
+            <span class="badge-counter">{{ selectedVariantIds().length }} seleccionada(s)</span>
+          </div>
+
+          <div class="variants-grid">
+            @for (variant of currentProductVariants(); track variant.id) {
+              <label class="variant-pill-card" [class.selected]="isVariantChecked(variant.id)">
+                <input
+                  type="checkbox"
+                  [checked]="isVariantChecked(variant.id)"
+                  (change)="onVariantCheck(variant.id, $event)"
+                />
+                <div class="variant-info">
+                  <span class="variant-sku">{{ variant.sku }}</span>
+                  <span class="variant-desc">{{ variant.label }}</span>
+                  @if (variant.flash_price) {
+                    <span class="variant-promo-active">⚡ Oferta activa: ${{ variant.flash_price | number:'1.2-2' }}</span>
+                  }
+                </div>
+              </label>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Fila 3: Precio y Fechas -->
+      <div class="form-row">
+        <div class="form-group">
+          <label for="flash_price" class="form-label">Precio Promocional Flash ($) *</label>
+          <input
+            id="flash_price"
+            type="number"
+            step="0.01"
+            formControlName="flash_price"
+            class="form-control"
+            placeholder="Ej: 25.00"
+          />
+          @if (form.get('flash_price')?.touched && form.get('flash_price')?.invalid) {
+            <span class="error-text">Ingrese un monto promocional válido mayor a cero.</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label for="flash_starts_at" class="form-label">Inicia (Opcional - Local a convertir en UTC)</label>
+          <input
+            id="flash_starts_at"
+            type="datetime-local"
+            formControlName="flash_starts_at"
+            class="form-control"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="flash_ends_at" class="form-label">Expira (Obligatorio - Local a convertir en UTC) *</label>
+          <input
+            id="flash_ends_at"
+            type="datetime-local"
+            formControlName="flash_ends_at"
+            class="form-control"
+          />
+          @if (form.get('flash_ends_at')?.touched && form.get('flash_ends_at')?.invalid) {
+            <span class="error-text">La fecha de culminación debe ser estrictamente futura.</span>
+          }
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button
+          type="submit"
+          class="btn-primary"
+          [disabled]="loading() || form.invalid || selectedVariantIds().length === 0"
+        >
+          {{ loading() ? 'Procesando Lote...' : 'Activar Venta Flash (' + selectedVariantIds().length + ')' }}
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Listado de Ofertas Activas y Acciones Masivas -->
+  <section class="card table-card">
+    <div class="card-header-flex">
+      <div class="header-left">
+        <h2 class="card-title">Ofertas Flash Activas</h2>
+        <span class="badge-total">Total: {{ flashSales().length }}</span>
+      </div>
+
+      @if (selectedActiveSaleIds().length > 0) {
+        <div class="batch-actions-bar">
+          <button
+            type="button"
+            class="btn-batch-revoke"
+            [disabled]="loading()"
+            (click)="onBatchRevokeSelected()"
+          >
+            Revocar Seleccionadas ({{ selectedActiveSaleIds().length }})
+          </button>
+        </div>
+      }
+    </div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="col-checkbox">
+              <input
+                type="checkbox"
+                [checked]="isAllActiveSalesSelected()"
+                (change)="toggleSelectAllActiveSales($event)"
+                aria-label="Seleccionar todas las ofertas"
+              />
+            </th>
+            <th>SKU / ID</th>
+            <th>Precio Base</th>
+            <th>Precio Flash</th>
+            <th>Inicio (UTC)</th>
+            <th>Fin (UTC)</th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of flashSales(); track item.id) {
+            <tr [class.row-selected]="isActiveSaleChecked(item.id)">
+              <td class="col-checkbox">
+                <input
+                  type="checkbox"
+                  [checked]="isActiveSaleChecked(item.id)"
+                  (change)="onActiveSaleCheck(item.id, $event)"
+                  aria-label="Seleccionar variante"
+                />
+              </td>
+              <td>
+                <strong>{{ item.sku }}</strong>
+                <span class="text-muted"> (#{{ item.id }})</span>
+                @if (item.product) {
+                  <div class="product-parent-name">{{ item.product.name }}</div>
+                }
+              </td>
+              <td>${{ (item.price || item.product?.base_price || 0) | number:'1.4-4' }}</td>
+              <td class="text-danger font-bold">${{ item.flash_price | number:'1.4-4' }}</td>
+              <td>{{ item.flash_starts_at ? (item.flash_starts_at | date:'yyyy-MM-dd HH:mm UTC':'UTC') : 'Inmediato' }}</td>
+              <td>{{ item.flash_ends_at | date:'yyyy-MM-dd HH:mm UTC':'UTC' }}</td>
+              <td>
+                <button
+                  type="button"
+                  class="btn-danger-outline"
+                  (click)="onRevoke(item.id)"
+                  [disabled]="loading()"
+                >
+                  Revocar
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="text-center empty-state">No hay ofertas flash activas configuradas.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

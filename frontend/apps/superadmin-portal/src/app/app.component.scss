@@ -1,0 +1,261 @@
+/**
+ * Estilos encapsulados — AppComponent Shell con Sidebar Colapsable Dark Institucional
+ * Implementa el modo Invertido (Dark) del Manual Operativo de Marca («El Umbral Abierto»)
+ * y el Efecto Galería de Arte en el área de trabajo principal (#FAFAFA).
+ */
+
+:host {
+  display: block;
+  --sidebar-width: 268px;
+  --sidebar-collapsed-width: 76px;
+  --sidebar-bg: #0F172A;
+  --sidebar-border: #1E293B;
+  --sidebar-text: #CBD5E1;
+  --sidebar-text-muted: #64748B;
+  --sidebar-hover-bg: rgba(255, 255, 255, 0.07);
+  --sidebar-active-bg: rgba(255, 255, 255, 0.14);
+}
+
+.sa-layout-wrapper {
+  display: flex;
+  min-height: 100vh;
+  background-color: var(--surface-ground);
+
+  &.sidebar-collapsed {
+    --sidebar-width: var(--sidebar-collapsed-width);
+  }
+}
+
+.sa-sidebar {
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-width);
+  background-color: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-border);
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 1030;
+  transition: width 0.2s ease, min-width 0.2s ease, transform 0.25s ease;
+}
+
+.sa-sidebar-header {
+  height: 64px;
+  padding: 0 1.15rem;
+  border-bottom: 1px solid var(--sidebar-border);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+
+  .sidebar-collapsed & {
+    justify-content: center;
+    padding: 0;
+  }
+}
+
+.brand-container {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-decoration: none;
+  color: #FFFFFF;
+  overflow: hidden;
+}
+
+.brand-text-block {
+  display: flex;
+  flex-direction: column;
+  white-space: nowrap;
+}
+
+.brand-title {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+  color: #FFFFFF;
+  line-height: 1.1;
+}
+
+.brand-descriptor {
+  font-family: 'Inter', sans-serif;
+  font-weight: 500;
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94A3B8;
+  margin-top: 0.15rem;
+}
+
+.sa-sidebar-nav {
+  flex: 1;
+  padding: 1rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  overflow-y: auto;
+}
+
+.sa-nav-section-label {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--sidebar-text-muted);
+  padding: 0.25rem 0.65rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sa-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.62rem 0.85rem;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--sidebar-text);
+  text-decoration: none;
+  white-space: nowrap;
+  border-left: 3px solid transparent;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+
+  .sidebar-collapsed & {
+    justify-content: center;
+    padding: 0.65rem;
+    border-left: none;
+  }
+
+  &:hover {
+    background-color: var(--sidebar-hover-bg);
+    color: #FFFFFF;
+  }
+
+  &.active-route {
+    background-color: var(--sidebar-active-bg);
+    color: #FFFFFF;
+    font-weight: 600;
+    border-left-color: var(--academy-accent);
+
+    .sidebar-collapsed & {
+      border-left-color: transparent;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+    }
+  }
+}
+
+.sa-nav-icon {
+  font-size: 1.05rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sa-nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sa-collapsed-dot {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--semantic-danger);
+  border: 1.5px solid var(--sidebar-bg);
+}
+
+.sa-sidebar-footer {
+  padding: 0.75rem;
+  border-top: 1px solid var(--sidebar-border);
+}
+
+.sa-collapse-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.52rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--sidebar-border);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--sidebar-text);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    background-color: var(--sidebar-hover-bg);
+    color: #FFFFFF;
+    border-color: #334155;
+  }
+}
+
+.sa-collapse-icon {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.sa-main-container {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sa-topbar {
+  height: 64px;
+  background-color: var(--surface-card);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+
+.sa-workspace {
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+.sa-footer {
+  border-top: 1px solid var(--border-subtle);
+  background-color: var(--surface-card);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  padding: 0.85rem 1.5rem;
+}
+
+/* Responsividad móvil (< 992px) */
+@media (max-width: 991.98px) {
+  .sa-sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 268px;
+    min-width: 268px;
+    transform: translateX(-100%);
+    z-index: 1045;
+
+    &.mobile-open {
+      transform: translateX(0);
+    }
+  }
+
+  .sa-mobile-backdrop {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.55);
+    z-index: 1040;
+  }
+}

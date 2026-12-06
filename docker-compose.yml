@@ -1,0 +1,180 @@
+# version: '3.8'
+
+services:
+  # Base de Datos Relacional Multi-Schema (PostgreSQL 16)
+  postgres:
+    image: postgres:16-alpine
+    container_name: saas_postgres
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:54321:5432"
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-vitrina_mall_db}
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - saas_backend_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_DATABASE:-vitrina_mall_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Motor Volátil de Caché, Colas y Rate Limiting (Redis 7)
+  redis:
+    image: redis:7-alpine
+    container_name: saas_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-RedisSecurePassword123!}"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - saas_backend_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-RedisSecurePassword123!}", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Backend Laravel 11 / PHP 8.3 FPM
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: saas_api
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - ./backend:/var/www/html
+      - storage_data:/var/www/html/storage/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - saas_backend_net
+      - saas_frontend_net
+
+  # Worker Asíncrono de Procesamiento de Colas (Redis)
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: saas_worker
+    restart: unless-stopped
+    working_dir: /var/www/html
+    command: php artisan queue:work redis --queue=default,indexing,notifications --sleep=3 --tries=3 --max-time=3600
+    volumes:
+      - ./backend:/var/www/html
+      - storage_data:/var/www/html/storage/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - saas_backend_net
+
+  # Planificador de Tareas Cron en Segundo Plano (Laravel 11 Scheduler)
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: saas_scheduler
+    restart: unless-stopped
+    working_dir: /var/www/html
+    command: php artisan schedule:work
+    volumes:
+      - ./backend:/var/www/html
+      - storage_data:/var/www/html/storage/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - saas_backend_net
+
+  # Proxy Inverso & Servidor Web (Nginx)
+  nginx:
+    image: nginx:alpine
+    container_name: saas_nginx
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-80}:80"
+      - "${APP_SSL_PORT:-443}:443"
+    volumes:
+      - ./backend:/var/www/html:ro
+      - ./docker/nginx/conf.d:/etc/nginx/conf.d:ro
+      - storage_data:/var/www/html/storage/app:ro
+      - ./dist/apps:/var/www/apps:ro
+    depends_on:
+      - api
+    networks:
+      - saas_frontend_net
+
+  frontend:
+    image: node:22-alpine
+    container_name: saas_frontend
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "4200:4200"
+    networks:
+      - saas_frontend_net
+    command: sh -c "npm install -g npm@10.9.2 && tail -f /dev/null"
+    restart: unless-stopped
+
+  # Pasarela WhatsApp Autoalojada (Evolution API v2 - Driver Alternativo Strategy)
+  evolution_api:
+    image: evoapicloud/evolution-api:latest
+    container_name: saas_evolution_api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8085:8080"
+    environment:
+      SERVER_URL: http://localhost:8085
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:-VitrinaMallEvoKey2026!}
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://${DB_USERNAME:-postgres}:${DB_PASSWORD:-secret}@postgres:5432/evolution_db?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: evolution_exchange
+      CACHE_REDIS_ENABLED: "true"
+      CACHE_REDIS_URI: redis://:${REDIS_PASSWORD:-RedisSecurePassword123!}@redis:6379/2
+      CACHE_REDIS_PREFIX_KEY: evolution
+      CACHE_LOCAL_ENABLED: "false"
+      DEL_INSTANCE: "false"
+      CONFIG_SESSION_PHONE_CLIENT: "Vitrina Mall"
+      CONFIG_SESSION_PHONE_NAME: "Chrome"
+    volumes:
+      - evolution_instances:/evolution/instances
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - saas_backend_net
+
+
+networks:
+  saas_backend_net:
+    driver: bridge
+    #internal: true
+  saas_frontend_net:
+    driver: bridge
+
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  storage_data:
+    driver: local
+  evolution_instances:
+    driver: local

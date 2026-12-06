@@ -1,0 +1,197 @@
+<div class="category-tree-container">
+  <div class="header-action-pane d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h2 class="title mb-1">Taxonomía de Categorías</h2>
+      <p class="subtitle text-muted mb-0">
+        Estructure las categorías jerárquicas multinivel de su tienda.
+      </p>
+    </div>
+    <button class="btn btn-primary" (click)="openCreateModal(null)">
+      <i class="bi bi-plus-lg me-1"></i> Nueva Categoría
+    </button>
+  </div>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col" class="ps-4">NOMBRE</th>
+              <th scope="col">SLUG (URL)</th>
+              <th scope="col">DESCRIPCIÓN</th>
+              <th scope="col">ESTADO</th>
+              <th scope="col" class="text-end pe-4">ACCIONES</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (isLoading()) {
+              <tr>
+                <td colspan="5" class="text-center py-4 text-muted">
+                  <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                  Cargando estructura de categorías...
+                </td>
+              </tr>
+            } @else if (categories().length === 0) {
+              <tr>
+                <td colspan="5" class="text-center py-4 text-muted">
+                  No hay categorías registradas en el catálogo. Comience creando una categoría raíz.
+                </td>
+              </tr>
+            } @else {
+              <ng-container *ngTemplateOutlet="categoryNode; context: { $implicit: categories(), level: 0 }"></ng-container>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plantilla Recursiva para Árbol de Categorías -->
+  <ng-template #categoryNode let-nodes let-level="level">
+    @for (cat of nodes; track cat.id) {
+      <tr>
+        <td class="ps-4" [style.padding-left.rem]="1.5 + level * 1.5">
+          <span class="tree-indicator text-muted me-2">
+            @if (level > 0) {
+              <i class="bi bi-arrow-return-right"></i>
+            } @else {
+              <i class="bi bi-folder2 text-primary"></i>
+            }
+          </span>
+          <span [class.fw-bold]="level === 0">{{ cat.name }}</span>
+        </td>
+        <td>
+          <code class="text-secondary">/{{ cat.slug }}</code>
+        </td>
+        <td class="text-muted small">
+          {{ cat.description || 'Sin descripción' }}
+        </td>
+        <td>
+          <span class="badge" [ngClass]="cat.is_active !== false ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'">
+            {{ cat.is_active !== false ? 'Activa' : 'Inactiva' }}
+          </span>
+        </td>
+        <td class="text-end pe-4">
+          <div class="btn-group btn-group-sm">
+            <button
+              class="btn btn-outline-secondary"
+              (click)="openCreateModal(cat.id)"
+              title="Añadir Subcategoría"
+            >
+              <i class="bi bi-diagram-3"></i> Subcategoría
+            </button>
+            <button
+              class="btn btn-outline-primary"
+              (click)="openEditModal(cat)"
+              title="Editar Categoría"
+            >
+              <i class="bi bi-pencil"></i>
+            </button>
+            <button
+              class="btn btn-outline-danger"
+              (click)="deleteCategory(cat)"
+              title="Eliminar Categoría"
+            >
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+      @if (cat.children && cat.children.length > 0) {
+        <ng-container *ngTemplateOutlet="categoryNode; context: { $implicit: cat.children, level: level + 1 }"></ng-container>
+      }
+    }
+  </ng-template>
+
+  <!-- Modal Reactivo de Creación y Edición -->
+  @if (isModalOpen()) {
+    <div class="modal-backdrop fade show"></div>
+    <div class="modal d-block fade show" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">
+              {{ isEditMode() ? 'Editar Categoría' : 'Nueva Categoría' }}
+            </h5>
+            <button type="button" class="btn-close" (click)="closeModal()"></button>
+          </div>
+          <form [formGroup]="categoryForm" (ngSubmit)="onSubmit()">
+            <div class="modal-body">
+              <div class="mb-3">
+                <label class="form-label">Nombre de la Categoría *</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  formControlName="name"
+                  placeholder="Ej. Calzado Deportivo"
+                />
+                @if (categoryForm.get('name')?.touched && categoryForm.get('name')?.invalid) {
+                  <div class="text-danger small mt-1">
+                    El nombre es requerido (mínimo 3 caracteres).
+                  </div>
+                }
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label text-muted small">Slug Previsto</label>
+                <input
+                  type="text"
+                  class="form-control bg-light"
+                  [value]="previewSlug()"
+                  readonly
+                />
+                <span class="form-text small">
+                  Generado automáticamente para el enrutamiento web amigable.
+                </span>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label">Categoría Superior (Padre)</label>
+                <select class="form-select" formControlName="parent_id">
+                  <option [ngValue]="null">Ninguna (Categoría Raíz)</option>
+                  @for (parent of flatCategories(); track parent.id) {
+                    @if (!isEditMode() || parent.id !== selectedCategoryId()) {
+                      <option [ngValue]="parent.id">{{ parent.name }}</option>
+                    }
+                  }
+                </select>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label">Descripción</label>
+                <textarea
+                  class="form-control"
+                  formControlName="description"
+                  rows="2"
+                  placeholder="Detalle de la categoría"
+                ></textarea>
+              </div>
+
+              <div class="form-check form-switch">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  role="switch"
+                  id="catActiveSwitch"
+                  formControlName="is_active"
+                />
+                <label class="form-check-label" for="catActiveSwitch">
+                  Categoría Activa en Catálogo
+                </label>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" (click)="closeModal()">
+                Cancelar
+              </button>
+              <button type="submit" class="btn btn-primary" [disabled]="categoryForm.invalid">
+                {{ isEditMode() ? 'Actualizar Categoría' : 'Guardar Categoría' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  }
+</div>

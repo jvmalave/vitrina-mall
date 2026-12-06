@@ -1,0 +1,336 @@
+<section class="container-fluid py-3" data-testid="forensic-audit-view">
+  <!-- Cabecera Institucional y Disparador de Verificación HMAC-SHA256 -->
+  <div class="worm-banner d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <span class="badge bg-warning text-dark fw-bold">WORM POLICY · SQLSTATE 42501</span>
+        <span class="small text-light opacity-75">Esquema Aislado: <code>audit.trail_logs</code></span>
+      </div>
+      <h2 class="h4 mb-1 text-white brand-heading">
+        Visor Forense Inmutable y Verificador de Cadena Criptográfica HMAC-SHA256
+      </h2>
+      <p class="mb-0 small text-light opacity-75">
+        Cada evento encadena <code>entry_hash = HMAC_SHA256(previous_hash + canonical_payload, AUDIT_HMAC_KEY)</code>
+        con serialización JSONB canónica A-Z (RN-E03-01.1 &amp; RN-E03-02.1).
+      </p>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-light"
+        [disabled]="isLoadingLogs()"
+        (click)="reloadAuditLogs()"
+        data-testid="btn-reload-audit-logs"
+      >
+        ↻ Recargar Bitácora
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-sm btn-success fw-semibold d-inline-flex align-items-center gap-2 px-3"
+        [disabled]="isVerifyingChain()"
+        (click)="onVerifyChainIntegrity()"
+        data-testid="btn-verify-hash-chain"
+      >
+        @if (isVerifyingChain()) {
+          <span class="spinner-border spinner-border-sm" role="status"></span>
+          <span>Verificando Cadena...</span>
+        } @else {
+          <span>🛡️ Ejecutar audit:verify-chain</span>
+        }
+      </button>
+    </div>
+  </div>
+
+  <!-- Resultado de la Verificación Criptográfica (CU-E03-02 Escenario B) -->
+  @if (verificationResult(); as result) {
+    <div
+      class="verification-status-card mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2"
+      [ngClass]="result.is_intact ? 'status-intact' : 'status-compromised'"
+      data-testid="chain-verification-banner"
+    >
+      <div>
+        @if (result.is_intact) {
+          <div class="fw-bold" data-testid="chain-intact-title">
+            ✓ INTEGRIDAD FORENSE CONFIRMADA AL 100% (CADENA CRIPTOGRÁFICA INTACTA)
+          </div>
+          <div class="small">
+            Se verificaron matemáticamente <strong>{{ result.total_verified }}</strong> eslabones
+            secuenciales desde la semilla génesis sin detectar alteraciones ni registros faltantes.
+          </div>
+        } @else {
+          <div class="fw-bold" data-testid="chain-compromised-title">
+            ⚠️ ALERTA CRÍTICA DE SEGURIDAD: RUPTURA DE CADENA CRIPTOGRÁFICA DETECTADA (RN-E03-02.2)
+          </div>
+          <div class="small">
+            Registro vulnerado ID: <code>{{ result.compromised_id }}</code> · Detalle:
+            {{ result.error_message || 'Discrepancia matemática en firma HMAC-SHA256.' }}
+          </div>
+        }
+      </div>
+      <span class="small fw-medium">
+        Auditado UTC: {{ result.verified_at | date:'yyyy-MM-dd HH:mm:ss' }}
+      </span>
+    </div>
+  }
+
+  <!-- Barra de Filtros Forenses -->
+  <div class="sa-card mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <label for="audit-search" class="form-label small fw-medium mb-1">
+          Buscar por ID de Registro, Entidad o IP
+        </label>
+        <input
+          id="audit-search"
+          type="text"
+          class="form-control form-control-sm"
+          placeholder="Ej: Tenant, ProductVariant, 127.0.0.1..."
+          [ngModel]="searchQuerySignal()"
+          (ngModelChange)="onSearchQueryChange($event)"
+          data-testid="input-audit-search"
+        />
+      </div>
+
+      <div class="col-12 col-sm-6 col-md-3">
+        <label for="audit-action" class="form-label small fw-medium mb-1">
+          Filtrar por Acción Auditada
+        </label>
+        <select
+          id="audit-action"
+          class="form-select form-select-sm"
+          [ngModel]="selectedActionSignal()"
+          (ngModelChange)="onActionFilterChange($event)"
+          data-testid="select-audit-action"
+        >
+          <option value="">Todas las acciones</option>
+          <option value="CREATE">CREATE</option>
+          <option value="UPDATE">UPDATE</option>
+          <option value="DELETE">DELETE</option>
+          <option value="TENANT_PROVISIONED">TENANT_PROVISIONED</option>
+          <option value="TENANT_SUSPENDED">TENANT_SUSPENDED</option>
+          <option value="TENANT_REACTIVATED">TENANT_REACTIVATED</option>
+          <option value="PROVISIONING_FAILED">PROVISIONING_FAILED</option>
+          <option value="SECURITY_BREACH">SECURITY_BREACH</option>
+        </select>
+      </div>
+
+      <div class="col-12 col-sm-6 col-md-3">
+        <label for="audit-tenant" class="form-label small fw-medium mb-1">
+          Filtrar por Tenant UUID
+        </label>
+        <input
+          id="audit-tenant"
+          type="text"
+          class="form-control form-control-sm"
+          placeholder="UUID del inquilino..."
+          [ngModel]="selectedTenantUuidSignal()"
+          (ngModelChange)="onTenantFilterChange($event)"
+          data-testid="input-audit-tenant-uuid"
+        />
+      </div>
+
+      <div class="col-12 col-md-2 d-flex justify-content-md-end gap-2">
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-dark"
+          (click)="applyServerFilters()"
+          data-testid="btn-apply-audit-filters"
+        >
+          Consultar API
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm btn-link text-secondary text-decoration-none"
+          (click)="resetFilters()"
+          data-testid="btn-reset-audit-filters"
+        >
+          Limpiar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cuerpo Principal: Tabla de Eslabones WORM + Inspector Diferencial JSONB -->
+  <div class="row g-4">
+    <!-- Tabla de Bitácora Inmutable -->
+    <div class="col-12" [class.col-xl-7]="selectedLogSignal() !== null">
+      <div class="sa-card h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h3 class="h6 fw-semibold mb-0">
+            Pista de Auditoría Forense (<code>audit.trail_logs</code>)
+          </h3>
+          <span class="text-secondary small" data-testid="audit-logs-count">
+            Registros en vista: <strong>{{ filteredLogs().length }}</strong>
+          </span>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 audit-table" data-testid="audit-logs-table">
+            <thead>
+              <tr>
+                <th>Timestamp UTC</th>
+                <th>Acción</th>
+                <th>Entidad &amp; ID</th>
+                <th>Tenant / IP</th>
+                <th>Eslabón HMAC (Prev → Entry)</th>
+                <th class="text-end">Inspección</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (log of filteredLogs(); track log.id) {
+                <tr
+                  [class.row-selected]="selectedLogSignal()?.id === log.id"
+                  [attr.data-testid]="'audit-log-row-' + log.id"
+                >
+                  <td class="text-nowrap small">
+                    <div class="fw-medium">{{ (log.created_at || log.timestamp) | date:'yyyy-MM-dd HH:mm:ss' }}</div>
+                    <div class="text-muted" style="font-size: 0.7rem;">UUID: {{ shortHash(log.id) }}</div>
+                  </td>
+
+                  <td>
+                    <span
+                      class="sa-badge"
+                      [ngClass]="resolveActionBadgeClass(log.action)"
+                    >
+                      {{ log.action }}
+                    </span>
+                  </td>
+
+                  <td>
+                    <div class="fw-semibold">{{ formatEntityName(log.entity_type) }}</div>
+                    <div class="text-muted small">{{ log.entity_id || 'Global' }}</div>
+                  </td>
+
+                  <td class="small">
+                    <div>
+                      @if (log.tenant_id) {
+                        <span class="hash-pill">{{ shortHash(log.tenant_id) }}</span>
+                      } @else {
+                        <span class="text-muted">Central SaaS</span>
+                      }
+                    </div>
+                    <div class="text-muted mt-1" style="font-size: 0.72rem;">
+                      IP: {{ log.ip_address || '127.0.0.1' }}
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="d-flex flex-column gap-1">
+                      <span class="hash-pill" title="previous_hash">
+                        Prev: {{ isGenesisHash(log.previous_hash) ? 'GENESIS (0000...)' : shortHash(log.previous_hash) }}
+                      </span>
+                      <span class="hash-pill fw-semibold" title="entry_hash">
+                        Hash: {{ shortHash(log.entry_hash) }}
+                      </span>
+                    </div>
+                  </td>
+
+                  <td class="text-end">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-dark"
+                      (click)="onSelectLogForInspection(log)"
+                      [attr.data-testid]="'btn-inspect-log-' + log.id"
+                    >
+                      Ver JSONB
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="text-center text-muted py-4" data-testid="empty-audit-logs">
+                    No se encontraron registros forenses para los filtros aplicados.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inspector Forense Detallado (before_state vs after_state & Punteros Criptográficos) -->
+    @if (selectedLogSignal(); as activeLog) {
+      <div class="col-12 col-xl-5" data-testid="forensic-inspector-panel">
+        <div class="sa-card h-100">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+              <span class="sa-badge badge-worm mb-1">INSPECTOR FORENSE JSONB</span>
+              <h3 class="h6 fw-semibold mb-0">
+                Evidencia Inmutable #{{ shortHash(activeLog.id) }}
+              </h3>
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
+              (click)="closeInspector()"
+              data-testid="btn-close-inspector"
+            >
+              ✕ Cerrar
+            </button>
+          </div>
+
+          <!-- Metadatos de Contexto de Solicitud -->
+          <div class="row g-2 mb-3 small">
+            <div class="col-6">
+              <span class="text-secondary d-block">UUIDv7 del Evento:</span>
+              <code class="text-dark">{{ activeLog.id }}</code>
+            </div>
+            <div class="col-6">
+              <span class="text-secondary d-block">Marca Temporal UTC:</span>
+              <strong>{{ (activeLog.created_at || activeLog.timestamp) }}</strong>
+            </div>
+            <div class="col-6">
+              <span class="text-secondary d-block">Tenant Context:</span>
+              <code>{{ activeLog.tenant_id || 'Esquema Central (tenancy/audit)' }}</code>
+            </div>
+            <div class="col-6">
+              <span class="text-secondary d-block">Actor User ID / IP:</span>
+              <code>{{ activeLog.user_id || 'System/CLI' }} ({{ activeLog.ip_address || '127.0.0.1' }})</code>
+            </div>
+          </div>
+
+          <!-- Punteros de Encadenamiento Criptográfico -->
+          <div class="mb-3">
+            <div class="small fw-semibold mb-1">
+              Eslabón Criptográfico Previo (<code>previous_hash</code>):
+            </div>
+            <div class="hash-chain-box mb-2" data-testid="inspector-previous-hash">
+              {{ activeLog.previous_hash }}
+            </div>
+
+            <div class="small fw-semibold mb-1">
+              Firma HMAC-SHA256 del Registro Actual (<code>entry_hash</code>):
+            </div>
+            <div class="hash-chain-box fw-bold text-dark" data-testid="inspector-entry-hash">
+              {{ activeLog.entry_hash }}
+            </div>
+          </div>
+
+          <!-- Comparación Canónica JSONB: before_state vs after_state -->
+          <div class="row g-3">
+            <div class="col-12">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small fw-semibold text-secondary">
+                  Estado Anterior (<code>before_state</code> · JSONB Canónico):
+                </span>
+              </div>
+              <pre class="json-diff-panel" data-testid="inspector-before-state">{{ formatCanonicalJson(activeLog.before_state) }}</pre>
+            </div>
+
+            <div class="col-12">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small fw-semibold text-secondary">
+                  Estado Posterior (<code>after_state</code> · JSONB Canónico):
+                </span>
+              </div>
+              <pre class="json-diff-panel" data-testid="inspector-after-state">{{ formatCanonicalJson(activeLog.after_state) }}</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+</section>

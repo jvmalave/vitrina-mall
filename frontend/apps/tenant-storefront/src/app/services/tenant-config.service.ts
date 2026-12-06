@@ -1,0 +1,120 @@
+import { Injectable, inject, signal, PLATFORM_ID } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { isPlatformBrowser } from '@angular/common';
+import { tap } from 'rxjs/operators';
+import { Observable } from 'rxjs';
+import { ExchangeRateData, MerchantPagoMovilInfo } from '../models/checkout.model';
+
+export interface TenantBranding {
+  primary_color: string;
+  secondary_color: string;
+  logo_url: string | null;
+  banner_url?: string | null;
+  banner_title?: string;
+  banner_subtitle?: string;
+}
+
+export interface TenantSettingsData {
+  tenant_uuid: string;
+  name: string;
+  slug: string;
+  tax_id?: string;
+  community_name: string;
+  community_slug: string;
+  branding: TenantBranding;
+  financial?: {
+    currency: string;
+    tax_rate: string;
+    exchange_rate?: ExchangeRateData;
+  };
+  payment_methods?: {
+    tier: 'pro' | 'single';
+    pago_movil: MerchantPagoMovilInfo;
+    gateways?: {
+      stripe?: { enabled: boolean };
+      mercadopago?: { enabled: boolean };
+      paypal?: { enabled: boolean };
+    };
+  };
+}
+
+export interface TenantSettingsResponse {
+  success: boolean;
+  data: TenantSettingsData;
+}
+
+@Injectable({
+  providedIn: 'root',
+})
+export class TenantConfigService {
+  private readonly http = inject(HttpClient);
+  private readonly platformId = inject(PLATFORM_ID);
+
+  // Signals reactivos para la identidad soberana, tasa BCV y datos bancarios del inquilino
+  readonly storeName = signal<string>('Tienda Comunitaria');
+  readonly communityName = signal<string>('Comunidad');
+  readonly taxId = signal<string>('J-00000000-0');
+  readonly logoUrl = signal<string | null>(null);
+  readonly bannerUrl = signal<string | null>(null);
+  readonly bannerTitle = signal<string>('');
+  readonly bannerSubtitle = signal<string>('');
+  readonly secondaryColor = signal<string>('#3B82F6');
+  readonly primaryColor = signal<string>('#111827');
+  readonly isLoaded = signal<boolean>(false);
+
+  // Tasa Oficial BCV vigente (SSOT Central)
+  readonly exchangeRateVes = signal<string>('914.0218');
+  readonly exchangeRateValueDate = signal<string>('');
+
+  // Datos bancarios receptores del comercio para Pago Móvil
+  readonly merchantPagoMovil = signal<MerchantPagoMovilInfo>({
+    enabled: true,
+    bank_code: '0102',
+    bank_name: 'Banco de Venezuela',
+    phone_number: '04122722086',
+    id_number: 'V-15618001-6',
+  });
+
+  loadTenantSettings(): Observable<TenantSettingsResponse> {
+    return this.http.get<TenantSettingsResponse>('/api/v1/tenant/settings').pipe(
+      tap((res) => {
+        if (res.success && res.data) {
+          const data = res.data;
+          this.storeName.set(data.name);
+          this.communityName.set(data.community_name);
+          if (data.tax_id) {
+            this.taxId.set(data.tax_id);
+          }
+          this.logoUrl.set(data.branding?.logo_url ?? null);
+          this.bannerUrl.set(data.branding?.banner_url ?? null);
+          this.bannerTitle.set(data.branding?.banner_title || '');
+          this.bannerSubtitle.set(data.branding?.banner_subtitle || '');
+          if (data.branding?.secondary_color) {
+            this.secondaryColor.set(data.branding.secondary_color);
+          }
+
+          if (data.financial?.exchange_rate?.rate_ves) {
+            this.exchangeRateVes.set(data.financial.exchange_rate.rate_ves);
+            this.exchangeRateValueDate.set(data.financial.exchange_rate.value_date || '');
+          }
+
+          if (data.payment_methods?.pago_movil) {
+            this.merchantPagoMovil.set(data.payment_methods.pago_movil);
+          }
+
+          const primary = data.branding?.primary_color || '#111827';
+          this.primaryColor.set(primary);
+          this.isLoaded.set(true);
+
+          if (isPlatformBrowser(this.platformId)) {
+            this.applyTenantTheme(primary);
+          }
+        }
+      })
+    );
+  }
+
+  private applyTenantTheme(primaryColor: string): void {
+    document.documentElement.style.setProperty('--tenant-primary', primaryColor);
+  }
+}

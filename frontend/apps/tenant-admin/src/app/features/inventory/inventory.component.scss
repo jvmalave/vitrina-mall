@@ -1,0 +1,71 @@
+:host {
+  display: block;
+  background-color: var(--surface-ground, #fafafa);
+  min-height: 100vh;
+}
+
+.inventory-container {
+  max-width: 1400px;
+}
+
+.surface-card {
+  background-color: var(--surface-card, #ffffff);
+  border: 1px solid var(--border-subtle, #e5e7eb) !important;
+}
+
+.cell-input {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 500;
+  text-align: right;
+  border-radius: 8px;
+  border-color: var(--border-subtle, #e5e7eb);
+  transition: all 0.15s ease-in-out;
+
+  &:focus {
+    border-color: #111827;
+    box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.1);
+  }
+
+  &.is-invalid {
+    border-color: var(--semantic-danger, #ef4444);
+    background-color: rgba(239, 68, 68, 0.04);
+  }
+}
+
+.table-warning-subtle {
+  background-color: rgba(245, 158, 11, 0.07) !important;
+}
+
+.custom-switch:checked {
+  background-color: #111827;
+  border-color: #111827;
+}
+
+.font-monospace {
+  letter-spacing: -0.02em;
+}
+
+// Resaltado visual para la fila seleccionada desde el Dashboard (US-E05-03 -> US-E05-02)
+tr.highlight-row-pulse {
+  outline: 2px solid #F59E0B !important;
+  outline-offset: -2px;
+  animation: pulseRowAnimation 3.5s ease-out forwards;
+
+  td {
+    background-color: #FEF3C7 !important; // Fondo ámbar claro de alerta
+    color: #92400E !important;
+    transition: background-color 0.4s ease;
+  }
+}
+
+@keyframes pulseRowAnimation {
+  0% {
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.65);
+  }
+  50% {
+    box-shadow: 0 0 16px rgba(245, 158, 11, 0.45);
+  }
+  100% {
+    box-shadow: none;
+  }
+}

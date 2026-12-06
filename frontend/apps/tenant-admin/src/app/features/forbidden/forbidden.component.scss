@@ -1,0 +1,32 @@
+:host {
+  display: block;
+  background-color: var(--surface-ground, #fafafa);
+  width: 100%;
+  min-height: 100vh;
+}
+
+.forbidden-container {
+  padding: 1.5rem;
+}
+
+.forbidden-card {
+  max-width: 520px;
+  width: 100%;
+  background-color: var(--surface-card, #ffffff);
+  border: 1px solid var(--border-subtle, #e5e7eb);
+}
+
+.forbidden-code {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.highlight-row-pulse {
+  animation: highlightFade 3s ease-out;
+}
+
+@keyframes highlightFade {
+  0% { background-color: rgba(#F59E0B, 0.35); }
+  100% { background-color: transparent; }
+}

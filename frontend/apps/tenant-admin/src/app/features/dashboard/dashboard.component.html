@@ -1,0 +1,298 @@
+<section class="dashboard-container">
+  <!-- Cabecera con Tasa BCV Vigente, Exportación Excel y Actualización -->
+  <header class="dashboard-header">
+    <div class="header-titles">
+      <h1 class="page-title">Dashboard Operativo y Reportes</h1>
+      <p class="page-subtitle">Control financiero de ventas, inversión, ganancia neta e inventario valorizado.</p>
+    </div>
+
+    <div class="header-actions">
+      @if (summarySignal()?.exchange_rate; as rate) {
+        <div class="bcv-header-pill" title="Tasa Oficial BCV sincronizada">
+          <span class="bcv-dot"></span>
+          <span>Tasa BCV: <strong>Bs. {{ rate.rate_ves }}</strong></span>
+        </div>
+      }
+
+      <button
+        type="button"
+        class="btn-export-excel"
+        (click)="exportExcelReport()"
+        [disabled]="isLoading() || !summarySignal()">
+        <span>📊 Exportar Excel</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn-refresh"
+        (click)="loadSummary()"
+        [disabled]="isLoading()">
+        <span class="refresh-icon" [class.spinning]="isLoading()">↻</span>
+        <span>Actualizar</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Barra de Filtros Temporales (Hoy / Semana / Mes / Histórico / Rango Personalizado) -->
+  <div class="period-filter-bar">
+    <div class="period-pills">
+      <button
+        type="button"
+        class="period-pill"
+        [class.active]="selectedPeriod() === 'today'"
+        (click)="selectPeriod('today')">
+        Hoy
+      </button>
+      <button
+        type="button"
+        class="period-pill"
+        [class.active]="selectedPeriod() === 'week'"
+        (click)="selectPeriod('week')">
+        Esta Semana
+      </button>
+      <button
+        type="button"
+        class="period-pill"
+        [class.active]="selectedPeriod() === 'month'"
+        (click)="selectPeriod('month')">
+        Este Mes
+      </button>
+      <button
+        type="button"
+        class="period-pill"
+        [class.active]="selectedPeriod() === 'all'"
+        (click)="selectPeriod('all')">
+        Todo el Histórico
+      </button>
+      <button
+        type="button"
+        class="period-pill"
+        [class.active]="selectedPeriod() === 'custom'"
+        (click)="selectPeriod('custom')">
+        Rango de Fechas
+      </button>
+    </div>
+
+    @if (selectedPeriod() === 'custom') {
+      <div class="custom-range-controls">
+        <label class="range-label">
+          <span>Desde:</span>
+          <input
+            type="date"
+            class="date-input"
+            [ngModel]="customFrom()"
+            (ngModelChange)="customFrom.set($event)"
+          />
+        </label>
+        <label class="range-label">
+          <span>Hasta:</span>
+          <input
+            type="date"
+            class="date-input"
+            [ngModel]="customTo()"
+            (ngModelChange)="customTo.set($event)"
+          />
+        </label>
+        <button type="button" class="btn-apply-range" (click)="applyCustomRange()">
+          Consultar
+        </button>
+      </div>
+    }
+  </div>
+
+  <!-- Estado de carga reactivo -->
+  @if (isLoading()) {
+    <div class="skeleton-grid">
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+    </div>
+  }
+
+  <!-- Mensaje de error controlado -->
+  @if (errorMessage()) {
+    <div class="alert-error-banner" role="alert">
+      <p class="error-text">{{ errorMessage() }}</p>
+      <button type="button" class="btn-retry" (click)="loadSummary()">Reintentar</button>
+    </div>
+  }
+
+  <!-- Contenido principal renderizado cuando finaliza la carga -->
+  @if (!isLoading() && summarySignal(); as summary) {
+
+    @if (isEmptyState()) {
+      <div class="empty-state-card">
+        <div class="empty-icon-wrapper">🏪</div>
+        <h2 class="empty-title">¡Bienvenido a tu nueva tienda!</h2>
+        <p class="empty-description">
+          Aún no registras ventas ni pedidos en curso. Comparte el enlace de tu vitrina digital en tu comunidad para recibir tus primeras órdenes.
+        </p>
+        <div class="empty-actions">
+          <a routerLink="/inventory" class="btn-primary-action">Gestionar Catálogo e Inventario</a>
+        </div>
+      </div>
+    } @else {
+
+      <!-- Cuadrícula de KPIs Financieros y Operativos (6 Tarjetas) -->
+      <div class="kpi-grid">
+        <!-- 1. Ventas Confirmadas -->
+        <article class="kpi-card">
+          <div class="kpi-icon-badge kpi-success">💰</div>
+          <div class="kpi-data">
+            <span class="kpi-label">Ventas Confirmadas ({{ summary.paid_orders_count }})</span>
+            <span class="kpi-value">${{ summary.total_sales | number:'1.2-2' }}</span>
+            <span class="kpi-subvalue">Bs. {{ summary.total_sales_ves | number:'1.2-2' }}</span>
+          </div>
+        </article>
+
+        <!-- 2. Ganancia Neta -->
+        <article class="kpi-card highlight-profit">
+          <div class="kpi-icon-badge kpi-profit">📈</div>
+          <div class="kpi-data">
+            <span class="kpi-label">Ganancia Neta</span>
+            <span class="kpi-value text-emerald">${{ summary.net_profit | number:'1.2-2' }}</span>
+            <span class="kpi-subvalue">Margen: <strong>{{ summary.profit_margin_pct }}%</strong></span>
+          </div>
+        </article>
+
+        <!-- 3. Inversión / Costo de Ventas -->
+        <article class="kpi-card">
+          <div class="kpi-icon-badge kpi-warning">🏷️</div>
+          <div class="kpi-data">
+            <span class="kpi-label">Inversión (Costo Vendido)</span>
+            <span class="kpi-value text-amber">${{ summary.total_cost | number:'1.2-2' }}</span>
+            <span class="kpi-subvalue">Costo de reposición</span>
+          </div>
+        </article>
+
+        <!-- 4. Inventario Valorizado -->
+        <article class="kpi-card">
+          <div class="kpi-icon-badge kpi-info">🏛️</div>
+          <div class="kpi-data">
+            <span class="kpi-label">Inventario Restante</span>
+            <span class="kpi-value">${{ summary.inventory_retail_value | number:'1.2-2' }}</span>
+            <span class="kpi-subvalue">Costo inv.: ${{ summary.inventory_cost_value | number:'1.2-2' }}</span>
+          </div>
+        </article>
+
+        <!-- 5. Pedidos Pendientes -->
+        <article class="kpi-card">
+          <div class="kpi-icon-badge kpi-warning">📦</div>
+          <div class="kpi-data">
+            <span class="kpi-label">Pedidos Pendientes</span>
+            <span class="kpi-value">{{ summary.pending_orders }}</span>
+            <a routerLink="/orders" class="kpi-link">Verificar pagos →</a>
+          </div>
+        </article>
+
+        <!-- 6. Ticket Promedio -->
+        <article class="kpi-card">
+          <div class="kpi-icon-badge kpi-info">📊</div>
+          <div class="kpi-data">
+            <span class="kpi-label">Ticket Promedio</span>
+            <span class="kpi-value">${{ summary.average_ticket | number:'1.2-2' }}</span>
+            <span class="kpi-subvalue">Período: {{ periodLabel() }}</span>
+          </div>
+        </article>
+      </div>
+
+      <!-- Sección: Rentabilidad y Desglose por Categoría -->
+      @if (categoryBreakdown().length > 0) {
+        <section class="alerts-section">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Rendimiento Financiero por Categoría</h2>
+              <p class="section-hint">Comparativa de ventas, inversión, ganancia e inventario restante en {{ periodLabel() }}.</p>
+            </div>
+            <a routerLink="/inventory" class="btn-secondary-sm">Configurar Costos en Inventario →</a>
+          </div>
+
+          <div class="table-responsive">
+            <table class="alerts-table">
+              <thead>
+                <tr>
+                  <th>Categoría</th>
+                  <th class="text-center">Unid. Vendidas</th>
+                  <th class="text-right">Ventas ($)</th>
+                  <th class="text-right">Inversión ($)</th>
+                  <th class="text-right">Ganancia ($)</th>
+                  <th class="text-center">Stock Actual</th>
+                  <th class="text-right">Inv. Restante (Costo)</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (cat of categoryBreakdown(); track cat.category_name) {
+                  <tr>
+                    <td class="product-name-cell">{{ cat.category_name }}</td>
+                    <td class="text-center">{{ cat.units_sold }}</td>
+                    <td class="text-right fw-bold">${{ cat.sales_usd | number:'1.2-2' }}</td>
+                    <td class="text-right text-amber">${{ cat.cost_usd | number:'1.2-2' }}</td>
+                    <td class="text-right text-emerald fw-bold">${{ cat.profit_usd | number:'1.2-2' }}</td>
+                    <td class="text-center">{{ cat.remaining_units }}</td>
+                    <td class="text-right">${{ cat.remaining_cost_value | number:'1.2-2' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+
+      <!-- Sección Destacada: Alertas Críticas de Quiebre de Inventario -->
+      <section class="alerts-section">
+        <div class="section-header">
+          <h2 class="section-title">Alertas Críticas de Inventario</h2>
+          <span class="badge-count" [class.badge-danger]="criticalStockAlerts().length > 0">
+            {{ criticalStockAlerts().length }} variantes en riesgo
+          </span>
+        </div>
+
+        @if (criticalStockAlerts().length === 0) {
+          <div class="no-alerts-card">
+            <p class="no-alerts-text">✅ Todas las variantes del catálogo cuentan con niveles óptimos de existencias.</p>
+          </div>
+        } @else {
+          <div class="table-responsive">
+            <table class="alerts-table">
+              <thead>
+                <tr>
+                  <th>SKU</th>
+                  <th>Producto</th>
+                  <th class="text-center">Existencias</th>
+                  <th class="text-center">Estado</th>
+                  <th class="text-right">Acción Operativa</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (alert of criticalStockAlerts(); track alert.variant_id) {
+                  <tr [class.row-depleted]="alert.is_depleted">
+                    <td class="sku-cell">
+                      <code>{{ alert.sku }}</code>
+                    </td>
+                    <td class="product-name-cell">{{ alert.product_name }}</td>
+                    <td class="text-center stock-count-cell">
+                      <strong [class.text-danger]="alert.current_stock <= 2">{{ alert.current_stock }}</strong>
+                    </td>
+                    <td class="text-center">
+                      @if (alert.is_depleted) {
+                        <span class="status-badge badge-depleted">Agotado</span>
+                      } @else {
+                        <span class="status-badge badge-low">Crítico (≤ {{ alert.low_stock_threshold }})</span>
+                      }
+                    </td>
+                    <td class="text-right">
+                      <a [routerLink]="['/inventory']" [queryParams]="{ highlight: alert.sku }" class="action-link">
+                        Reponer Stock →
+                      </a>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  }
+</section>
