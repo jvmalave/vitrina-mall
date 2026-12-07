@@ -21,7 +21,6 @@ export class InventoryComponent implements OnInit {
   private readonly notificationService = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
 
-  // Señales reactivas de estado
   readonly inventoryList = signal<InventoryVariantItem[]>([]);
   readonly isLoading = signal<boolean>(false);
   readonly isSaving = signal<boolean>(false);
@@ -29,12 +28,10 @@ export class InventoryComponent implements OnInit {
   readonly lowStockOnly = signal<boolean>(false);
   readonly totalItems = signal<number>(0);
 
-  // Computado: Conteo de variantes que presentan modificaciones pendientes
   readonly dirtyItemsCount = computed(() => {
     return this.inventoryList().filter((item) => item.isDirty).length;
   });
 
-  // Computado: Detección preventiva de valores inválidos (stock < 0 o no numérico)
   readonly hasInvalidEntries = computed(() => {
     return this.inventoryList().some((item) => item.isInvalid);
   });
@@ -43,28 +40,31 @@ export class InventoryComponent implements OnInit {
     this.loadInventory();
   }
 
-  /**
-   * Carga el inventario desde el endpoint del backend y gestiona el posicionamiento si viene un SKU por parámetro
-   */
   loadInventory(): void {
     this.isLoading.set(true);
     this.inventoryService
       .getInventory(this.searchTerm(), this.lowStockOnly())
       .subscribe({
         next: (response) => {
-          const mapped = response.data.map((item) => ({
-            ...item,
-            editedStock: item.stock,
-            editedPrice: item.price,
-            editedThreshold: item.low_stock_threshold,
-            isDirty: false,
-            isInvalid: false,
-          }));
+          const mapped = response.data.map((item) => {
+            const numericPrice = Number(item.price ?? 0);
+            const numericCost = Number(item.cost_price ?? 0);
+            return {
+              ...item,
+              price: numericPrice,
+              cost_price: numericCost,
+              editedStock: item.stock,
+              editedPrice: numericPrice,
+              editedCostPrice: numericCost,
+              editedThreshold: item.low_stock_threshold,
+              isDirty: false,
+              isInvalid: false,
+            };
+          });
           this.inventoryList.set(mapped);
           this.totalItems.set(response.total);
           this.isLoading.set(false);
 
-          // Ejecutar foco y desplazamiento hacia la fila del SKU referenciado desde el Dashboard
           this.handleHighlightedSku();
         },
         error: () => {
@@ -74,19 +74,14 @@ export class InventoryComponent implements OnInit {
       });
   }
 
-  /**
-   * Captura el query param 'highlight' y ejecuta el scroll y resaltado visual sobre la fila destino
-   */
   private handleHighlightedSku(): void {
-    // 1. Obtener el SKU objetivo desde la URL
     const targetSku = this.route.snapshot.queryParamMap.get('highlight');
     if (!targetSku) {
       return;
     }
 
-    // 2. Mecanismo de sondeo activo en el DOM para esperar a que Angular renderice el *ngFor
     let attempts = 0;
-    const maxAttempts = 25; // 25 intentos * 80ms = 2 segundos máximo
+    const maxAttempts = 25;
 
     const intervalId = setInterval(() => {
       attempts++;
@@ -95,18 +90,13 @@ export class InventoryComponent implements OnInit {
 
       if (rowElement) {
         clearInterval(intervalId);
-
-        // Scroll suave centrado en la pantalla
         rowElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-        // Aplicar clase y forzar estilos en línea
         rowElement.classList.add('highlight-row-pulse');
         const cells = rowElement.querySelectorAll('td');
         cells.forEach((td) => {
           td.style.backgroundColor = '#FEF3C7';
         });
 
-        // Retirar el resaltado tras 3.5 segundos
         setTimeout(() => {
           rowElement.classList.remove('highlight-row-pulse');
           cells.forEach((td) => {
@@ -129,15 +119,10 @@ export class InventoryComponent implements OnInit {
     this.loadInventory();
   }
 
-  /**
-   * Manejador de edición reactiva en celda de Stock con validación preventiva (RN-E05-02.1)
-   */
   onStockCellChange(item: InventoryVariantItem, event: Event): void {
     const target = event.target as HTMLInputElement;
-    const value = target.value;
-    const parsed = parseInt(value, 10);
+    const parsed = parseInt(target.value, 10);
 
-    // Validación celda a celda: no permitir valores negativos o vacíos
     if (isNaN(parsed) || parsed < 0) {
       item.isInvalid = true;
       item.editedStock = isNaN(parsed) ? 0 : parsed;
@@ -163,33 +148,64 @@ export class InventoryComponent implements OnInit {
     const target = event.target as HTMLInputElement;
     const parsed = parseFloat(target.value);
 
-    item.editedPrice = isNaN(parsed) || parsed < 0 ? 0 : parsed;
+    if (isNaN(parsed) || parsed < 0) {
+      item.isInvalid = true;
+      item.editedPrice = isNaN(parsed) ? 0 : parsed;
+    } else {
+      item.isInvalid = false;
+      item.editedPrice = parsed;
+    }
+
     this.evaluateRowDirtyState(item);
     this.refreshSignalState();
   }
 
-  /**
-   * Determina si la fila contiene modificaciones respecto al valor de base de datos
-   */
+  onCostPriceCellChange(item: InventoryVariantItem, event: Event): void {
+    const target = event.target as HTMLInputElement;
+    const parsed = parseFloat(target.value);
+
+    if (isNaN(parsed) || parsed < 0) {
+      item.isInvalid = true;
+      item.editedCostPrice = isNaN(parsed) ? 0 : parsed;
+    } else {
+      item.isInvalid = false;
+      item.editedCostPrice = parsed;
+    }
+
+    this.evaluateRowDirtyState(item);
+    this.refreshSignalState();
+  }
+
+  getRowProfitMargin(item: InventoryVariantItem): number {
+    const price = Number(item.editedPrice ?? item.price ?? 0);
+    const cost = Number(item.editedCostPrice ?? item.cost_price ?? 0);
+    if (price <= 0) {
+      return 0;
+    }
+    return ((price - cost) / price) * 100;
+  }
+
   private evaluateRowDirtyState(item: InventoryVariantItem): void {
+    const originalCost = Number(item.cost_price ?? 0);
+    const currentEditedCost = Number(item.editedCostPrice ?? originalCost);
+
     const isStockModified = item.editedStock !== item.stock;
     const isPriceModified = item.editedPrice !== item.price;
+    const isCostModified = Math.abs(currentEditedCost - originalCost) > 0.0001;
     const isThresholdModified = item.editedThreshold !== item.low_stock_threshold;
 
-    item.isDirty = isStockModified || isPriceModified || isThresholdModified;
+    item.isDirty = isStockModified || isPriceModified || isCostModified || isThresholdModified;
 
-    // Recalcular localmente la alerta de stock crítico
     if (item.editedStock !== undefined && item.editedThreshold !== undefined) {
       item.is_low_stock = item.editedStock <= item.editedThreshold;
     }
   }
 
-  /**
-   * Restaura los valores de la fila a su estado original sin recargar toda la página
-   */
   resetRow(item: InventoryVariantItem): void {
+    const originalCost = Number(item.cost_price ?? 0);
     item.editedStock = item.stock;
     item.editedPrice = item.price;
+    item.editedCostPrice = originalCost;
     item.editedThreshold = item.low_stock_threshold;
     item.isDirty = false;
     item.isInvalid = false;
@@ -201,12 +217,9 @@ export class InventoryComponent implements OnInit {
     this.inventoryList.update((items) => [...items]);
   }
 
-  /**
-   * Despacha la actualización en lote hacia la API de Laravel
-   */
   saveChanges(): void {
     if (this.hasInvalidEntries()) {
-      this.notifyWarning('Corrige las existencias negativas antes de guardar.');
+      this.notifyWarning('Corrige los valores negativos o inválidos antes de guardar.');
       return;
     }
 
@@ -218,6 +231,7 @@ export class InventoryComponent implements OnInit {
         variant_id: item.id,
         stock: item.editedStock ?? item.stock,
         price: item.editedPrice ?? item.price,
+        cost_price: item.editedCostPrice ?? Number(item.cost_price ?? 0),
         low_stock_threshold: item.editedThreshold ?? item.low_stock_threshold,
       })),
     };
@@ -227,7 +241,7 @@ export class InventoryComponent implements OnInit {
     this.inventoryService.updateBatch(payload).subscribe({
       next: (response) => {
         this.isSaving.set(false);
-        this.notifySuccess(response.message || 'Inventario actualizado con éxito.');
+        this.notifySuccess(response.message || 'Inventario y costos actualizados con éxito.');
         this.loadInventory();
       },
       error: () => {
