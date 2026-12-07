@@ -148,6 +148,10 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
         Route::patch('admin/inventory', [InventoryBatchController::class, 'updateBatch'])->name('admin.inventory.update-batch');
 
         // Dashboard local de operaciones y alertas de stock bajo (US-E05-03)
+        // Punto de Venta Rápido de Mostrador (POS Presencial)
+        Route::post('admin/pos/orders', [\App\Http\Controllers\Api\V1\PosOrderController::class, 'store'])
+            ->name('admin.pos.orders.store');
+
         Route::get('admin/dashboard/summary', [TenantDashboardController::class, 'summary'])
             ->name('tenant.dashboard.summary');
 

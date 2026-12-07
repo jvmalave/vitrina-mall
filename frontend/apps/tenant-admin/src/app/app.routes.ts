@@ -121,6 +121,14 @@ export const routes: Route[] = [
   },
 
   {
+    path: 'pos',
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['owner', 'manager', 'staff'] },
+    loadComponent: () =>
+      import('./features/pos/pos.component').then((m) => m.PosComponent),
+  },
+
+  {
     path: 'orders',
     loadComponent: () =>
       import('./features/orders/orders-admin.component').then((m) => m.OrdersAdminComponent),
