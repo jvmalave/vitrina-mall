@@ -508,3 +508,14 @@ $mall-primary: #0F172A;
 .fw-bold {
   font-weight: 700;
 }
+
+/* Asegurar alineación exacta de encabezados y celdas numéricas en tablas del Dashboard */
+.alerts-table th.text-right,
+.alerts-table td.text-right {
+  text-align: right !important;
+}
+
+.alerts-table th.text-center,
+.alerts-table td.text-center {
+  text-align: center !important;
+}

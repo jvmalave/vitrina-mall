@@ -13,6 +13,7 @@ export interface InventoryVariantItem {
   // Propiedades reactivas locales para control de edición (dirty state)
   editedStock?: number;
   editedPrice?: number;
+  editedCostPrice?: number;
   editedThreshold?: number;
   isDirty?: boolean;
   isInvalid?: boolean;

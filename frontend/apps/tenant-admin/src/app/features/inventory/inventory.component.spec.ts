@@ -118,6 +118,7 @@ describe('InventoryComponent (US-E05-02 - Gestión Reactiva de Inventario en Lot
           variant_id: item.id,
           stock: 10,
           price: item.price,
+          cost_price: 65,
           low_stock_threshold: item.low_stock_threshold,
         },
       ],
