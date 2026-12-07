@@ -114,6 +114,16 @@
             <span class="sidebar-text">Dashboard</span>
           </a>
           <a
+            routerLink="/pos"
+            routerLinkActive="active"
+            class="sidebar-link"
+            (click)="closeMobileDrawer()"
+            title="Punto de Venta Rápido de Mostrador"
+          >
+            <span class="sidebar-icon">🛒</span>
+            <span class="sidebar-text">Venta Rápida (POS)</span>
+          </a>
+          <a
             routerLink="/orders"
             routerLinkActive="active"
             class="sidebar-link"

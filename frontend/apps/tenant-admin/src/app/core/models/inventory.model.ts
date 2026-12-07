@@ -7,6 +7,9 @@ export interface InventoryVariantItem {
   stock: number;
   low_stock_threshold: number;
   price: number;
+  flash_price?: number | null;
+  is_flash_active?: boolean;
+  effective_price?: number;
   cost_price: number | null;
   combination: string;
   is_low_stock: boolean;

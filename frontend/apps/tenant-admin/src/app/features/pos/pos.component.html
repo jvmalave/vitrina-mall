@@ -1,0 +1,339 @@
+<div class="pos-container container-fluid py-3">
+  <!-- Cabecera POS -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <h1 class="h4 fw-bold text-dark mb-0">Venta Rápida de Mostrador (POS)</h1>
+      <p class="text-secondary small mb-0">
+        Registra ventas presenciales en tienda o feria con descuento automático de inventario y precios flash vigentes.
+      </p>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+      @if (bcvRate() > 0) {
+        <span class="badge bg-white text-dark border px-3 py-2 rounded-3 shadow-xs">
+          🟢 Tasa BCV: <strong>Bs. {{ bcvRate() | number:'1.4-4' }}</strong>
+        </span>
+      }
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadCatalog()">
+        ↻ Sincronizar Stock
+      </button>
+    </div>
+  </div>
+
+  <div class="row g-3 align-items-start">
+    <!-- Columna Izquierda: Buscador, Filtro Flash y Tarjetas Rápidas -->
+    <div class="col-12 col-lg-7">
+      <div class="card border-0 shadow-sm rounded-4 p-3 surface-card">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <div class="input-group flex-grow-1" style="min-width: 220px;">
+            <span class="input-group-text bg-white border-end-0">🔍</span>
+            <input
+              type="text"
+              class="form-control border-start-0 ps-0"
+              placeholder="Buscar artículo por SKU, nombre, color o talla..."
+              [ngModel]="searchTerm()"
+              (ngModelChange)="searchTerm.set($event)"
+            />
+            @if (searchTerm()) {
+              <button type="button" class="btn btn-outline-secondary" (click)="searchTerm.set('')">✕</button>
+            }
+          </div>
+
+          @if (activeFlashCount() > 0) {
+            <button
+              type="button"
+              class="btn btn-sm px-3 fw-semibold rounded-3"
+              [ngClass]="flashOnly() ? 'btn-warning text-dark' : 'btn-outline-warning text-dark'"
+              (click)="flashOnly.set(!flashOnly())"
+            >
+              ⚡ Solo Ofertas Flash ({{ activeFlashCount() }})
+            </button>
+          }
+        </div>
+
+        @if (isLoadingCatalog()) {
+          <div class="text-center py-5 text-secondary">Cargando catálogo de variantes...</div>
+        } @else if (filteredVariants().length === 0) {
+          <div class="text-center py-5 text-secondary">
+            No se encontraron artículos que coincidan con el filtro aplicado.
+          </div>
+        } @else {
+          <div class="pos-products-grid">
+            @for (item of filteredVariants(); track item.id) {
+              <button
+                type="button"
+                class="pos-product-tile"
+                [class.out-of-stock]="item.stock <= 0"
+                [class.flash-promo-tile]="item.is_flash_active && item.stock > 0"
+                [disabled]="item.stock <= 0"
+                (click)="addVariantToTicket(item)"
+              >
+                <div class="d-flex justify-content-between align-items-start w-100 mb-1 gap-1">
+                  <span class="font-monospace small text-muted text-truncate">{{ item.sku }}</span>
+                  <span
+                    class="badge rounded-pill flex-shrink-0"
+                    [ngClass]="item.stock <= 0 ? 'bg-danger-subtle text-danger' : (item.stock <= 5 ? 'bg-warning-subtle text-warning-emphasis' : 'bg-success-subtle text-success')"
+                  >
+                    {{ item.stock <= 0 ? 'Agotado' : 'Stock: ' + item.stock }}
+                  </span>
+                </div>
+
+                @if (item.is_flash_active) {
+                  <span class="badge bg-warning text-dark mb-1" style="font-size: 0.68rem;">
+                    ⚡ OFERTA FLASH ACTIVA
+                  </span>
+                }
+
+                <div class="fw-bold text-dark text-start text-truncate w-100">{{ item.product_name }}</div>
+                <div class="small text-secondary text-start mb-2">{{ item.combination || 'Presentación Única' }}</div>
+
+                <div class="d-flex justify-content-between align-items-center w-100 mt-auto pt-1 border-top">
+                  <div class="d-flex align-items-baseline gap-1">
+                    @if (item.is_flash_active) {
+                      <span class="fw-bolder text-danger">${{ getUnitEffectivePrice(item) | number:'1.2-2' }}</span>
+                      <span class="small text-muted text-decoration-line-through">${{ item.price | number:'1.2-2' }}</span>
+                    } @else {
+                      <span class="fw-bolder text-dark">${{ item.price | number:'1.2-2' }}</span>
+                    }
+                  </div>
+                  @if (bcvRate() > 0) {
+                    <span class="small text-muted">Bs. {{ (getUnitEffectivePrice(item) * bcvRate()) | number:'1.2-2' }}</span>
+                  }
+                </div>
+              </button>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Columna Derecha: Ticket Actual y Cobro Presencial -->
+    <div class="col-12 col-lg-5">
+      <div class="card border-0 shadow-sm rounded-4 p-3 surface-card sticky-ticket">
+        <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom">
+          <h2 class="h6 fw-bold mb-0">🧾 Ticket de Mostrador ({{ ticketLines().length }})</h2>
+          @if (ticketLines().length > 0) {
+            <button type="button" class="btn btn-sm btn-link text-danger text-decoration-none p-0" (click)="clearTicket()">
+              Limpiar
+            </button>
+          }
+        </div>
+
+        @if (ticketLines().length === 0) {
+          <div class="text-center py-4 text-secondary small">
+            Selecciona productos del panel izquierdo para armar la venta rápida.
+          </div>
+        } @else {
+          <div class="ticket-lines-list mb-3">
+            @for (line of ticketLines(); track line.variant.id) {
+              <div class="ticket-line-row">
+                <div class="flex-grow-1 pe-2">
+                  <div class="fw-semibold small text-dark">
+                    {{ line.variant.product_name }}
+                    @if (line.variant.is_flash_active) {
+                      <span class="badge bg-warning text-dark ms-1" style="font-size: 0.62rem;">⚡ Flash</span>
+                    }
+                  </div>
+                  <div class="text-muted" style="font-size: 0.72rem;">
+                    {{ line.variant.sku }} · ${{ getUnitEffectivePrice(line.variant) | number:'1.2-2' }} c/u
+                  </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-1">
+                  <button type="button" class="btn btn-xs btn-outline-secondary" (click)="updateLineQuantity(line.variant.id, -1)">−</button>
+                  <span class="fw-bold px-2 small">{{ line.quantity }}</span>
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-outline-secondary"
+                    [disabled]="line.quantity >= line.variant.stock"
+                    (click)="updateLineQuantity(line.variant.id, 1)"
+                  >+</button>
+                </div>
+
+                <div class="fw-bold small text-end ms-2" style="min-width: 65px;">
+                  ${{ (getUnitEffectivePrice(line.variant) * line.quantity) | number:'1.2-2' }}
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Ajustes de Descuento e IVA -->
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small fw-semibold text-secondary mb-1">Descuento ($ USD)</label>
+            <input
+              type="number"
+              min="0"
+              step="0.5"
+              class="form-control form-control-sm"
+              [ngModel]="discountAmount()"
+              (ngModelChange)="discountAmount.set($event)"
+            />
+          </div>
+          <div class="col-6 d-flex align-items-end">
+            <div class="form-check form-switch mb-1">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="posTaxSwitch"
+                [checked]="applyTax()"
+                (change)="applyTax.set(!applyTax())"
+              />
+              <label class="form-check-label small fw-semibold text-secondary" for="posTaxSwitch">
+                Incluir IVA (16%)
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Método de Cobro Presencial -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-secondary mb-1">Método de Cobro en Tienda</label>
+          <div class="pos-methods-grid">
+            <button
+              type="button"
+              class="pos-method-btn"
+              [class.active]="paymentMethod() === 'pos_cash_usd'"
+              (click)="paymentMethod.set('pos_cash_usd')"
+            >💵 Efectivo ($)</button>
+            <button
+              type="button"
+              class="pos-method-btn"
+              [class.active]="paymentMethod() === 'pos_pago_movil'"
+              (click)="paymentMethod.set('pos_pago_movil')"
+            >📲 Pago Móvil</button>
+            <button
+              type="button"
+              class="pos-method-btn"
+              [class.active]="paymentMethod() === 'pos_debit_card'"
+              (click)="paymentMethod.set('pos_debit_card')"
+            >💳 Punto / Biopago</button>
+            <button
+              type="button"
+              class="pos-method-btn"
+              [class.active]="paymentMethod() === 'pos_cash_ves'"
+              (click)="paymentMethod.set('pos_cash_ves')"
+            >🇻🇪 Efectivo (Bs.)</button>
+          </div>
+        </div>
+
+        <!-- Calculadora de Vuelto o Referencia -->
+        @if (paymentMethod() === 'pos_cash_usd' || paymentMethod() === 'pos_cash_ves') {
+          <div class="row g-2 mb-3 align-items-center bg-light p-2 rounded-3">
+            <div class="col-6">
+              <label class="form-label small text-secondary mb-1">
+                Monto Recibido ({{ paymentMethod() === 'pos_cash_usd' ? 'USD' : 'Bs.' }})
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                class="form-control form-control-sm"
+                placeholder="0.00"
+                [ngModel]="cashReceived()"
+                (ngModelChange)="cashReceived.set($event)"
+              />
+            </div>
+            <div class="col-6 text-end">
+              <span class="d-block small text-secondary">Vuelto a Entregar</span>
+              <strong class="fs-6 text-success">
+                {{ paymentMethod() === 'pos_cash_usd' ? '$' : 'Bs. ' }}{{ changeAmount() | number:'1.2-2' }}
+              </strong>
+            </div>
+          </div>
+        } @else {
+          <div class="mb-3">
+            <label class="form-label small text-secondary mb-1">Nro. Referencia / Lote (Opcional)</label>
+            <input
+              type="text"
+              class="form-control form-control-sm"
+              placeholder="Ej: 123456"
+              [ngModel]="paymentReference()"
+              (ngModelChange)="paymentReference.set($event)"
+            />
+          </div>
+        }
+
+        <!-- Datos Opcionales del Comprador -->
+        <details class="mb-3 small">
+          <summary class="text-secondary fw-semibold cursor-pointer">
+            + Datos del Cliente (Opcional — envía recibo WhatsApp/Email)
+          </summary>
+          <div class="pt-2 d-flex flex-column gap-2">
+            <input
+              type="text"
+              class="form-control form-control-sm"
+              placeholder="Nombre del cliente (por defecto: Cliente Mostrador)"
+              [ngModel]="customerName()"
+              (ngModelChange)="customerName.set($event)"
+            />
+            <div class="row g-2">
+              <div class="col-6">
+                <input
+                  type="text"
+                  class="form-control form-control-sm"
+                  placeholder="WhatsApp (ej: 04141234567)"
+                  [ngModel]="customerPhone()"
+                  (ngModelChange)="customerPhone.set($event)"
+                />
+              </div>
+              <div class="col-6">
+                <input
+                  type="email"
+                  class="form-control form-control-sm"
+                  placeholder="Correo electrónico"
+                  [ngModel]="customerEmail()"
+                  (ngModelChange)="customerEmail.set($event)"
+                />
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- Totales y Botón de Cierre en Verde Success (#4BB543) -->
+        <div class="border-top pt-2 mb-3">
+          <div class="d-flex justify-content-between small text-secondary">
+            <span>Subtotal:</span>
+            <span>${{ subtotalUsd() | number:'1.2-2' }}</span>
+          </div>
+          @if (effectiveDiscountUsd() > 0) {
+            <div class="d-flex justify-content-between small text-success">
+              <span>Descuento:</span>
+              <span>-${{ effectiveDiscountUsd() | number:'1.2-2' }}</span>
+            </div>
+          }
+          @if (applyTax()) {
+            <div class="d-flex justify-content-between small text-secondary">
+              <span>IVA (16%):</span>
+              <span>${{ taxUsd() | number:'1.2-2' }}</span>
+            </div>
+          }
+          <div class="d-flex justify-content-between align-items-baseline mt-1">
+            <span class="fw-bold text-dark">Total a Cobrar:</span>
+            <span class="fs-4 fw-bolder text-dark">${{ totalUsd() | number:'1.2-2' }}</span>
+          </div>
+          @if (bcvRate() > 0) {
+            <div class="d-flex justify-content-between small text-primary fw-semibold">
+              <span>Equivalente BCV:</span>
+              <span>Bs. {{ totalVes() | number:'1.2-2' }}</span>
+            </div>
+          }
+        </div>
+
+        <button
+          type="button"
+          class="btn-pos-confirm"
+          [disabled]="ticketLines().length === 0 || isSubmitting()"
+          (click)="submitPosSale()"
+        >
+          @if (isSubmitting()) {
+            Procesando Venta...
+          } @else {
+            ✓ Cobrar y Registrar Venta (${{ totalUsd() | number:'1.2-2' }})
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
