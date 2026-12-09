@@ -48,10 +48,10 @@ jobs:
       - name: Checkout del código
         uses: actions/checkout@v4
 
-      - name: Configurar PHP 8.3 con extensiones requeridas
+      - name: Configurar PHP 8.4 con extensiones requeridas
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
           extensions: mbstring, pdo, pdo_pgsql, pgsql, bcmath, gd, redis, intl, zip
           coverage: none
 
@@ -92,6 +92,8 @@ jobs:
   frontend-nx:
     name: Frontend Angular Nx (Vitest + Production Build)
     runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: "--max-old-space-size=4096"
 
     steps:
       - name: Checkout del código
@@ -111,8 +113,8 @@ jobs:
       - name: Ejecutar pruebas unitarias Vitest (tenant-admin y tenant-storefront)
         working-directory: frontend
         run: |
-          npx nx test tenant-admin --watch=false
-          npx nx test tenant-storefront --watch=false
+          npx nx test tenant-admin --watch=false --poolOptions.threads.maxThreads=2 --poolOptions.threads.minThreads=1
+          npx nx test tenant-storefront --watch=false --poolOptions.threads.maxThreads=2 --poolOptions.threads.minThreads=1
 
       - name: Verificar compilación de producción (Nx Build)
         working-directory: frontend
