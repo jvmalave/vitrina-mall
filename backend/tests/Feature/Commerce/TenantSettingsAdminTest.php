@@ -23,8 +23,87 @@ function base64UrlEncodeSettings(string $data): string
     return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
 }
 
+function ensureSettingsTenantsProvisioned(): void
+{
+    $communityId = DB::table('tenancy.communities')->value('id');
+    if (! $communityId) {
+        $communityId = DB::table('tenancy.communities')->insertGetId([
+            'uuid'       => (string) Str::uuid(),
+            'name'       => 'Comunidad El Encantado',
+            'slug'       => 'el-encantado',
+            'status'     => 'active',
+            'created_at' => now('UTC'),
+            'updated_at' => now('UTC'),
+        ]);
+    }
+
+    $proPlanId = DB::table('tenancy.plans')->where('level', 2)->value('id')
+        ?: DB::table('tenancy.plans')->insertGetId([
+            'name'                    => 'Pro',
+            'slug'                    => 'pro',
+            'level'                   => 2,
+            'monthly_price'           => '29.00',
+            'allows_payment_gateways' => true,
+            'is_active'               => true,
+            'created_at'              => now('UTC'),
+            'updated_at'              => now('UTC'),
+        ]);
+
+    $basicPlanId = DB::table('tenancy.plans')->where('level', 1)->value('id')
+        ?: DB::table('tenancy.plans')->insertGetId([
+            'name'                    => 'Single',
+            'slug'                    => 'single',
+            'level'                   => 1,
+            'monthly_price'           => '0.00',
+            'allows_payment_gateways' => false,
+            'is_active'               => true,
+            'created_at'              => now('UTC'),
+            'updated_at'              => now('UTC'),
+        ]);
+
+    $tenants = [
+        [SETTINGS_PRO_UUID, SETTINGS_PRO_SCHEMA, SETTINGS_PRO_HOST, 'Calzados El Encantado', 'calzados-el-encantado', $proPlanId],
+        [SETTINGS_BASIC_UUID, SETTINGS_BASIC_SCHEMA, SETTINGS_BASIC_HOST, 'Dulcería Dulce Bocado', 'dulceria-dulce-bocado', $basicPlanId],
+    ];
+
+    foreach ($tenants as [$uuid, $schema, $host, $name, $slug, $planId]) {
+        $exists = DB::selectOne("SELECT schema_name FROM information_schema.schemata WHERE schema_name = ?", [$schema]);
+        if (! $exists) {
+            DB::statement(sprintf('CREATE SCHEMA IF NOT EXISTS "%s";', $schema));
+            DB::statement(sprintf('SET search_path TO "%s", public;', $schema));
+            \Illuminate\Support\Facades\Artisan::call('migrate', ['--path' => 'database/migrations/tenant', '--force' => true]);
+            DB::statement('SET search_path TO public;');
+        }
+
+        DB::table('tenancy.tenants')->updateOrInsert(
+            ['uuid' => $uuid],
+            [
+                'community_id' => $communityId,
+                'plan_id'      => $planId,
+                'name'         => $name,
+                'slug'         => $slug,
+                'status'       => 'active',
+                'created_at'   => now('UTC'),
+                'updated_at'   => now('UTC'),
+            ]
+        );
+
+        $tenantId = DB::table('tenancy.tenants')->where('uuid', $uuid)->value('id');
+        DB::table('tenancy.domains')->updateOrInsert(
+            ['domain' => $host],
+            [
+                'tenant_id'  => $tenantId,
+                'is_primary' => true,
+                'created_at' => now('UTC'),
+                'updated_at' => now('UTC'),
+            ]
+        );
+    }
+}
+
 function buildSettingsJwtForTenant(string $schema, string $tenantUuid, string $role = 'owner'): string
 {
+    ensureSettingsTenantsProvisioned();
     DB::statement(sprintf('SET search_path TO "%s", public;', $schema));
     $user = User::query()->where('role', $role)->whereNull('deleted_at')->first();
 
