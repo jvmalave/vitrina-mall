@@ -14,7 +14,72 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
+function ensureDemoSchemasReady(): void
+{
+    $communityId = DB::table('tenancy.communities')->where('slug', 'el-encantado')->value('id');
+    if (! $communityId) {
+        $communityId = DB::table('tenancy.communities')->insertGetId([
+            'uuid'       => (string) \Illuminate\Support\Str::uuid(),
+            'name'       => 'Comunidad El Encantado',
+            'slug'       => 'el-encantado',
+            'domain'     => 'elencantado.mall.local',
+            'status'     => 'active',
+            'created_at' => now('UTC'),
+            'updated_at' => now('UTC'),
+        ]);
+    }
+
+    $tenants = [
+        ['8ae1f717-04e0-4b36-9474-e8044f1fbbc1', 'tenant_8ae1f717-04e0-4b36-9474-e8044f1fbbc1', 'calzados.elencantado.mall.local', 'Calzados El Encantado', 'calzados-el-encantado', 2],
+        ['01a1db8f-854c-735a-aa6d-78a3088e46a0', 'tenant_01a1db8f-854c-735a-aa6d-78a3088e46a0', 'dulceriadulcebocado.sebucan.mall.local', 'Dulcería Dulce Bocado', 'dulceria-dulce-bocado', 1],
+    ];
+
+    foreach ($tenants as [$uuid, $schema, $host, $name, $slug, $planLevel]) {
+        $exists = DB::selectOne("SELECT schema_name FROM information_schema.schemata WHERE schema_name = ?", [$schema]);
+        if (! $exists) {
+            DB::statement(sprintf('CREATE SCHEMA IF NOT EXISTS "%s";', $schema));
+            DB::statement(sprintf('SET search_path TO "%s", public;', $schema));
+            \Illuminate\Support\Facades\Artisan::call('migrate', ['--path' => 'database/migrations/tenant', '--force' => true]);
+            DB::statement('SET search_path TO public;');
+        }
+
+        DB::table('tenancy.tenants')->updateOrInsert(
+            ['uuid' => $uuid],
+            [
+                'community_id' => $communityId,
+                'name'         => $name,
+                'slug'         => $slug,
+                'status'       => 'active',
+                'created_at'   => now('UTC'),
+                'updated_at'   => now('UTC'),
+            ]
+        );
+
+        $tenantId = DB::table('tenancy.tenants')->where('uuid', $uuid)->value('id');
+        DB::table('tenancy.domains')->updateOrInsert(
+            ['domain' => $host],
+            [
+                'tenant_id'  => $tenantId,
+                'is_primary' => true,
+                'created_at' => now('UTC'),
+                'updated_at' => now('UTC'),
+            ]
+        );
+
+        DB::table('tenancy.subscriptions')->updateOrInsert(
+            ['tenant_id' => $tenantId],
+            [
+                'plan_level' => $planLevel,
+                'status'     => 'active',
+                'created_at' => now('UTC'),
+                'updated_at' => now('UTC'),
+            ]
+        );
+    }
+}
+
 beforeEach(function () {
+    ensureDemoSchemasReady();
     // Fijar el search_path en el esquema de prueba del tenant
     DB::statement('SET search_path TO "tenant_8ae1f717-04e0-4b36-9474-e8044f1fbbc1", public;');
 });
