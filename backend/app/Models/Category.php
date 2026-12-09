@@ -21,6 +21,7 @@ class Category extends Model
         'name',
         'slug',
         'description',
+        'tax_rate',
         'parent_id',
         'is_active',
     ];
@@ -32,6 +33,7 @@ class Category extends Model
      */
     protected $casts = [
         'is_active' => 'boolean',
+        'tax_rate'  => 'decimal:2',
     ];
 
     /**

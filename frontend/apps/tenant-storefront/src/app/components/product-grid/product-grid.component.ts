@@ -33,6 +33,7 @@ export class ProductGridComponent implements OnInit, OnDestroy {
   readonly bannerUrl = this.tenantConfig.bannerUrl;
   readonly bannerTitle = this.tenantConfig.bannerTitle;
   readonly bannerSubtitle = this.tenantConfig.bannerSubtitle;
+  readonly pricesIncludeTax = computed<boolean>(() => this.tenantConfig?.pricesIncludeTax() ?? true);
   readonly primaryColor = this.tenantConfig.primaryColor;
   readonly secondaryColor = this.tenantConfig.secondaryColor;
 

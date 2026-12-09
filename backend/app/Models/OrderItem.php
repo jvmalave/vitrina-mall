@@ -41,12 +41,16 @@ class OrderItem extends Model
         'unit_price',
         'quantity',
         'line_subtotal',
+        'tax_rate',
+        'tax_amount',
         'variant_attributes',
     ];
 
     protected $casts = [
         'unit_price'         => 'string',
         'line_subtotal'      => 'string',
+        'tax_rate'           => 'decimal:2',
+        'tax_amount'         => 'string',
         'quantity'           => 'integer',
         'variant_attributes' => 'array',
     ];

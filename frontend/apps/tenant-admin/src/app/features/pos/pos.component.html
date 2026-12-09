@@ -135,7 +135,7 @@
                     }
                   </div>
                   <div class="text-muted" style="font-size: 0.72rem;">
-                    {{ line.variant.sku }} · ${{ getUnitEffectivePrice(line.variant) | number:'1.2-2' }} c/u
+                    {{ line.variant.sku }} · ${{ getUnitEffectivePrice(line.variant) | number:'1.2-2' }} c/u · <span class="fw-semibold" [class.text-success]="(line.variant.effective_tax_rate ?? 16) === 0">{{ (line.variant.effective_tax_rate ?? 16) === 0 ? 'Exento (E)' : 'IVA ' + (line.variant.effective_tax_rate ?? 16) + '%' }}</span>
                   </div>
                 </div>
 
@@ -181,7 +181,7 @@
                 (change)="applyTax.set(!applyTax())"
               />
               <label class="form-check-label small fw-semibold text-secondary" for="posTaxSwitch">
-                Incluir IVA (16%)
+                Calcular IVA por Artículo
               </label>
             </div>
           </div>
@@ -304,10 +304,31 @@
             </div>
           }
           @if (applyTax()) {
-            <div class="d-flex justify-content-between small text-secondary">
-              <span>IVA (16%):</span>
-              <span>${{ taxUsd() | number:'1.2-2' }}</span>
+            @if (exemptSubtotal() > 0) {
+            <div class="d-flex justify-content-between small text-success mb-1">
+              <span>Base Exenta (0% E):</span>
+              <span>{{ exemptSubtotal() | currency:'USD' }}</span>
             </div>
+          }
+          @if (taxableBase() > 0) {
+            <div class="d-flex justify-content-between small text-secondary mb-1">
+              <span>Base Gravada:</span>
+              <span>{{ taxableBase() | currency:'USD' }}</span>
+            </div>
+          }
+          @if (taxRateGroups().length > 0) {
+            @for (grp of taxRateGroups(); track grp.rate) {
+              <div class="d-flex justify-content-between small text-secondary mb-1">
+                <span>IVA ({{ grp.rate }}%):</span>
+                <span>{{ grp.tax | currency:'USD' }}</span>
+              </div>
+            }
+          } @else {
+            <div class="d-flex justify-content-between small text-secondary mb-1">
+              <span>IVA (0%):</span>
+              <span>$0.00</span>
+            </div>
+          }
           }
           <div class="d-flex justify-content-between align-items-baseline mt-1">
             <span class="fw-bold text-dark">Total a Cobrar:</span>

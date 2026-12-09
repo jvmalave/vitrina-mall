@@ -115,6 +115,7 @@ class TenantSettingsService
 
         $taxRateRaw = (string) ($validated['financial']['tax_rate'] ?? '16.00');
         $taxRateFormatted = bcadd(str_replace(',', '.', trim($taxRateRaw)), '0', 2);
+        $pricesIncludeTax = array_key_exists('prices_include_tax', $validated['financial']) ? (bool) $validated['financial']['prices_include_tax'] : true;
 
         $pagoMovil = [
             'enabled'      => (bool) ($validated['payment_methods']['pago_movil']['enabled'] ?? true),
@@ -164,8 +165,9 @@ class TenantSettingsService
                 'primary_color' => $primaryColor,
             ],
             'financial' => [
-                'currency' => 'USD',
-                'tax_rate' => $taxRateFormatted,
+                'currency'           => 'USD',
+                'tax_rate'           => $taxRateFormatted,
+                'prices_include_tax' => $pricesIncludeTax,
             ],
             'payment_methods' => [
                 'pago_movil' => $pagoMovil,
@@ -363,9 +365,10 @@ class TenantSettingsService
                 'banner_subtitle' => (string) ($branding['banner_subtitle'] ?? ''),
             ],
             'financial' => [
-                'currency'      => (string) ($financial['currency'] ?? 'USD'),
-                'tax_rate'      => bcadd((string) ($financial['tax_rate'] ?? '16.00'), '0', 2),
-                'exchange_rate' => $bcvRate,
+                'currency'           => (string) ($financial['currency'] ?? 'USD'),
+                'tax_rate'           => bcadd((string) ($financial['tax_rate'] ?? '16.00'), '0', 2),
+                'prices_include_tax' => array_key_exists('prices_include_tax', $financial) ? (bool) $financial['prices_include_tax'] : true,
+                'exchange_rate'      => $bcvRate,
             ],
             'payment_methods' => [
                 'pago_movil' => [

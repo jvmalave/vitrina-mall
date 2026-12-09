@@ -95,6 +95,7 @@ export class SettingsComponent implements OnInit {
   readonly isUploadingBanner = signal<boolean>(false);
   readonly currency = signal<string>('USD');
   readonly taxRate = signal<number | string>('16.00');
+  readonly pricesIncludeTax = signal<boolean>(true);
   readonly bcvRateVes = signal<string>('914.0218');
   readonly bcvOperationDate = signal<string>('');
   readonly bcvValueDate = signal<string>('');
@@ -396,6 +397,7 @@ export class SettingsComponent implements OnInit {
 
     this.currency.set(data.financial?.currency || 'USD');
     this.taxRate.set(data.financial?.tax_rate ?? '16.00');
+    this.pricesIncludeTax.set(data.financial?.prices_include_tax ?? true);
 
     if (data.financial?.exchange_rate) {
       this.bcvRateVes.set(data.financial.exchange_rate.rate_ves || '914.0218');
@@ -459,6 +461,7 @@ export class SettingsComponent implements OnInit {
       financial: {
         currency: 'USD',
         tax_rate: Number(this.taxRate()),
+        prices_include_tax: this.pricesIncludeTax(),
       },
       payment_methods: {
         pago_movil: {

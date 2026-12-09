@@ -3,6 +3,7 @@ export interface InventoryVariantItem {
   product_id: string;
   product_name: string;
   category_name: string;
+  effective_tax_rate?: number;
   sku: string;
   stock: number;
   low_stock_threshold: number;

@@ -20,16 +20,22 @@ class PosOrderController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'items'               => ['required', 'array', 'min:1'],
-            'items.*.variant_id'  => ['required', 'integer'],
-            'items.*.quantity'    => ['required', 'integer', 'min:1'],
-            'payment_method'      => ['required', 'string', 'in:pos_cash_usd,pos_cash_ves,pos_pago_movil,pos_debit_card'],
-            'payment_reference'   => ['nullable', 'string', 'max:60'],
-            'discount_amount'     => ['nullable', 'numeric', 'min:0'],
-            'apply_tax'           => ['nullable', 'boolean'],
-            'customer_name'       => ['nullable', 'string', 'max:150'],
-            'customer_email'      => ['nullable', 'email', 'max:150'],
-            'customer_phone'      => ['nullable', 'string', 'max:30'],
+            'items'                  => ['required', 'array', 'min:1'],
+            'items.*.variant_id'     => ['required', 'integer'],
+            'items.*.quantity'       => ['required', 'integer', 'min:1'],
+            'payment_method'         => ['required', 'string', 'in:pos_cash_usd,pos_cash_ves,pos_pago_movil,pos_debit_card,pos_credit'],
+            'payment_reference'      => ['nullable', 'string', 'max:60'],
+            'discount_amount'        => ['nullable', 'numeric', 'min:0'],
+            'apply_tax'              => ['nullable', 'boolean'],
+            'customer_id'            => ['nullable', 'uuid'],
+            'due_date'               => ['nullable', 'date'],
+            'installments_count'     => ['nullable', 'integer', 'min:1', 'max:52'],
+            'installment_frequency'  => ['nullable', 'string', 'in:weekly,biweekly,monthly'],
+            'initial_payment_amount' => ['nullable', 'numeric', 'min:0'],
+            'initial_payment_method' => ['nullable', 'string', 'in:pos_cash_usd,pos_cash_ves,pos_pago_movil,pos_debit_card'],
+            'customer_name'          => ['nullable', 'string', 'max:150'],
+            'customer_email'         => ['nullable', 'email', 'max:150'],
+            'customer_phone'         => ['nullable', 'string', 'max:30'],
         ]);
 
         $tenantUuid = '';
@@ -48,7 +54,7 @@ class PosOrderController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => "Venta presencial {$result['order_number']} registrada y liquidada.",
+            'message' => "Venta presencial {$result['order_number']} registrada.",
             'data'    => $result,
         ], Response::HTTP_CREATED);
     }

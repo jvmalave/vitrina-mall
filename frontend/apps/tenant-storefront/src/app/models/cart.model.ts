@@ -9,6 +9,7 @@ export interface CartItemModel {
   readonly sku: string;
   readonly price: number;
   readonly quantity: number;
+  tax_rate?: number;
   readonly attributes: Readonly<Record<string, string>>;
   readonly added_at?: string;
 }
@@ -24,6 +25,7 @@ export interface CartSummaryModel {
 export interface AddCartItemPayload {
   readonly variant_id: number;
   readonly quantity: number;
+  tax_rate?: number;
 }
 
 export interface ConsolidatedCartModel {

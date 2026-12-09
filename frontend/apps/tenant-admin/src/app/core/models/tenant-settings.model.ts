@@ -38,6 +38,7 @@ export interface BcvExchangeRateInfo {
 export interface TenantFinancialSettings {
   currency: string;
   tax_rate: string | number;
+  prices_include_tax?: boolean;
   exchange_rate?: BcvExchangeRateInfo;
 }
 
@@ -99,6 +100,7 @@ export interface UpdateTenantSettingsPayload {
   financial: {
     currency: string;
     tax_rate: number | string;
+    prices_include_tax: boolean;
   };
   payment_methods: TenantPaymentMethodsSettings;
 }

@@ -48,6 +48,7 @@ export class CategoryTreeComponent implements OnInit {
     name: ['', [Validators.required, Validators.minLength(3)]],
     parent_id: [null],
     description: [''],
+    tax_rate: [null],
     is_active: [true],
   });
 
@@ -84,6 +85,7 @@ export class CategoryTreeComponent implements OnInit {
       name: '',
       parent_id: parentId,
       description: '',
+      tax_rate: null,
       is_active: true,
     });
     this.slugPreview.set('');
@@ -103,6 +105,7 @@ export class CategoryTreeComponent implements OnInit {
       name: category.name,
       parent_id: category.parent_id,
       description: category.description || '',
+      tax_rate: category.tax_rate !== undefined && category.tax_rate !== null ? Number(category.tax_rate) : null,
       is_active: category.is_active ?? true,
     });
     this.slugPreview.set(category.slug);
@@ -133,6 +136,7 @@ export class CategoryTreeComponent implements OnInit {
         name: formValue.name,
         parent_id: formValue.parent_id ? Number(formValue.parent_id) : null,
         description: formValue.description,
+        tax_rate: formValue.tax_rate !== null && formValue.tax_rate !== '' ? Number(formValue.tax_rate) : null,
         is_active: formValue.is_active,
       };
 
@@ -155,6 +159,7 @@ export class CategoryTreeComponent implements OnInit {
         name: formValue.name,
         parent_id: formValue.parent_id ? Number(formValue.parent_id) : null,
         description: formValue.description,
+        tax_rate: formValue.tax_rate !== null && formValue.tax_rate !== '' ? Number(formValue.tax_rate) : null,
         is_active: formValue.is_active,
       };
 

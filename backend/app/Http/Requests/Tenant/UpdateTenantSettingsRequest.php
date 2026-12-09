@@ -50,6 +50,7 @@ class UpdateTenantSettingsRequest extends FormRequest
             'financial' => ['required', 'array'],
             'financial.currency' => ['required', 'string', 'in:USD'],
             'financial.tax_rate' => ['required', 'numeric', 'min:0', 'max:100'],
+            'financial.prices_include_tax' => ['nullable', 'boolean'],
 
             'payment_methods' => ['required', 'array'],
             'payment_methods.pago_movil' => ['required', 'array'],

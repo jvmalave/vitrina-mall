@@ -42,6 +42,7 @@ class RedisCartService
                 price: $item->price,
                 quantity: $accumulatedQty,
                 attributes: $item->attributes,
+                taxRate: $item->taxRate,
                 addedAt: $existingData['added_at'] ?? now()->toIso8601String()
             );
         }

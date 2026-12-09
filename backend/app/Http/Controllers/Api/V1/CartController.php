@@ -72,7 +72,8 @@ class CartController extends Controller
             sku: $stockCheck->sku,
             price: $stockCheck->price,
             quantity: $quantity,
-            attributes: $stockCheck->attributes
+            attributes: $stockCheck->attributes,
+            taxRate: $stockCheck->taxRate ?? '16.00'
         );
 
         // 3. Persistencia en memoria rápida de Redis con TTL de 7 días (RN-E06-03.1)

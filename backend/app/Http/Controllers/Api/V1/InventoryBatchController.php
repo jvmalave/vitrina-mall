@@ -64,6 +64,7 @@ class InventoryBatchController extends Controller
                 'category_name' => $variant->product?->category?->name ?? 'General',
                 'sku' => $variant->sku,
                 'stock' => (int) $variant->stock,
+                'effective_tax_rate' => $variant->product ? (float) $variant->product->effective_tax_rate : 16.0,
                 'low_stock_threshold' => (int) ($variant->low_stock_threshold ?? 5),
                 'price' => (float) $variant->price,
                 'flash_price' => $variant->flash_price !== null ? (float) $variant->flash_price : null,

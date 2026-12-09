@@ -84,6 +84,7 @@ export class ProductFormComponent implements OnInit {
   readonly selectedCategoryId = signal<number | null>(null);
   readonly basePrice = signal<string | number>('');
   readonly baseCostPrice = signal<string | number>('');
+  readonly taxRate = signal<number | null>(null);
 
   // Selección de valores de atributos: Record<attributeId, AttributeValue[]>
   readonly selectedAttributeValues = signal<Record<number, AttributeValue[]>>({});
@@ -178,6 +179,7 @@ export class ProductFormComponent implements OnInit {
         this.selectedCategoryId.set(resolvedCatId !== null ? Number(resolvedCatId) : null);
         this.basePrice.set(prod.base_price);
         this.baseCostPrice.set(prod.base_cost_price || '');
+        this.taxRate.set((prod as any).tax_rate !== undefined && (prod as any).tax_rate !== null ? Number((prod as any).tax_rate) : null);
 
         if (prod.images) {
           this.existingImages.set(prod.images);
@@ -615,6 +617,7 @@ export class ProductFormComponent implements OnInit {
       category_id: Number(this.selectedCategoryId()!),
       base_price: this.cleanString(this.basePrice()),
       base_cost_price: baseCostClean.length > 0 ? baseCostClean : null,
+      tax_rate: this.taxRate(),
       variants: variantsPayload,
     };
 
