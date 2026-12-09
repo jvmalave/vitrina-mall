@@ -100,7 +100,7 @@ export class CheckoutComponent implements OnInit {
     const grossSub = this.subtotal();
     const disc = this.discountAmount();
     const defaultRatePct = Number((this.taxRate * 100).toFixed(2));
-    const includeTax = this.tenantConfig?.pricesIncludeTax() ?? true;
+    const includeTax = typeof this.tenantConfig?.pricesIncludeTax === 'function' ? this.tenantConfig.pricesIncludeTax() : false;
 
     let exempt = 0;
     let taxable = 0;

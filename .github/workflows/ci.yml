@@ -1,0 +1,129 @@
+name: Vitrina Mall CI - Pruebas de Regresión y Build
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.gitignore'
+  push:
+    branches: [ main, develop, 'release/**' ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.gitignore'
+
+jobs:
+  backend-pest:
+    name: Backend Laravel (Pest + PostgreSQL 16 + Redis 7)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: vitrina_mall_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Configurar PHP 8.4 con extensiones requeridas
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo, pdo_pgsql, pgsql, bcmath, gd, redis, intl, zip
+          coverage: none
+
+      - name: Instalar dependencias de Composer
+        working-directory: backend
+        run: |
+          if [ -f "composer.lock" ]; then
+            composer install --no-interaction --prefer-dist --optimize-autoloader
+          else
+            composer update --no-interaction --prefer-dist --optimize-autoloader
+          fi
+
+      - name: Preparar entorno y extensiones PostgreSQL
+        working-directory: backend
+        env:
+          PGPASSWORD: secret
+        run: |
+          cp -n .env.example .env || touch .env
+          php artisan key:generate --force
+          grep -q "^JWT_SECRET=" .env || echo "JWT_SECRET=base64:VitrinaMallCiTestingJwtSecretKey2026ABCDEFGH=" >> .env
+          php artisan jwt:secret --force || true
+          PGPASSWORD=secret psql -h 127.0.0.1 -U postgres -d vitrina_mall_db -c 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp";'
+
+      - name: Ejecutar migraciones centrales y pruebas Pest
+        working-directory: backend
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: vitrina_mall_db
+          DB_USERNAME: postgres
+          DB_PASSWORD: secret
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
+          CACHE_STORE: array
+          QUEUE_CONNECTION: sync
+          JWT_SECRET: base64:VitrinaMallCiTestingJwtSecretKey2026ABCDEFGH=
+          EVOLUTION_API_BASE_URL: http://127.0.0.1:8080
+        run: |
+          php artisan migrate --path=database/migrations/central --force
+          ./vendor/bin/pest
+
+  frontend-nx:
+    name: Frontend Angular Nx (Vitest + Production Build)
+    runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: "--max-old-space-size=4096"
+
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias de Frontend
+        working-directory: frontend
+        run: npm ci --legacy-peer-deps
+
+      - name: Ejecutar pruebas unitarias Vitest (tenant-admin y tenant-storefront)
+        working-directory: frontend
+        run: |
+          npx vitest run --config apps/tenant-admin/vite.config.ts --pool=forks
+          npx vitest run --config apps/tenant-storefront/vite.config.mts --pool=forks
+
+      - name: Verificar compilación de producción (Nx Build)
+        working-directory: frontend
+        run: |
+          npx nx build tenant-admin
+          npx nx build tenant-storefront --configuration=production

@@ -104,6 +104,7 @@ it('4. Valida comprobación preventiva de inventario físico rechazando cantidad
         ->andReturnSelf();
 
     DB::shouldReceive('join')->andReturnSelf();
+    DB::shouldReceive('leftJoin')->andReturnSelf();
     DB::shouldReceive('select')->andReturnSelf();
     DB::shouldReceive('where')->andReturnSelf();
     DB::shouldReceive('first')->once()->andReturn((object) [

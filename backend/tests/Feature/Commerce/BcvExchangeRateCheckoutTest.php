@@ -86,7 +86,7 @@ beforeEach(function (): void {
             ],
             'financial' => [
                 'currency' => 'USD',
-                'tax_rate' => '16.00',
+                'tax_rate' => '16.00', 'prices_include_tax' => false,
             ],
             'payment_methods' => [
                 'pago_movil' => [

@@ -27,6 +27,7 @@ beforeEach(function () {
                 'uuid' => '00000000-0000-0000-0000-000000000001',
                 'name' => 'Comunidad Sandbox',
                 'slug' => 'sandbox-comunidad',
+                'domain' => 'sandbox.mall.local',
                 'status' => 'active',
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -39,6 +40,7 @@ beforeEach(function () {
                 'uuid' => TEST_TENANT_UUID,
                 'community_id' => $communityId,
                 'name' => 'Tienda Sandbox Test',
+                'slug' => 'tienda-sandbox-test',
                 'status' => 'active',
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -55,6 +57,12 @@ beforeEach(function () {
             ]
         );
     } catch (\Throwable $e) {}
+    $schemaExists = DB::selectOne("SELECT schema_name FROM information_schema.schemata WHERE schema_name = ?", [TEST_SCHEMA]);
+    if (! $schemaExists) {
+        DB::statement('CREATE SCHEMA IF NOT EXISTS "' . TEST_SCHEMA . '";');
+        DB::statement('SET search_path TO "' . TEST_SCHEMA . '", public;');
+        \Illuminate\Support\Facades\Artisan::call('migrate', ['--path' => 'database/migrations/tenant', '--force' => true]);
+    }
 
     // 2. Calentar caché de resolución en Redis y Cache de Laravel (< 2 ms)
     $tenantObject = (object) [
