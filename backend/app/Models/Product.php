@@ -26,13 +26,19 @@ class Product extends Model
         'description',
         'base_price',
         'base_cost_price',
+        'tax_rate',
         'category_id',
         'is_active',
+    ];
+
+    protected $appends = [
+        'effective_tax_rate',
     ];
 
     protected $casts = [
         'base_price' => 'decimal:4',
         'base_cost_price' => 'decimal:4',
+        'tax_rate' => 'decimal:2',
         'is_active' => 'boolean',
     ];
 
@@ -74,5 +80,10 @@ class Product extends Model
     public function defaultImage(): HasOne
     {
         return $this->hasOne(ProductImage::class, 'product_id', 'id')->where('is_default', true);
+    }
+
+    public function getEffectiveTaxRateAttribute(): string
+    {
+        return app(\App\Services\Commerce\TaxResolutionService::class)->resolveEffectiveRateForProduct($this);
     }
 }

@@ -96,17 +96,69 @@ export class CheckoutComponent implements OnInit {
     return typeof raw === 'number' ? raw : parseFloat(String(raw) || '0') || 0;
   });
 
-  public readonly taxableBase = computed<number>(() => {
-    const base = this.subtotal() - this.discountAmount();
-    return base > 0 ? base : 0;
+  public readonly taxBreakdown = computed(() => {
+    const grossSub = this.subtotal();
+    const disc = this.discountAmount();
+    const defaultRatePct = Number((this.taxRate * 100).toFixed(2));
+    const includeTax = typeof this.tenantConfig?.pricesIncludeTax === 'function' ? this.tenantConfig.pricesIncludeTax() : false;
+
+    let exempt = 0;
+    let taxable = 0;
+    let taxTotal = 0;
+    const byRate = new Map<number, { rate: number; base: number; tax: number }>();
+
+    for (const item of this.cartItems()) {
+      const lineGross = Number(item.price) * Number(item.quantity);
+      const lineDisc = grossSub > 0 ? disc * (lineGross / grossSub) : 0;
+      const netAmount = Math.max(0, lineGross - lineDisc);
+      const rate = item.tax_rate !== undefined && item.tax_rate !== null ? Number(item.tax_rate) : defaultRatePct;
+
+      if (rate <= 0) {
+        exempt += netAmount;
+      } else if (includeTax) {
+        const netBase = netAmount / (1 + rate / 100);
+        const lineTax = netAmount - netBase;
+        taxable += netBase;
+        taxTotal += lineTax;
+        const prev = byRate.get(rate) ?? { rate, base: 0, tax: 0 };
+        prev.base += netBase;
+        prev.tax += lineTax;
+        byRate.set(rate, prev);
+      } else {
+        const lineTax = netAmount * (rate / 100);
+        taxable += netAmount;
+        taxTotal += lineTax;
+        const prev = byRate.get(rate) ?? { rate, base: 0, tax: 0 };
+        prev.base += netAmount;
+        prev.tax += lineTax;
+        byRate.set(rate, prev);
+      }
+    }
+
+    const rateGroups = Array.from(byRate.values()).map((g) => ({
+      rate: g.rate,
+      base: Number(g.base.toFixed(2)),
+      tax: Number(g.tax.toFixed(2)),
+    }));
+
+    return {
+      exempt: Number(exempt.toFixed(2)),
+      taxable: Number(taxable.toFixed(2)),
+      tax: Number(taxTotal.toFixed(2)),
+      rateGroups,
+    };
   });
 
-  public readonly taxAmount = computed<number>(() => {
-    return Number((this.taxableBase() * this.taxRate).toFixed(2));
-  });
+  public readonly taxRateGroups = computed(() => this.taxBreakdown().rateGroups);
+
+  public readonly exemptSubtotal = computed<number>(() => this.taxBreakdown().exempt);
+
+  public readonly taxableBase = computed<number>(() => this.taxBreakdown().taxable);
+
+  public readonly taxAmount = computed<number>(() => this.taxBreakdown().tax);
 
   public readonly grandTotal = computed<number>(() => {
-    return Number((this.taxableBase() + this.taxAmount()).toFixed(2));
+    return Number((this.exemptSubtotal() + this.taxableBase() + this.taxAmount()).toFixed(2));
   });
 
   /**

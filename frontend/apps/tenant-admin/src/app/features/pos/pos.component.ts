@@ -1,0 +1,405 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
+import Swal from 'sweetalert2';
+import { InventoryClientService } from '../../core/services/inventory-client.service';
+import { InventoryVariantItem } from '../../core/models/inventory.model';
+import { TenantDashboardClientService } from '../../core/services/tenant-dashboard-client.service';
+import { TenantSettingsClientService } from '../../core/services/tenant-settings-client.service';
+
+export interface PosTicketLine {
+  variant: InventoryVariantItem;
+  quantity: number;
+}
+
+export type PosPaymentMethod = 'pos_cash_usd' | 'pos_cash_ves' | 'pos_pago_movil' | 'pos_debit_card' | 'pos_credit';
+
+export interface PosCustomerOption {
+  id: string;
+  full_name: string;
+  id_number: string | null;
+  current_balance: string;
+  credit_limit: string;
+  credit_blocked?: boolean;
+  credit_blocked_reason?: string | null;
+}
+
+@Component({
+  selector: 'app-pos',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './pos.component.html',
+  styleUrls: ['./pos.component.scss']
+})
+export class PosComponent implements OnInit {
+  private readonly inventoryService = inject(InventoryClientService);
+  private readonly dashboardService = inject(TenantDashboardClientService);
+  private readonly settingsService = inject(TenantSettingsClientService);
+  private readonly http = inject(HttpClient);
+
+  readonly catalogVariants = signal<InventoryVariantItem[]>([]);
+  readonly searchTerm = signal<string>('');
+  readonly flashOnly = signal<boolean>(false);
+  readonly isLoadingCatalog = signal<boolean>(true);
+  readonly isSubmitting = signal<boolean>(false);
+
+  // Tasa BCV vigente y directorio de clientes para ventas a crédito
+  readonly bcvRate = signal<number>(0);
+  readonly customersList = signal<PosCustomerOption[]>([]);
+  readonly selectedCustomerId = signal<string>('');
+  readonly creditInstallments = signal<number>(1);
+  readonly creditDueDate = signal<string>(this.computeFutureDateIso(7));
+  readonly initialPaymentAmount = signal<number>(0);
+  readonly initialPaymentMethod = signal<string>('pos_cash_usd');
+
+  readonly effectiveInitialUsd = computed<number>(() => {
+    if (this.paymentMethod() !== 'pos_credit') return 0;
+    const raw = Math.max(0, Number(this.initialPaymentAmount() || 0));
+    const maxAllowed = Math.max(0, Number((this.totalUsd() - 0.01).toFixed(2)));
+    return Math.min(raw, maxAllowed);
+  });
+
+  readonly financedCreditUsd = computed<number>(() => {
+    return Math.max(0, Number((this.totalUsd() - this.effectiveInitialUsd()).toFixed(2)));
+  });
+
+  readonly finalMaturityDateIso = computed<string>(() => {
+    const baseStr = this.creditDueDate();
+    if (!baseStr) return '';
+    const parts = baseStr.split('-').map(Number);
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    d.setDate(d.getDate() + 7 * (Math.max(1, this.creditInstallments()) - 1));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+
+  readonly selectedCustomerObj = computed<PosCustomerOption | null>(() => {
+    const id = this.selectedCustomerId();
+    if (!id) return null;
+    return this.customersList().find((c) => c.id === id) ?? null;
+  });
+
+  // Ticket de venta rápida
+  readonly ticketLines = signal<PosTicketLine[]>([]);
+  readonly paymentMethod = signal<PosPaymentMethod>('pos_cash_usd');
+  readonly paymentReference = signal<string>('');
+  readonly discountAmount = signal<number>(0);
+  readonly applyTax = signal<boolean>(true);
+  readonly pricesIncludeTax = signal<boolean>(true);
+  readonly cashReceived = signal<number | null>(null);
+
+  // Datos opcionales del cliente
+  readonly customerName = signal<string>('');
+  readonly customerPhone = signal<string>('');
+  readonly customerEmail = signal<string>('');
+
+  readonly activeFlashCount = computed<number>(() => {
+    return this.catalogVariants().filter((v) => Boolean(v.is_flash_active)).length;
+  });
+
+  readonly filteredVariants = computed<InventoryVariantItem[]>(() => {
+    const term = this.searchTerm().trim().toLowerCase();
+    const onlyFlash = this.flashOnly();
+    let list = this.catalogVariants();
+
+    if (onlyFlash) {
+      list = list.filter((v) => Boolean(v.is_flash_active));
+    }
+
+    if (!term) {
+      return list;
+    }
+
+    return list.filter(
+      (v) =>
+        v.sku.toLowerCase().includes(term) ||
+        v.product_name.toLowerCase().includes(term) ||
+        (v.combination || '').toLowerCase().includes(term) ||
+        (v.category_name || '').toLowerCase().includes(term)
+    );
+  });
+
+  readonly subtotalUsd = computed<number>(() => {
+    return this.ticketLines().reduce(
+      (acc, line) => acc + this.getUnitEffectivePrice(line.variant) * line.quantity,
+      0
+    );
+  });
+
+  readonly effectiveDiscountUsd = computed<number>(() => {
+    const d = Math.max(0, Number(this.discountAmount() || 0));
+    return Math.min(d, this.subtotalUsd());
+  });
+
+  readonly taxBreakdown = computed(() => {
+    const grossSub = this.subtotalUsd();
+    const disc = this.effectiveDiscountUsd();
+    const apply = this.applyTax();
+    const includeTax = this.pricesIncludeTax();
+
+    let exempt = 0;
+    let taxable = 0;
+    let taxTotal = 0;
+    const byRate = new Map<number, { rate: number; base: number; tax: number }>();
+
+    for (const line of this.ticketLines()) {
+      const lineGross = this.getUnitEffectivePrice(line.variant) * line.quantity;
+      const lineDisc = grossSub > 0 ? disc * (lineGross / grossSub) : 0;
+      const netAmount = Math.max(0, lineGross - lineDisc);
+      const rate = apply ? Number(line.variant.effective_tax_rate ?? 16) : 0;
+
+      if (rate <= 0) {
+        exempt += netAmount;
+      } else if (includeTax) {
+        const netBase = netAmount / (1 + rate / 100);
+        const lineTax = netAmount - netBase;
+        taxable += netBase;
+        taxTotal += lineTax;
+        const prev = byRate.get(rate) ?? { rate, base: 0, tax: 0 };
+        prev.base += netBase;
+        prev.tax += lineTax;
+        byRate.set(rate, prev);
+      } else {
+        const lineTax = netAmount * (rate / 100);
+        taxable += netAmount;
+        taxTotal += lineTax;
+        const prev = byRate.get(rate) ?? { rate, base: 0, tax: 0 };
+        prev.base += netAmount;
+        prev.tax += lineTax;
+        byRate.set(rate, prev);
+      }
+    }
+
+    const rateGroups = Array.from(byRate.values()).map((g) => ({
+      rate: g.rate,
+      base: Number(g.base.toFixed(2)),
+      tax: Number(g.tax.toFixed(2)),
+    }));
+
+    return {
+      exempt: Number(exempt.toFixed(2)),
+      taxable: Number(taxable.toFixed(2)),
+      tax: Number(taxTotal.toFixed(2)),
+      rateGroups,
+    };
+  });
+
+  readonly exemptSubtotal = computed<number>(() => this.taxBreakdown().exempt);
+  readonly taxableBase = computed<number>(() => this.taxBreakdown().taxable);
+  readonly taxRateGroups = computed(() => this.taxBreakdown().rateGroups);
+  readonly taxUsd = computed<number>(() => this.taxBreakdown().tax);
+
+  readonly totalUsd = computed<number>(() => {
+    const raw = Math.max(0, this.exemptSubtotal() + this.taxableBase() + this.taxUsd());
+    return Number(raw.toFixed(2));
+  });
+
+  readonly totalVes = computed<number>(() => {
+    const rate = this.bcvRate();
+    if (rate <= 0) {
+      return 0;
+    }
+    return Number((this.totalUsd() * rate).toFixed(2));
+  });
+
+  readonly changeAmount = computed<number>(() => {
+    const received = Number(this.cashReceived() ?? 0);
+    if (received <= 0) {
+      return 0;
+    }
+    if (this.paymentMethod() === 'pos_cash_usd') {
+      return Math.max(0, Number((received - this.totalUsd()).toFixed(2)));
+    }
+    if (this.paymentMethod() === 'pos_cash_ves') {
+      return Math.max(0, Number((received - this.totalVes()).toFixed(2)));
+    }
+    return 0;
+  });
+
+  ngOnInit(): void {
+    this.loadCatalog();
+        this.loadCustomersDirectory();
+    this.loadBcvRate();
+    this.settingsService.getAdminSettings().subscribe({ next: (res) => { if (res?.data?.financial) { this.pricesIncludeTax.set(res.data.financial.prices_include_tax ?? true); } } });
+    this.loadCustomersDirectory();
+  }
+
+  getUnitEffectivePrice(variant: InventoryVariantItem): number {
+    if (variant.is_flash_active && variant.flash_price !== null && variant.flash_price !== undefined) {
+      return Number(variant.flash_price);
+    }
+    if (variant.effective_price !== null && variant.effective_price !== undefined) {
+      return Number(variant.effective_price);
+    }
+    return Number(variant.price ?? 0);
+  }
+
+  loadCatalog(): void {
+    this.isLoadingCatalog.set(true);
+    this.inventoryService.getInventory('', false).subscribe({
+      next: (res) => {
+        this.catalogVariants.set(res.data || []);
+        this.isLoadingCatalog.set(false);
+      },
+      error: () => {
+        this.isLoadingCatalog.set(false);
+      }
+    });
+  }
+
+  private computeFutureDateIso(days: number): string {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  onCreditInstallmentsChange(weeks: number): void {
+    const w = Math.max(1, Number(weeks || 1));
+    this.creditInstallments.set(w);
+    if (!this.creditDueDate()) {
+      this.creditDueDate.set(this.computeFutureDateIso(7));
+    }
+  }
+
+  private loadCustomersDirectory(): void {
+    this.http.get<any>('/api/v1/admin/customers').subscribe({
+      next: (res) => {
+        this.customersList.set(res.data || []);
+      }
+    });
+  }
+
+  private loadBcvRate(): void {
+    this.dashboardService.getSummary('today').subscribe({
+      next: (summary) => {
+        const parsed = parseFloat(summary.exchange_rate?.rate_ves ?? '0');
+        if (!Number.isNaN(parsed) && parsed > 0) {
+          this.bcvRate.set(parsed);
+        }
+      }
+    });
+  }
+
+  addVariantToTicket(variant: InventoryVariantItem): void {
+    if (variant.stock <= 0) {
+      return;
+    }
+
+    const current = this.ticketLines();
+    const existingIdx = current.findIndex((l) => l.variant.id === variant.id);
+
+    if (existingIdx >= 0) {
+      const existing = current[existingIdx];
+      if (existing.quantity >= variant.stock) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Stock máximo alcanzado',
+          text: `Solo quedan ${variant.stock} unidades disponibles de ${variant.sku}.`,
+          timer: 1800,
+          showConfirmButton: false,
+          toast: true,
+          position: 'top-end'
+        });
+        return;
+      }
+      const updated = [...current];
+      updated[existingIdx] = { ...existing, quantity: existing.quantity + 1 };
+      this.ticketLines.set(updated);
+    } else {
+      this.ticketLines.set([...current, { variant, quantity: 1 }]);
+    }
+  }
+
+  updateLineQuantity(variantId: number, delta: number): void {
+    const updated: PosTicketLine[] = [];
+    for (const line of this.ticketLines()) {
+      if (line.variant.id !== variantId) {
+        updated.push(line);
+        continue;
+      }
+      const nextQty = line.quantity + delta;
+      if (nextQty <= 0) {
+        continue;
+      }
+      if (nextQty > line.variant.stock) {
+        updated.push(line);
+        continue;
+      }
+      updated.push({ ...line, quantity: nextQty });
+    }
+    this.ticketLines.set(updated);
+  }
+
+  clearTicket(): void {
+    this.ticketLines.set([]);
+    this.discountAmount.set(0);
+    this.paymentReference.set('');
+    this.cashReceived.set(null);
+    this.selectedCustomerId.set('');
+    this.initialPaymentAmount.set(0);
+    this.creditInstallments.set(1);
+    this.creditDueDate.set(this.computeFutureDateIso(7));
+    this.customerName.set('');
+    this.customerPhone.set('');
+    this.customerEmail.set('');
+  }
+
+  submitPosSale(): void {
+    if (this.ticketLines().length === 0 || this.isSubmitting()) {
+      return;
+    }
+
+    this.isSubmitting.set(true);
+
+    const payload = {
+      items: this.ticketLines().map((l) => ({
+        variant_id: l.variant.id,
+        quantity: l.quantity
+      })),
+      payment_method: this.paymentMethod(),
+      customer_id: this.paymentMethod() === 'pos_credit' ? (this.selectedCustomerId() || null) : null,
+      installments_count: this.paymentMethod() === 'pos_credit' ? this.creditInstallments() : 1,
+      installment_frequency: 'weekly',
+      due_date: this.paymentMethod() === 'pos_credit' ? this.creditDueDate() : null,
+      initial_payment_amount: this.paymentMethod() === 'pos_credit' ? this.effectiveInitialUsd() : 0,
+      initial_payment_method: this.paymentMethod() === 'pos_credit' ? this.initialPaymentMethod() : null,
+      payment_reference: this.paymentReference().trim() || null,
+      discount_amount: this.effectiveDiscountUsd(),
+      apply_tax: this.applyTax(),
+      customer_name: this.customerName().trim() || null,
+      customer_phone: this.customerPhone().trim() || null,
+      customer_email: this.customerEmail().trim() || null
+    };
+
+    this.http.post<any>('/api/v1/admin/pos/orders', payload).subscribe({
+      next: (res) => {
+        this.isSubmitting.set(false);
+        const data = res.data;
+        Swal.fire({
+          icon: 'success',
+          title: '¡Venta Registrada!',
+          html: data.payment_method === 'pos_credit'
+            ? `Orden a crédito <strong>${data.order_number}</strong> por <strong>$${Number(data.grand_total).toFixed(2)} USD</strong>.<br>Inicial cobrada hoy: <strong>$${Number(data.initial_payment_amount || 0).toFixed(2)}</strong> · Saldo financiado: <strong>$${Number(data.financed_amount || data.grand_total).toFixed(2)}</strong>.`
+            : `Orden <strong>${data.order_number}</strong> liquidada por <strong>$${Number(data.grand_total).toFixed(2)} USD</strong> (Bs. ${data.grand_total_ves}).<br><small>El inventario y las métricas del Dashboard se han actualizado.</small>`,
+          confirmButtonColor: '#4BB543'
+        });
+        this.clearTicket();
+        this.loadCatalog();
+        this.loadCustomersDirectory();
+      },
+      error: (err) => {
+        this.isSubmitting.set(false);
+        const msg = err?.error?.message || 'No fue posible registrar la venta presencial.';
+        Swal.fire({
+          icon: 'error',
+          title: 'Error en Venta Rápida',
+          text: msg,
+          confirmButtonColor: '#EF4444'
+        });
+      }
+    });
+  }
+}

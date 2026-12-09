@@ -49,6 +49,7 @@ class StoreProductRequest extends FormRequest
                 'regex:/^\d+(\.\d{1,4})?$/',
                 'min:0',
             ],
+            'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'base_cost_price' => [
                 'nullable',
                 'numeric',

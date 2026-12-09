@@ -1,0 +1,278 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Commerce;
+
+use App\Events\Commerce\OrderPaidEvent;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\ProductVariant;
+use App\Services\Tenant\BcvExchangeRateService;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+
+class PosSaleService
+{
+    public function __construct(
+        private readonly BcvExchangeRateService $bcvRateService,
+        private readonly CustomerAccountService $customerAccountService,
+        private readonly TaxResolutionService $taxResolutionService,
+    ) {}
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    public function createPosSale(array $data, string $tenantUuid, string $operatorId): array
+    {
+        $rawItems = $data['items'] ?? [];
+        $paymentMethod = (string) ($data['payment_method'] ?? 'pos_cash_usd');
+        $paymentRef = trim((string) ($data['payment_reference'] ?? ''));
+        $applyTax = (bool) ($data['apply_tax'] ?? true);
+        $discountInput = number_format((float) ($data['discount_amount'] ?? 0), 4, '.', '');
+        $customerId = ! empty($data['customer_id']) ? (string) $data['customer_id'] : null;
+
+        $isCreditSale = ($paymentMethod === 'pos_credit');
+        if ($isCreditSale && $customerId === null) {
+            throw ValidationException::withMessages([
+                'customer_id' => ['Para registrar una venta a crédito (fiado) debes seleccionar un cliente del directorio.'],
+            ]);
+        }
+
+        $bcvInfo = $this->bcvRateService->getCurrentRate();
+        $storeDefaultTaxRate = $this->taxResolutionService->getStoreDefaultTaxRate($tenantUuid !== '' ? $tenantUuid : null);
+
+        return DB::transaction(function () use (
+            $rawItems,
+            $paymentMethod,
+            $paymentRef,
+            $applyTax,
+            $discountInput,
+            $customerId,
+            $isCreditSale,
+            $data,
+            $tenantUuid,
+            $operatorId,
+            $bcvInfo,
+            $storeDefaultTaxRate
+        ) {
+            /** @var Customer|null $customer */
+            $customer = $customerId !== null ? Customer::findOrFail($customerId) : null;
+
+            $customerName = $customer?->full_name
+                ?? (trim((string) ($data['customer_name'] ?? '')) ?: 'Cliente Mostrador');
+            $customerEmail = $customer?->email
+                ?? (trim((string) ($data['customer_email'] ?? '')) ?: 'mostrador@vitrinamall.local');
+            $customerPhone = $customer?->phone
+                ?? (trim((string) ($data['customer_phone'] ?? '')) ?: '00000000000');
+
+            $variantIds = array_column($rawItems, 'variant_id');
+            $quantitiesById = array_column($rawItems, 'quantity', 'variant_id');
+
+            /** @var \Illuminate\Database\Eloquent\Collection<int, ProductVariant> $variants */
+            $variants = ProductVariant::query()
+                ->with(['product.category', 'attributeValues'])
+                ->whereIn('id', $variantIds)
+                ->lockForUpdate()
+                ->get();
+
+            if ($variants->count() !== count($variantIds)) {
+                throw new ConflictHttpException('Una o más variantes seleccionadas no existen en el inventario.');
+            }
+
+            foreach ($variants as $variant) {
+                $qty = (int) ($quantitiesById[$variant->id] ?? 1);
+                if ($variant->stock < $qty) {
+                    throw new ConflictHttpException(
+                        "Stock insuficiente para [{$variant->sku}]. Disponible: {$variant->stock}, solicitado: {$qty}."
+                    );
+                }
+            }
+
+            $preparedLines = [];
+            $taxInputLines = [];
+
+            foreach ($variants as $variant) {
+                $qty = (int) ($quantitiesById[$variant->id]);
+                $unitPrice = method_exists($variant, 'getEffectivePrice')
+                    ? $variant->getEffectivePrice()
+                    : number_format((float) $variant->price, 4, '.', '');
+                $unitCost = number_format((float) ($variant->cost_price ?? 0), 4, '.', '');
+                $lineSubtotal = bcmul($unitPrice, (string) $qty, 4);
+                $effectiveTaxRate = $this->taxResolutionService->resolveEffectiveRateForProduct($variant->product, $storeDefaultTaxRate);
+
+                $attrLabel = $variant->attributeValues->pluck('value')->implode(' / ');
+
+                $preparedLines[] = [
+                    'variant'            => $variant,
+                    'product_id'         => $variant->product_id,
+                    'variant_id'         => $variant->id,
+                    'product_name'       => $variant->product?->name ?? 'Producto Mostrador',
+                    'sku'                => $variant->sku,
+                    'unit_price'         => $unitPrice,
+                    'unit_cost'          => $unitCost,
+                    'quantity'           => $qty,
+                    'line_subtotal'      => $lineSubtotal,
+                    'effective_tax_rate' => $effectiveTaxRate,
+                    'attributes'         => $attrLabel !== '' ? ['variacion' => $attrLabel] : null,
+                ];
+
+                $taxInputLines[] = [
+                    'line_subtotal' => $lineSubtotal,
+                    'tax_rate'      => $effectiveTaxRate,
+                ];
+            }
+
+            // Desglose tributario línea por línea (Base Exenta 0% vs Base Gravada + IVA)
+            $taxBreakdown = $this->taxResolutionService->calculateBreakdown(
+                lines: $taxInputLines,
+                discountAmount: $discountInput,
+                taxEnabled: $applyTax
+            );
+
+            $subtotalAcc = $taxBreakdown['subtotal'];
+            $discountAmount = $taxBreakdown['discount_amount'];
+            $exemptSubtotal = $taxBreakdown['exempt_subtotal'];
+            $taxableSubtotal = $taxBreakdown['taxable_subtotal'];
+            $taxAmount = $taxBreakdown['tax_amount'];
+            $grandTotal = $taxBreakdown['grand_total'];
+            $grandTotalVes = $this->bcvRateService->convertUsdToVes($grandTotal, $bcvInfo['rate_ves'], 2);
+
+            $initialPaymentUsd = '0.0000';
+            $financedAmountUsd = $grandTotal;
+            $initialMethod = (string) ($data['initial_payment_method'] ?? 'pos_cash_usd');
+
+            if ($isCreditSale) {
+                $rawInitial = number_format((float) ($data['initial_payment_amount'] ?? 0), 4, '.', '');
+                if (bccomp($rawInitial, '0.0000', 4) === -1) {
+                    $rawInitial = '0.0000';
+                }
+                if (bccomp($rawInitial, $grandTotal, 4) >= 0) {
+                    throw ValidationException::withMessages([
+                        'initial_payment_amount' => ['La inicial debe ser menor al total de la venta.'],
+                    ]);
+                }
+                $initialPaymentUsd = $rawInitial;
+                $financedAmountUsd = bcsub($grandTotal, $initialPaymentUsd, 4);
+            }
+
+            $nowUtc = Carbon::now('UTC');
+            $orderNumber = ($isCreditSale ? 'CRED-' : 'POS-') . date('Ymd') . '-' . strtoupper(Str::random(6));
+            $intentId = $paymentRef !== ''
+                ? 'POS-' . strtoupper($paymentRef)
+                : ($isCreditSale ? 'CRED-' : 'POS-') . strtoupper(Str::random(8));
+
+            /** @var Order $order */
+            $order = Order::create([
+                'id'                => (string) Str::uuid(),
+                'user_id'           => null,
+                'order_number'      => $orderNumber,
+                'status'            => $isCreditSale ? 'credit_pending' : 'paid',
+                'payment_method'    => $paymentMethod,
+                'payment_tier'      => 'pos',
+                'payment_intent_id' => $intentId,
+                'subtotal'          => $subtotalAcc,
+                'exempt_subtotal'   => $exemptSubtotal,
+                'taxable_subtotal'  => $taxableSubtotal,
+                'discount_amount'   => $discountAmount,
+                'tax_amount'        => $taxAmount,
+                'grand_total'       => $grandTotal,
+                'currency'          => 'USD',
+                'customer_name'     => $customerName,
+                'customer_email'    => $customerEmail,
+                'customer_phone'    => $customerPhone,
+                'paid_at'           => $isCreditSale ? null : $nowUtc,
+            ]);
+
+            foreach ($preparedLines as $idx => $line) {
+                $lineComputed = $taxBreakdown['lines'][$idx];
+
+                OrderItem::create([
+                    'order_id'           => $order->id,
+                    'product_id'         => $line['product_id'],
+                    'variant_id'         => $line['variant_id'],
+                    'product_name'       => $line['product_name'],
+                    'sku'                => $line['sku'],
+                    'unit_price'         => $line['unit_price'],
+                    'unit_cost'          => $line['unit_cost'],
+                    'quantity'           => $line['quantity'],
+                    'line_subtotal'      => $line['line_subtotal'],
+                    'tax_rate'           => $lineComputed['tax_rate'],
+                    'tax_amount'         => $lineComputed['tax_amount'],
+                    'variant_attributes' => $line['attributes'],
+                ]);
+
+                /** @var ProductVariant $v */
+                $v = $line['variant'];
+                $v->stock = max(0, ((int) $v->stock) - $line['quantity']);
+                $v->save();
+            }
+
+            if ($isCreditSale && $customer !== null) {
+                $installments = max(1, (int) ($data['installments_count'] ?? 1));
+                $freq = (string) ($data['installment_frequency'] ?? 'weekly');
+                $firstDueDate = ! empty($data['due_date']) ? (string) $data['due_date'] : null;
+
+                $productSummaryLines = array_map(static function (array $l, int $idx) use ($taxBreakdown): string {
+                    $varTxt = isset($l['attributes']['variacion']) ? " ({$l['attributes']['variacion']})" : '';
+                    $subFmt = number_format((float) $l['line_subtotal'], 2);
+                    $rate = (float) ($taxBreakdown['lines'][$idx]['tax_rate'] ?? 0);
+                    $taxBadge = $rate <= 0 ? ' [Exento E]' : " [IVA {$rate}%]";
+                    return "   • {$l['quantity']}x {$l['product_name']}{$varTxt} — \${$subFmt}{$taxBadge}";
+                }, $preparedLines, array_keys($preparedLines));
+
+                $this->customerAccountService->recordCreditCharge(
+                    customerId: (string) $customer->id,
+                    financedAmountUsd: $financedAmountUsd,
+                    orderId: (string) $order->id,
+                    notes: "Venta a crédito {$orderNumber}",
+                    actorId: $operatorId,
+                    firstDueDate: $firstDueDate,
+                    installmentsCount: $installments,
+                    installmentFrequency: $freq,
+                    orderNumber: $orderNumber,
+                    initialDownPaymentUsd: $initialPaymentUsd,
+                    initialPaymentMethod: $initialMethod,
+                    grandTotalUsd: $grandTotal,
+                    productLines: $productSummaryLines,
+                    subtotalUsd: $subtotalAcc,
+                    discountUsd: $discountAmount,
+                    taxUsd: $taxAmount
+                );
+            }
+
+            $orderIdStr = (string) $order->id;
+            $hasRealContact = ($customerEmail !== 'mostrador@vitrinamall.local' || $customerPhone !== '00000000000');
+
+            if (! $isCreditSale && $hasRealContact && $tenantUuid !== '') {
+                DB::afterCommit(static function () use ($orderIdStr, $tenantUuid): void {
+                    event(new OrderPaidEvent($orderIdStr, $tenantUuid));
+                });
+            }
+
+            return [
+                'order_id'               => $order->id,
+                'order_number'           => $order->order_number,
+                'status'                 => $order->status,
+                'payment_method'         => $order->payment_method,
+                'customer_name'          => $customerName,
+                'subtotal'               => $order->subtotal,
+                'exempt_subtotal'        => $order->exempt_subtotal,
+                'taxable_subtotal'       => $order->taxable_subtotal,
+                'discount_amount'        => $order->discount_amount,
+                'tax_amount'             => $order->tax_amount,
+                'grand_total'            => $order->grand_total,
+                'initial_payment_amount' => $initialPaymentUsd,
+                'financed_amount'        => $financedAmountUsd,
+                'grand_total_ves'        => $grandTotalVes,
+                'exchange_rate_ves'      => $bcvInfo['rate_ves'],
+                'operator_id'            => $operatorId,
+            ];
+        });
+    }
+}

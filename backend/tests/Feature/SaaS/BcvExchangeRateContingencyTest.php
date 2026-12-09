@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\Queue;
 uses(Tests\TestCase::class);
 
 beforeEach(function (): void {
+    Http::fake([
+        '*127.0.0.1*' => Http::response(['key' => ['id' => 'MSG-CI-2026'], 'status' => 'PENDING'], 201),
+        '*evolution_api*' => Http::response(['key' => ['id' => 'MSG-CI-2026'], 'status' => 'PENDING'], 201),
+    ]);
     DB::table('tenancy.exchange_rate_sync_alerts')->delete();
 });
 

@@ -46,3 +46,9 @@ Schedule::command('bcv:sync-rate')
     ->at('18:15')
     ->withoutOverlapping()
     ->appendOutputTo(storage_path('logs/bcv-sync.log'));
+
+Schedule::command('credits:send-reminders')
+    ->timezone('America/Caracas')
+    ->dailyAt('09:00')
+    ->withoutOverlapping()
+    ->appendOutputTo(storage_path('logs/credit-reminders.log'));

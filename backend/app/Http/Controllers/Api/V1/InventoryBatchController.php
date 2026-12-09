@@ -52,6 +52,11 @@ class InventoryBatchController extends Controller
 
         $variants = $query->get()->map(function ($variant): array {
             /** @var ProductVariant $variant */
+            $isFlashActive = method_exists($variant, 'isFlashActiveNow') ? $variant->isFlashActiveNow() : false;
+            $effectivePrice = method_exists($variant, 'getEffectivePrice')
+                ? (float) $variant->getEffectivePrice()
+                : (float) $variant->price;
+
             return [
                 'id' => $variant->id,
                 'product_id' => $variant->product_id,
@@ -59,8 +64,12 @@ class InventoryBatchController extends Controller
                 'category_name' => $variant->product?->category?->name ?? 'General',
                 'sku' => $variant->sku,
                 'stock' => (int) $variant->stock,
+                'effective_tax_rate' => $variant->product ? (float) $variant->product->effective_tax_rate : 16.0,
                 'low_stock_threshold' => (int) ($variant->low_stock_threshold ?? 5),
                 'price' => (float) $variant->price,
+                'flash_price' => $variant->flash_price !== null ? (float) $variant->flash_price : null,
+                'is_flash_active' => $isFlashActive,
+                'effective_price' => $effectivePrice,
                 'cost_price' => $variant->cost_price !== null ? (float) $variant->cost_price : null,
                 'combination' => $variant->attributeValues->pluck('value')->implode(' / '),
                 'is_low_stock' => $variant->stock <= ($variant->low_stock_threshold ?? 5),

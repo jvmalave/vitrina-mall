@@ -1,0 +1,448 @@
+<div class="customers-container container-fluid py-3">
+  <!-- Cabecera -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h1 class="h3 fw-bold text-dark mb-1">Directorio de Clientes y Cuentas por Cobrar</h1>
+      <p class="text-secondary small mb-0">
+        Control de créditos por cuotas, notificaciones automáticas de vencimiento/mora y bloqueo de clientes riesgosos.
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <button
+        type="button"
+        class="btn btn-outline-warning text-dark fw-semibold d-flex align-items-center gap-1"
+        [disabled]="isSendingReminders()"
+        (click)="triggerRemindersNow()"
+        title="Ejecutar ahora el envío de recordatorios por WhatsApp y correo a créditos por vencer o vencidos"
+      >
+        <span>🔔 {{ isSendingReminders() ? 'Enviando...' : 'Recordatorios de Cobro' }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-outline-secondary d-flex align-items-center gap-1"
+        [disabled]="isSyncing()"
+        (click)="syncHistoricalOrders()"
+      >
+        <span>🔄 {{ isSyncing() ? 'Importando...' : 'Importar desde Pedidos' }}</span>
+      </button>
+
+      <button type="button" class="btn btn-dark px-3 fw-semibold" (click)="openCreateModal()">
+        + Nuevo Cliente
+      </button>
+    </div>
+  </div>
+
+  <!-- Tarjetas Resumen de Cartera -->
+  @if (summary(); as s) {
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-md-3">
+        <div class="card border-0 shadow-sm rounded-4 p-3 surface-card">
+          <span class="text-uppercase small fw-semibold text-secondary">Total Clientes</span>
+          <div class="fs-3 fw-bolder text-dark mt-1">{{ s.total_customers }}</div>
+          <span class="small text-muted">Base activa del comercio</span>
+        </div>
+      </div>
+
+      <div class="col-12 col-md-3">
+        <div class="card border-0 shadow-sm rounded-4 p-3 surface-card">
+          <span class="text-uppercase small fw-semibold text-secondary">Con Saldo Pendiente</span>
+          <div class="fs-3 fw-bolder text-warning-emphasis mt-1">{{ s.debtors_count }}</div>
+          <span class="small text-muted">Cuentas por cobrar activas</span>
+        </div>
+      </div>
+
+      <div class="col-12 col-md-3">
+        <div class="card border-0 shadow-sm rounded-4 p-3 surface-card">
+          <span class="text-uppercase small fw-semibold text-secondary">Créditos Bloqueados</span>
+          <div class="fs-3 fw-bolder text-secondary mt-1">{{ s.blocked_count || 0 }}</div>
+          <span class="small text-muted">Restringidos por mora/riesgo</span>
+        </div>
+      </div>
+
+      <div class="col-12 col-md-3">
+        <div class="card border-0 shadow-sm rounded-4 p-3 surface-card border-danger-subtle">
+          <span class="text-uppercase small fw-semibold text-secondary">Cartera por Cobrar</span>
+          <div class="fs-3 fw-bolder text-danger mt-1">${{ asNumber(s.total_receivable_usd) | number:'1.2-2' }}</div>
+          <span class="small text-muted">Equiv.: Bs. {{ s.total_receivable_ves }}</span>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Barra de Búsqueda y Filtro Deudores -->
+  <div class="card border-0 shadow-sm rounded-4 p-3 mb-4 surface-card">
+    <div class="row g-3 align-items-center">
+      <div class="col-12 col-md-7">
+        <div class="input-group">
+          <span class="input-group-text bg-white border-end-0">🔍</span>
+          <input
+            type="text"
+            class="form-control border-start-0 ps-0"
+            placeholder="Buscar cliente por nombre, cédula/RIF, teléfono o correo..."
+            [ngModel]="searchTerm()"
+            (ngModelChange)="searchTerm.set($event); loadCustomers()"
+          />
+        </div>
+      </div>
+
+      <div class="col-12 col-md-5 d-flex justify-content-md-end">
+        <div class="form-check form-switch">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="debtorsOnlySwitch"
+            [checked]="debtorsOnly()"
+            (change)="toggleDebtorsOnly()"
+          />
+          <label class="form-check-label small fw-semibold text-secondary" for="debtorsOnlySwitch">
+            Mostrar únicamente clientes con saldo deudor
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabla de Clientes -->
+  <div class="card border-0 shadow-sm rounded-4 overflow-hidden surface-card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light text-secondary small text-uppercase">
+          <tr>
+            <th class="ps-4 py-3">Cliente / Estatus Crediticio</th>
+            <th>Contacto</th>
+            <th class="text-end">Límite Crédito</th>
+            <th class="text-center">Vencimiento</th>
+            <th class="text-end">Saldo Deudor</th>
+            <th class="pe-4 text-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (isLoading()) {
+            <tr>
+              <td colspan="6" class="text-center py-4 text-secondary">Cargando directorio de clientes...</td>
+            </tr>
+          } @else if (customers().length === 0) {
+            <tr>
+              <td colspan="6" class="text-center py-5">
+                <div class="fs-2 mb-2">👥</div>
+                <div class="fw-semibold text-dark">Aún no hay clientes registrados con este filtro</div>
+                <p class="small text-secondary mb-0">
+                  Pulsa <strong>+ Nuevo Cliente</strong> o <strong>Importar desde Pedidos</strong> para poblar tu directorio.
+                </p>
+              </td>
+            </tr>
+          } @else {
+            @for (c of customers(); track c.id) {
+              <tr [class.table-danger-subtle]="c.credit_blocked">
+                <td class="ps-4">
+                  <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="fw-bold text-dark">{{ c.full_name }}</span>
+                    @if (c.id_number) {
+                      <span class="font-monospace small text-muted">({{ c.id_number }})</span>
+                    }
+                    @if (c.credit_blocked) {
+                      <span class="badge bg-danger text-white" [title]="c.credit_blocked_reason || 'Crédito bloqueado'">
+                        🚫 Crédito Bloqueado
+                      </span>
+                    }
+                  </div>
+                  @if (c.credit_blocked && c.credit_blocked_reason) {
+                    <div class="small text-danger mt-1">Motivo: {{ c.credit_blocked_reason }}</div>
+                  } @else if (c.notes) {
+                    <div class="small text-muted text-truncate" style="max-width: 260px;">{{ c.notes }}</div>
+                  }
+                </td>
+                <td>
+                  <div class="small text-dark">{{ c.phone || 'Sin teléfono' }}</div>
+                  <div class="small text-muted">{{ c.email || '' }}</div>
+                </td>
+                <td class="text-end small text-secondary">
+                  {{ asNumber(c.credit_limit) > 0 ? ('$' + (asNumber(c.credit_limit) | number:'1.2-2')) : 'Sin tope' }}
+                </td>
+                <td class="text-center small">
+                  @if (asNumber(c.current_balance) > 0 && c.next_due_date) {
+                    <span
+                      class="badge rounded-pill px-2 py-1"
+                      [ngClass]="c.is_overdue ? 'bg-danger text-white' : 'bg-warning-subtle text-warning-emphasis border border-warning'"
+                    >
+                      {{ c.is_overdue ? '⚠️ Vencido: ' : '📅 ' }}{{ c.next_due_date | date:'dd/MM/yyyy' }}
+                    </span>
+                  } @else {
+                    <span class="text-muted">—</span>
+                  }
+                </td>
+                <td class="text-end">
+                  @if (asNumber(c.current_balance) > 0) {
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 fs-6">
+                      ${{ asNumber(c.current_balance) | number:'1.2-2' }}
+                    </span>
+                  } @else {
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                      Solvente ($0.00)
+                    </span>
+                  }
+                </td>
+                <td class="pe-4 text-end">
+                  <div class="d-inline-flex gap-1">
+                    @if (asNumber(c.current_balance) > 0) {
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-success fw-semibold"
+                        (click)="openAbonoModal(c)"
+                      >
+                        💵 Abonar
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary"
+                      (click)="openStatement(c)"
+                      title="Ver estado de cuenta y cuotas"
+                    >
+                      📄 Estado
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      [ngClass]="c.credit_blocked ? 'btn-outline-success' : 'btn-outline-danger'"
+                      (click)="toggleCustomerBlock(c)"
+                      [title]="c.credit_blocked ? 'Desbloquear crédito' : 'Bloquear crédito por morosidad'"
+                    >
+                      {{ c.credit_blocked ? '🔓' : '🚫' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-dark"
+                      (click)="openEditModal(c)"
+                      title="Editar datos"
+                    >
+                      ✏️
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MODAL: Crear / Editar Cliente -->
+  @if (showFormModal()) {
+    <div class="modal-backdrop-custom">
+      <div class="modal-card-custom">
+        <div class="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom">
+          <h3 class="h5 fw-bold mb-0">{{ editingCustomerId() ? 'Editar Cliente' : 'Registrar Nuevo Cliente' }}</h3>
+          <button type="button" class="btn-close" (click)="showFormModal.set(false)"></button>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Nombre Completo / Razón Social *</label>
+            <input type="text" class="form-control" [ngModel]="formFullName()" (ngModelChange)="formFullName.set($event)" />
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Cédula / RIF</label>
+            <input type="text" class="form-control" placeholder="V-12345678" [ngModel]="formIdNumber()" (ngModelChange)="formIdNumber.set($event)" />
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Teléfono / WhatsApp (para alertas)</label>
+            <input type="text" class="form-control" placeholder="04141234567" [ngModel]="formPhone()" (ngModelChange)="formPhone.set($event)" />
+          </div>
+          <div class="col-7">
+            <label class="form-label small fw-semibold">Correo Electrónico</label>
+            <input type="email" class="form-control" [ngModel]="formEmail()" (ngModelChange)="formEmail.set($event)" />
+          </div>
+          <div class="col-5">
+            <label class="form-label small fw-semibold">Límite Crédito ($ USD)</label>
+            <input type="number" min="0" step="5" class="form-control" [ngModel]="formCreditLimit()" (ngModelChange)="formCreditLimit.set($event)" />
+          </div>
+          <div class="col-12">
+            <div class="form-check form-switch bg-light p-2 rounded-3 ps-5">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="blockCreditSwitch"
+                [checked]="formCreditBlocked()"
+                (change)="formCreditBlocked.set(!formCreditBlocked())"
+              />
+              <label class="form-check-label small fw-bold text-danger" for="blockCreditSwitch">
+                🚫 Bloquear otorgamiento de nuevos créditos a este cliente
+              </label>
+            </div>
+          </div>
+          @if (formCreditBlocked()) {
+            <div class="col-12">
+              <label class="form-label small fw-semibold text-danger">Motivo del bloqueo</label>
+              <input
+                type="text"
+                class="form-control border-danger"
+                placeholder="Ej. Atraso reiterado en pagos anteriores"
+                [ngModel]="formCreditBlockedReason()"
+                (ngModelChange)="formCreditBlockedReason.set($event)"
+              />
+            </div>
+          }
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Dirección / Referencia Comunitaria</label>
+            <input type="text" class="form-control" [ngModel]="formAddress()" (ngModelChange)="formAddress.set($event)" />
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Notas</label>
+            <textarea rows="2" class="form-control" [ngModel]="formNotes()" (ngModelChange)="formNotes.set($event)"></textarea>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <button type="button" class="btn btn-outline-secondary" (click)="showFormModal.set(false)">Cancelar</button>
+          <button type="button" class="btn btn-dark px-4" [disabled]="!formFullName().trim() || isSavingCustomer()" (click)="saveCustomer()">
+            {{ isSavingCustomer() ? 'Guardando...' : 'Guardar Cliente' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- MODAL: Registrar Abono / Pago de Deuda -->
+  @if (abonoCustomer(); as cust) {
+    <div class="modal-backdrop-custom">
+      <div class="modal-card-custom">
+        <div class="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom">
+          <h3 class="h5 fw-bold mb-0">💵 Registrar Abono — {{ cust.full_name }}</h3>
+          <button type="button" class="btn-close" (click)="abonoCustomer.set(null)"></button>
+        </div>
+
+        <div class="alert alert-warning py-2 px-3 small mb-3">
+          Saldo Deudor Actual: <strong>${{ asNumber(cust.current_balance) | number:'1.2-2' }} USD</strong>
+          @if (bcvRate() > 0) {
+            <span> (Bs. {{ (asNumber(cust.current_balance) * bcvRate()) | number:'1.2-2' }})</span>
+          }
+        </div>
+
+        <div class="row g-3">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Monto a Abonar ($ USD) *</label>
+            <input
+              type="number"
+              min="0.01"
+              [max]="asNumber(cust.current_balance)"
+              step="0.5"
+              class="form-control"
+              [ngModel]="abonoAmount()"
+              (ngModelChange)="abonoAmount.set($event)"
+            />
+            @if (bcvRate() > 0 && abonoAmount() > 0) {
+              <small class="text-primary fw-semibold">Equiv.: Bs. {{ (abonoAmount() * bcvRate()) | number:'1.2-2' }}</small>
+            }
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Canal de Recepción</label>
+            <select class="form-select" [ngModel]="abonoMethod()" (ngModelChange)="abonoMethod.set($event)">
+              <option value="cash_usd">Efectivo ($ USD)</option>
+              <option value="pago_movil">Pago Móvil (Bs.)</option>
+              <option value="cash_ves">Efectivo (Bs.)</option>
+              <option value="debit_card">Punto de Venta</option>
+              <option value="transfer">Transferencia</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Referencia Bancaria / Recibo (Opcional)</label>
+            <input type="text" class="form-control" [ngModel]="abonoReference()" (ngModelChange)="abonoReference.set($event)" />
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Observación</label>
+            <input type="text" class="form-control" placeholder="Ej: Abono cuota semanal #1" [ngModel]="abonoNotes()" (ngModelChange)="abonoNotes.set($event)" />
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <button type="button" class="btn btn-outline-secondary" (click)="abonoCustomer.set(null)">Cancelar</button>
+          <button
+            type="button"
+            class="btn btn-success px-4 fw-bold"
+            [disabled]="abonoAmount() <= 0 || abonoAmount() > asNumber(cust.current_balance) || isSubmittingAbono()"
+            (click)="submitAbono()"
+          >
+            {{ isSubmittingAbono() ? 'Procesando...' : '✓ Confirmar y Notificar Abono' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- MODAL: Estado de Cuenta del Cliente -->
+  @if (statementCustomer(); as stCust) {
+    <div class="modal-backdrop-custom">
+      <div class="modal-card-custom" style="max-width: 740px;">
+        <div class="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom">
+          <div>
+            <h3 class="h5 fw-bold mb-0">📄 Estado de Cuenta — {{ stCust.full_name }}</h3>
+            <small class="text-secondary">Saldo actual: <strong>${{ asNumber(stCust.current_balance) | number:'1.2-2' }} USD</strong></small>
+          </div>
+          <button type="button" class="btn-close" (click)="statementCustomer.set(null)"></button>
+        </div>
+
+        @if (isLoadingStatement()) {
+          <div class="text-center py-4 text-secondary">Cargando movimientos...</div>
+        } @else if (statementEntries().length === 0) {
+          <div class="text-center py-4 text-secondary small">Este cliente no registra movimientos de crédito o abonos aún.</div>
+        } @else {
+          <div class="table-responsive" style="max-height: 380px;">
+            <table class="table table-sm align-middle">
+              <thead class="table-light small">
+                <tr>
+                  <th>Fecha</th>
+                  <th>Movimiento</th>
+                  <th>Plan / Vencimiento</th>
+                  <th class="text-end">Monto</th>
+                  <th class="text-end">Saldo</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (entry of statementEntries(); track entry.id) {
+                  <tr>
+                    <td class="small text-muted">{{ entry.created_at | date:'dd/MM/yyyy HH:mm' }}</td>
+                    <td>
+                      @if (entry.type === 'charge') {
+                        <span class="badge bg-warning-subtle text-warning-emphasis">Cargo Crédito</span>
+                      } @else {
+                        <span class="badge bg-success-subtle text-success">Abono Pago</span>
+                      }
+                      <div class="small text-muted">{{ entry.notes }}</div>
+                    </td>
+                    <td class="small">
+                      @if (entry.type === 'charge') {
+                        <div>{{ entry.installments_count }} cuota(s) semanal(es)</div>
+                        @if (entry.due_date) {
+                          <span
+                            class="badge"
+                            [ngClass]="entry.status === 'overdue' ? 'bg-danger text-white' : (entry.status === 'paid' ? 'bg-success-subtle text-success' : 'bg-light text-dark border')"
+                          >
+                            Vence: {{ entry.due_date | date:'dd/MM/yyyy' }} ({{ entry.status | uppercase }})
+                          </span>
+                        }
+                      } @else {
+                        <span class="text-muted">{{ entry.reference ? 'Ref: ' + entry.reference : 'Pago aplicado' }}</span>
+                      }
+                    </td>
+                    <td class="text-end fw-semibold" [class.text-danger]="entry.type === 'charge'" [class.text-success]="entry.type === 'payment'">
+                      {{ entry.type === 'charge' ? '+' : '-' }}${{ asNumber(entry.amount) | number:'1.2-2' }}
+                    </td>
+                    <td class="text-end fw-bold small">${{ asNumber(entry.balance_after) | number:'1.2-2' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <div class="d-flex justify-content-end mt-3">
+          <button type="button" class="btn btn-dark btn-sm px-3" (click)="statementCustomer.set(null)">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

@@ -333,7 +333,7 @@ $mall-primary: #0F172A;
   background: #ffffff;
   border: 1px solid #cbd5e1;
   color: #0f172a;
-  font-size: 0.82rem;
+  font-size: 0.70rem;
   padding: 0.48rem 0.85rem;
   border-radius: 8px;
 }
@@ -507,4 +507,292 @@ $mall-primary: #0F172A;
 
 .fw-bold {
   font-weight: 700;
+}
+
+/* Asegurar alineación exacta de encabezados y celdas numéricas en tablas del Dashboard */
+.alerts-table th.text-right,
+.alerts-table td.text-right {
+  text-align: right !important;
+}
+
+.alerts-table th.text-center,
+.alerts-table td.text-center {
+  text-align: center !important;
+}
+
+/* Equilibrar las 7 tarjetas KPI en filas simétricas (4 arriba + 3 abajo a ancho completo) */
+.kpi-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)) !important;
+  gap: 1rem !important;
+}
+
+/* Distribución simétrica en 4 columnas (4 tarjetas superiores + 3 tarjetas inferiores equilibradas) */
+.kpi-section,
+.kpi-cards-grid,
+.kpi-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 1rem !important;
+}
+
+@media (max-width: 1200px) {
+  .kpi-section,
+  .kpi-cards-grid,
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .kpi-section,
+  .kpi-cards-grid,
+  .kpi-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Grilla simétrica de 8 tarjetas KPI (2 filas de 4 tarjetas amplias y visuales) */
+.kpi-grid-8 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.15rem;
+  margin-bottom: 1.75rem;
+}
+
+.kpi-card-lg {
+  padding: 1.35rem 1.25rem !important;
+  min-height: 132px;
+  border-radius: 14px !important;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 20px -6px rgba(15, 23, 42, 0.09);
+  }
+}
+
+.kpi-card-lg .kpi-icon-badge {
+  width: 50px;
+  height: 50px;
+  font-size: 1.45rem;
+  border-radius: 12px;
+}
+
+.kpi-card-lg .kpi-value {
+  font-size: 1.65rem;
+  line-height: 1.15;
+  margin: 0.25rem 0;
+}
+
+.kpi-stock-alert {
+  border-color: #fecaca !important;
+  background: linear-gradient(180deg, #fff5f5 0%, #ffffff 100%) !important;
+}
+
+.kpi-danger-badge {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.btn-card-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #2563eb;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.dash-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1065;
+  padding: 1.25rem;
+}
+
+.dash-modal-dialog {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 1.5rem;
+  width: 100%;
+  max-width: 1040px;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.35);
+}
+
+@media (max-width: 1200px) {
+  .kpi-grid-8 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .kpi-grid-8 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Restaurar y reforzar diseño ejecutivo de las 8 tarjetas KPI */
+.kpi-grid-8 {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 1.15rem !important;
+  margin-bottom: 1.75rem !important;
+}
+
+.kpi-grid-8 .kpi-card,
+.kpi-card-lg {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 1rem !important;
+  background-color: #ffffff !important;
+  border: 1.5px solid #cbd5e1 !important;
+  border-radius: 14px !important;
+  padding: 1.25rem !important;
+  min-height: 134px !important;
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.06) !important;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease !important;
+}
+
+.kpi-grid-8 .kpi-card:hover,
+.kpi-card-lg:hover {
+  transform: translateY(-2px);
+  border-color: #94a3b8 !important;
+  box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.12) !important;
+}
+
+.kpi-card-lg .kpi-data {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+.kpi-card-lg .kpi-label {
+  display: block !important;
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.03em !important;
+  color: #475569 !important;
+  margin-bottom: 0.3rem !important;
+}
+
+.kpi-card-lg .kpi-value {
+  display: block !important;
+  font-size: 1.6rem !important;
+  font-weight: 800 !important;
+  line-height: 1.15 !important;
+  color: #0f172a !important;
+  margin: 0.15rem 0 0.35rem 0 !important;
+}
+
+.kpi-card-lg .kpi-value.text-profit {
+  color: #16a34a !important;
+}
+
+.kpi-card-lg .kpi-value.text-cost {
+  color: #d97706 !important;
+}
+
+.kpi-card-lg .kpi-value.text-danger {
+  color: #dc2626 !important;
+}
+
+.kpi-card-lg .kpi-sub {
+  display: block !important;
+  font-size: 0.78rem !important;
+  color: #64748b !important;
+}
+
+.kpi-card-lg .kpi-icon-badge {
+  width: 48px !important;
+  height: 48px !important;
+  flex-shrink: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 1.4rem !important;
+  border-radius: 12px !important;
+  background-color: #f1f5f9;
+}
+
+.kpi-card-lg.kpi-profit-highlight {
+  background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%) !important;
+  border-color: #86efac !important;
+}
+
+.kpi-card-lg.kpi-stock-alert {
+  background: linear-gradient(180deg, #fef2f2 0%, #ffffff 100%) !important;
+  border-color: #fca5a5 !important;
+}
+
+@media (max-width: 1200px) {
+  .kpi-grid-8 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .kpi-grid-8 {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Estilos ejecutivos y espaciado holgado para tablas en Dashboard y Modales */
+.dash-modal-dialog {
+  max-width: 1180px !important;
+  width: 95% !important;
+}
+
+.alerts-table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  font-size: 0.875rem !important;
+}
+
+.alerts-table thead th {
+  background-color: #f8fafc !important;
+  color: #475569 !important;
+  font-weight: 700 !important;
+  font-size: 0.74rem !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  padding: 0.85rem 1rem !important;
+  border-bottom: 2px solid #e2e8f0 !important;
+  white-space: nowrap !important;
+}
+
+.alerts-table tbody td {
+  padding: 0.85rem 1rem !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  vertical-align: middle !important;
+  color: #1e293b !important;
+}
+
+.alerts-table tbody tr:hover {
+  background-color: #f8fafc !important;
+}
+
+.alerts-table .text-right {
+  text-align: right !important;
+  white-space: nowrap !important;
+}
+
+.alerts-table .text-center {
+  text-align: center !important;
+  white-space: nowrap !important;
 }

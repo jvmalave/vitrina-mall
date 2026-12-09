@@ -27,6 +27,10 @@ export class DashboardComponent implements OnInit {
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
 
+  // Modales bajo demanda para mantener el Dashboard compacto y ejecutivo
+  readonly showActivityModal = signal<boolean>(false);
+  readonly showStockAlertsModal = signal<boolean>(false);
+
   // Filtros Temporales
   readonly selectedPeriod = signal<DashboardPeriodOption>('all');
   readonly customFrom = signal<string>(this.getTodayIsoLocal());
@@ -90,9 +94,6 @@ export class DashboardComponent implements OnInit {
     }
   }
 
-  /**
-   * Carga o refresca las métricas financieras, rentabilidad y alertas de la tienda.
-   */
   loadSummary(): void {
     this.isLoading.set(true);
     this.errorMessage.set(null);
@@ -111,9 +112,6 @@ export class DashboardComponent implements OnInit {
       });
   }
 
-  /**
-   * Exporta el reporte financiero y desglose por categoría en formato CSV compatible con Excel (UTF-8 BOM).
-   */
   exportExcelReport(): void {
     const summary = this.summarySignal();
     if (!summary) {
@@ -132,11 +130,24 @@ export class DashboardComponent implements OnInit {
     lines.push(`Inversión / Costo de Ventas (USD),${Number(summary.total_cost).toFixed(2)}`);
     lines.push(`Ganancia Neta (USD),${Number(summary.net_profit).toFixed(2)}`);
     lines.push(`Margen de Ganancia (%),${summary.profit_margin_pct}%`);
+    lines.push(`Cartera en Crédito por Cobrar (USD),${Number(summary.accounts_receivable_usd || 0).toFixed(2)}`);
     lines.push(`Pedidos Confirmados,${summary.paid_orders_count}`);
     lines.push(`Pedidos Pendientes,${summary.pending_orders}`);
     lines.push(`Ticket Promedio (USD),${Number(summary.average_ticket).toFixed(2)}`);
     lines.push(`Inventario Valorizado al Costo (USD),${Number(summary.inventory_cost_value).toFixed(2)}`);
     lines.push(`Inventario Valorizado a Venta (USD),${Number(summary.inventory_retail_value).toFixed(2)}`);
+    if (summary.tax_summary) {
+      lines.push('');
+      lines.push('RESUMEN TRIBUTARIO (LIBRO DE VENTAS DEL PERÍODO - LEY IVA VENEZUELA)');
+      lines.push(`Ventas Exentas (0% E) (USD),${Number(summary.tax_summary.exempt_sales_usd).toFixed(2)},Bs.,${summary.tax_summary.exempt_sales_ves}`);
+      lines.push(`Base Imponible Gravada (USD),${Number(summary.tax_summary.taxable_base_usd).toFixed(2)},Bs.,${summary.tax_summary.taxable_base_ves}`);
+      lines.push(`Total Débito Fiscal IVA Causado (USD),${Number(summary.tax_summary.total_tax_usd).toFixed(2)},Bs.,${summary.tax_summary.total_tax_ves}`);
+      lines.push(`IVA Causado en Ventas de Contado (USD),${Number(summary.tax_summary.cash_tax_usd).toFixed(2)}`);
+      lines.push(`IVA Causado en Ventas a Crédito Facturadas (USD),${Number(summary.tax_summary.credit_tax_usd).toFixed(2)}`);
+      for (const r of summary.tax_summary.by_rate || []) {
+        lines.push(`Detalle ${r.label},Base USD: ${r.base_usd},IVA USD: ${r.tax_usd},IVA Bs.: ${r.tax_ves}`);
+      }
+    }
     lines.push('');
     lines.push('DESGLOSE POR CATEGORÍA');
     lines.push('Categoría,Unidades Vendidas,Ventas (USD),Inversión/Costo (USD),Ganancia (USD),Stock Restante,Valor Inv. Costo (USD)');

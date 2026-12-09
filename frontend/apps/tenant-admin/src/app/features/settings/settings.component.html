@@ -366,6 +366,28 @@
                 </div>
               </div>
 
+                            <div class="p-3 rounded-3 border bg-white mb-3">
+                <div class="form-check form-switch mb-1">
+                  <input
+                    id="pricesIncludeTaxSwitch"
+                    class="form-check-input cursor-pointer"
+                    type="checkbox"
+                    [ngModel]="pricesIncludeTax()"
+                    (ngModelChange)="pricesIncludeTax.set($event)"
+                  />
+                  <label for="pricesIncludeTaxSwitch" class="form-check-label fw-semibold small text-dark">
+                    Precios exhibidos ya incluyen IVA (PVP Final)
+                  </label>
+                </div>
+                <p class="text-secondary mb-0" style="font-size: 0.78rem;">
+                  @if (pricesIncludeTax()) {
+                    <strong>Activo (Recomendado Retail):</strong> Los precios mostrados en vitrina y POS son el monto final a pagar con <em>"IVA incluido"</em>. En caja y checkout se desglosa la base imponible y el IVA automáticamente.
+                  } @else {
+                    <strong>Modo Base + IVA:</strong> Los precios cargados son montos netos sin impuesto; el IVA se suma al final de la operación.
+                  }
+                </p>
+              </div>
+
               <div class="p-3 rounded-3 border bg-light-subtle">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                   <span class="small fw-bold text-dark">🏛️ Tasa Oficial BCV Vigente</span>

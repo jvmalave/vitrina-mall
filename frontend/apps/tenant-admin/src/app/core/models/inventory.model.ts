@@ -3,16 +3,21 @@ export interface InventoryVariantItem {
   product_id: string;
   product_name: string;
   category_name: string;
+  effective_tax_rate?: number;
   sku: string;
   stock: number;
   low_stock_threshold: number;
   price: number;
+  flash_price?: number | null;
+  is_flash_active?: boolean;
+  effective_price?: number;
   cost_price: number | null;
   combination: string;
   is_low_stock: boolean;
   // Propiedades reactivas locales para control de edición (dirty state)
   editedStock?: number;
   editedPrice?: number;
+  editedCostPrice?: number;
   editedThreshold?: number;
   isDirty?: boolean;
   isInvalid?: boolean;

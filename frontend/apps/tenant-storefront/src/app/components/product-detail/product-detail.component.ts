@@ -1,3 +1,4 @@
+import { TenantConfigService } from '../../services/tenant-config.service';
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
@@ -22,6 +23,8 @@ export class ProductDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly catalogService = inject(CatalogClientService);
   private readonly cartService = inject(CartClientService);
+  public readonly tenantConfig = inject(TenantConfigService, { optional: true });
+  public readonly pricesIncludeTax = computed<boolean>(() => this.tenantConfig?.pricesIncludeTax() ?? true);
   public readonly state = inject(ProductVariantStateService);
 
   // Bandera reactiva para prevenir dobles envíos y reflejar estado en UI
