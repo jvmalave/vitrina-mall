@@ -64,12 +64,16 @@ jobs:
             composer update --no-interaction --prefer-dist --optimize-autoloader
           fi
 
-      - name: Preparar entorno de pruebas
+      - name: Preparar entorno y extensiones PostgreSQL
         working-directory: backend
+        env:
+          PGPASSWORD: secret
         run: |
-          cp -n .env.example .env || true
+          cp -n .env.example .env || touch .env
           php artisan key:generate --force
+          grep -q "^JWT_SECRET=" .env || echo "JWT_SECRET=base64:VitrinaMallCiTestingJwtSecretKey2026ABCDEFGH=" >> .env
           php artisan jwt:secret --force || true
+          PGPASSWORD=secret psql -h 127.0.0.1 -U postgres -d vitrina_mall_db -c 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp";'
 
       - name: Ejecutar migraciones centrales y pruebas Pest
         working-directory: backend
@@ -85,8 +89,9 @@ jobs:
           REDIS_PORT: 6379
           CACHE_STORE: array
           QUEUE_CONNECTION: sync
+          JWT_SECRET: base64:VitrinaMallCiTestingJwtSecretKey2026ABCDEFGH=
         run: |
-          php artisan migrate --force
+          php artisan migrate --path=database/migrations/central --force
           ./vendor/bin/pest
 
   frontend-nx:
@@ -113,8 +118,8 @@ jobs:
       - name: Ejecutar pruebas unitarias Vitest (tenant-admin y tenant-storefront)
         working-directory: frontend
         run: |
-          npx nx test tenant-admin --watch=false --poolOptions.threads.maxThreads=2 --poolOptions.threads.minThreads=1
-          npx nx test tenant-storefront --watch=false --poolOptions.threads.maxThreads=2 --poolOptions.threads.minThreads=1
+          npx nx test tenant-admin --watch=false --no-file-parallelism
+          npx nx test tenant-storefront --watch=false --no-file-parallelism
 
       - name: Verificar compilación de producción (Nx Build)
         working-directory: frontend
