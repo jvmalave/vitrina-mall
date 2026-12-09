@@ -119,8 +119,8 @@ jobs:
       - name: Ejecutar pruebas unitarias Vitest (tenant-admin y tenant-storefront)
         working-directory: frontend
         run: |
-          npx vitest run --config apps/tenant-admin/vite.config.ts --pool=forks --maxWorkers=1
-          npx vitest run --config apps/tenant-storefront/vite.config.ts --pool=forks --maxWorkers=1
+          npx vitest run --config apps/tenant-admin/vite.config.ts --pool=forks
+          npx vitest run --config apps/tenant-storefront/vite.config.ts --pool=forks
 
       - name: Verificar compilación de producción (Nx Build)
         working-directory: frontend

@@ -9,6 +9,7 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
+if (! function_exists('ensureDemoSchemasReady')) {
 function ensureDemoSchemasReady(): void
 {
     $communityId = DB::table('tenancy.communities')->where('slug', 'el-encantado')->value('id');
@@ -71,6 +72,7 @@ function ensureDemoSchemasReady(): void
             ]
         );
     }
+}
 }
 
 beforeEach(function () {

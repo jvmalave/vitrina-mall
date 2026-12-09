@@ -23,6 +23,7 @@ function base64UrlEncodeSettings(string $data): string
     return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
 }
 
+if (! function_exists('ensureDemoSchemasReady')) {
 function ensureDemoSchemasReady(): void
 {
     $communityId = DB::table('tenancy.communities')->where('slug', 'el-encantado')->value('id');
@@ -85,6 +86,7 @@ function ensureDemoSchemasReady(): void
             ]
         );
     }
+}
 }
 
 function buildSettingsJwtForTenant(string $schema, string $tenantUuid, string $role = 'owner'): string
