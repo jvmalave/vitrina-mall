@@ -84,6 +84,14 @@ beforeEach(function () {
     ensureDemoSchemasReady();
     // Fijar el search_path en el esquema de prueba del tenant
     DB::statement('SET search_path TO "tenant_8ae1f717-04e0-4b36-9474-e8044f1fbbc1", public;');
+    if (! \App\Models\Product::first()) {
+        \App\Models\Product::create([
+            'name' => 'Producto Segmentacion Test',
+            'slug' => 'producto-segmentacion-' . rand(100, 999),
+            'base_price' => 50.00,
+            'is_active' => true,
+        ]);
+    }
 });
 
 test('comerciante crea exitosamente cupon segmentado por categoria con persistencia en pivote', function () {

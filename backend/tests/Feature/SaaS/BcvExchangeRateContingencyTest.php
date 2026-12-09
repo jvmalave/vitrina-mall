@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Queue;
 uses(Tests\TestCase::class);
 
 beforeEach(function (): void {
+    Http::fake(['*' => Http::response(['status' => 'SENT'], 200)]);
     DB::table('tenancy.exchange_rate_sync_alerts')->delete();
 });
 
