@@ -63,7 +63,7 @@ if (! function_exists(__NAMESPACE__ . '\restoreTenantContext')) {
                 'name'         => 'Tienda de Pruebas Sandbox',
                 'slug'         => 'tienda-sandbox',
                 'status'       => 'active',
-                'settings'     => json_encode(['contact' => ['whatsapp_phone' => '+584122722086']]),
+                'settings'     => json_encode(['contact' => ['whatsapp_phone' => '+584122722086'], 'financial' => ['currency' => 'USD', 'tax_rate' => '16.00', 'prices_include_tax' => false]]),
                 'created_at'   => now('UTC'),
                 'updated_at'   => now('UTC'),
             ]

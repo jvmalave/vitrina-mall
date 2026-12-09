@@ -124,6 +124,7 @@ describe('CategoryTreeComponent', () => {
       name: 'Pantalones',
       description: 'Prendas de vestir',
       parent_id: null,
+      tax_rate: null,
       is_active: true,
     });
     expect(component.isModalOpen()).toBe(false);
