@@ -90,6 +90,7 @@ jobs:
           CACHE_STORE: array
           QUEUE_CONNECTION: sync
           JWT_SECRET: base64:VitrinaMallCiTestingJwtSecretKey2026ABCDEFGH=
+          EVOLUTION_API_BASE_URL: http://127.0.0.1:8080
         run: |
           php artisan migrate --path=database/migrations/central --force
           ./vendor/bin/pest
@@ -118,8 +119,8 @@ jobs:
       - name: Ejecutar pruebas unitarias Vitest (tenant-admin y tenant-storefront)
         working-directory: frontend
         run: |
-          npx nx test tenant-admin --watch=false --no-file-parallelism
-          npx nx test tenant-storefront --watch=false --no-file-parallelism
+          npx vitest run --config apps/tenant-admin/vite.config.ts
+          npx vitest run --config apps/tenant-storefront/vite.config.ts
 
       - name: Verificar compilación de producción (Nx Build)
         working-directory: frontend
