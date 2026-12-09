@@ -71,6 +71,8 @@ export interface ProductAggregate {
   readonly currency?: string;
   readonly categoryName?: string;
   readonly category_name?: string;
+  readonly tax_rate?: number | string | null;
+  readonly effective_tax_rate?: number | string | null;
 
   // Rangos de precio regular a nivel de producto (cobertura multivariante)
   readonly basePriceMin?: number;

@@ -27,6 +27,7 @@ class UpdateCategoryRequest extends FormRequest
                 Rule::exists('categories', 'id'),
             ],
             'description' => ['nullable', 'string', 'max:500'],
+            'tax_rate'    => ['nullable', 'numeric', 'min:0', 'max:100'],
             'is_active' => ['boolean'],
         ];
     }

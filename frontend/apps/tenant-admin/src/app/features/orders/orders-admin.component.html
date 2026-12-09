@@ -82,8 +82,8 @@
               <td>
                 <span
                   class="badge px-2 py-1"
-                  [class.bg-warning]="order.status === 'pending'"
-                  [class.text-dark]="order.status === 'pending'"
+                  [class.bg-warning]="order.status === 'pending' || order.status === 'credit_pending'"
+                  [class.text-dark]="order.status === 'pending' || order.status === 'credit_pending'"
                   [class.bg-success]="order.status === 'paid'"
                   [class.bg-danger]="order.status === 'rejected'"
                 >
@@ -153,15 +153,15 @@
                 <div class="d-flex justify-content-between align-items-center mb-1">
                   <span class="text-muted small">Método:</span>
                   <span class="badge border bg-white text-dark">
-                    {{ selectedOrderDetail()?.payment_method === 'pago_movil' ? 'Pago Móvil (Single)' : 'Stripe (Pro)' }}
+                    {{ selectedOrderDetail()?.payment_method === 'pago_movil' ? 'Pago Móvil (Single)' : (selectedOrderDetail()?.payment_method === 'pos_credit' ? 'Crédito / Fiado POS' : (selectedOrderDetail()?.payment_method?.startsWith('pos_') ? 'Mostrador POS' : 'Stripe (Pro)')) }}
                   </span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center mb-1">
                   <span class="text-muted small">Estado:</span>
                   <span
                     class="badge"
-                    [class.bg-warning]="selectedOrderDetail()?.status === 'pending'"
-                    [class.text-dark]="selectedOrderDetail()?.status === 'pending'"
+                    [class.bg-warning]="selectedOrderDetail()?.status === 'pending' || selectedOrderDetail()?.status === 'credit_pending'"
+                    [class.text-dark]="selectedOrderDetail()?.status === 'pending' || selectedOrderDetail()?.status === 'credit_pending'"
                     [class.bg-success]="selectedOrderDetail()?.status === 'paid'"
                     [class.bg-danger]="selectedOrderDetail()?.status === 'rejected'"
                   >

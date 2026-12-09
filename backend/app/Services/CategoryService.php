@@ -105,6 +105,7 @@ class CategoryService
             'slug' => $slug,
             'parent_id' => array_key_exists('parent_id', $data) ? $data['parent_id'] : $category->parent_id,
             'description' => array_key_exists('description', $data) ? $data['description'] : $category->description,
+            'tax_rate' => array_key_exists('tax_rate', $data) ? $data['tax_rate'] : ($category->tax_rate ?? null),
             'is_active' => array_key_exists('is_active', $data) ? (bool) $data['is_active'] : $category->is_active,
             'updated_at' => now(),
         ]);

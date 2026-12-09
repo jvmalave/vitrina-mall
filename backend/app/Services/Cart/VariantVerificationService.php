@@ -29,6 +29,7 @@ class VariantVerificationService
         // Consulta relacional directa sobre el esquema activo conmutado en PostgreSQL
         $variant = DB::table('product_variants as pv')
             ->join('products as p', 'p.id', '=', 'pv.product_id')
+            ->leftJoin('categories as c', 'c.id', '=', 'p.category_id')
             ->select([
                 'pv.id as variant_id',
                 'pv.sku',
@@ -39,6 +40,8 @@ class VariantVerificationService
                 'pv.flash_ends_at',
                 'p.name as product_name',
                 'p.base_price',
+                'p.tax_rate as product_tax_rate',
+                'c.tax_rate as category_tax_rate',
             ])
             ->where('pv.id', $variantId)
             ->where('p.is_active', true)
@@ -90,6 +93,13 @@ class VariantVerificationService
             ->pluck('av.value', 'a.name')
             ->toArray();
 
+                $storeDefault = app(\App\Services\Commerce\TaxResolutionService::class)->getStoreDefaultTaxRate();
+        $resolvedTaxRate = $variant->product_tax_rate !== null
+            ? number_format((float) $variant->product_tax_rate, 2, '.', '')
+            : ($variant->category_tax_rate !== null
+                ? number_format((float) $variant->category_tax_rate, 2, '.', '')
+                : $storeDefault);
+
         return new VariantStockDTO(
             variantId: (int) $variant->variant_id,
             productName: (string) $variant->product_name,
@@ -97,7 +107,8 @@ class VariantVerificationService
             price: $effectivePrice,
             stock: $availableStock,
             attributes: $attributes,
-            isAvailable: $availableStock > 0
+            isAvailable: $availableStock > 0,
+            taxRate: $resolvedTaxRate
         );
     }
 }

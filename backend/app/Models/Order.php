@@ -61,6 +61,8 @@ class Order extends Model
         'payment_tier',
         'payment_intent_id',
         'subtotal',
+        'exempt_subtotal',
+        'taxable_subtotal',
         'discount_amount',
         'tax_amount',
         'grand_total',
@@ -78,6 +80,8 @@ class Order extends Model
 
     protected $casts = [
         'subtotal'         => 'string',
+        'exempt_subtotal'  => 'string',
+        'taxable_subtotal' => 'string',
         'discount_amount'  => 'string',
         'tax_amount'       => 'string',
         'grand_total'      => 'string',

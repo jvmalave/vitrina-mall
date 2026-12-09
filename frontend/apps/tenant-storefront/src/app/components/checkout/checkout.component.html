@@ -284,7 +284,7 @@
           <div class="item-row">
             <div class="item-info">
               <div class="item-name">{{ item.product_name }}</div>
-              <div class="item-sku">SKU: {{ item.sku }} | Cantidad: {{ item.quantity }}</div>
+              <div class="item-sku">SKU: {{ item.sku }} | Cant: {{ item.quantity }} | {{ (item.tax_rate ?? 16) === 0 ? 'Exento (E)' : 'IVA ' + (item.tax_rate ?? 16) + '%' }}</div>
             </div>
             <div class="item-price">
               ${{ (item.quantity * (+item.price)).toFixed(2) }}
@@ -341,15 +341,32 @@
         </div>
       }
 
-      <div class="summary-line">
-        <span>Base Imponible</span>
-        <span class="value">${{ taxableBase().toFixed(2) }}</span>
-      </div>
 
-      <div class="summary-line">
-        <span>Impuesto (IVA 16%)</span>
-        <span class="value">${{ taxAmount().toFixed(2) }}</span>
-      </div>
+      @if (exemptSubtotal() > 0) {
+          <div class="summary-row" style="display:flex; justify-content:space-between; margin-bottom:0.5rem;">
+            <span>Base Exenta (0% E)</span>
+            <span>{{ exemptSubtotal() | currency:'USD' }}</span>
+          </div>
+        }
+        @if (taxableBase() > 0) {
+          <div class="summary-row" style="display:flex; justify-content:space-between; margin-bottom:0.5rem;">
+            <span>Base Gravada</span>
+            <span>{{ taxableBase() | currency:'USD' }}</span>
+          </div>
+        }
+        @if (taxRateGroups().length > 0) {
+          @for (grp of taxRateGroups(); track grp.rate) {
+            <div class="summary-row" style="display:flex; justify-content:space-between; margin-bottom:0.5rem;">
+              <span>Impuesto (IVA {{ grp.rate }}%)</span>
+              <span>{{ grp.tax | currency:'USD' }}</span>
+            </div>
+          }
+        } @else {
+          <div class="summary-row" style="display:flex; justify-content:space-between; margin-bottom:0.5rem;">
+            <span>Impuesto (IVA 0%)</span>
+            <span>{{ 0 | currency:'USD' }}</span>
+          </div>
+        }
 
       <hr class="divider" />
 

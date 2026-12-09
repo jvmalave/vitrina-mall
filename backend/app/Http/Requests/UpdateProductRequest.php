@@ -27,6 +27,7 @@ class UpdateProductRequest extends FormRequest
             'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->whereNull('deleted_at')],
             'base_price' => ['required', 'numeric', 'min:0'],
             'base_cost_price' => ['nullable', 'numeric', 'min:0'],
+            'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'is_active' => ['boolean'],
             'variants' => ['required', 'array', 'min:1'],
             'variants.*.id' => [

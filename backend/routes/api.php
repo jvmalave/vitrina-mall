@@ -152,6 +152,17 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
         Route::post('admin/pos/orders', [\App\Http\Controllers\Api\V1\PosOrderController::class, 'store'])
             ->name('admin.pos.orders.store');
 
+        // Directorio de Clientes y Cuentas por Cobrar (Fiado / Crédito)
+        Route::prefix('admin/customers')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Api\V1\CustomerAdminController::class, 'index']);
+            Route::post('/', [\App\Http\Controllers\Api\V1\CustomerAdminController::class, 'store']);
+            Route::post('/sync-orders', [\App\Http\Controllers\Api\V1\CustomerAdminController::class, 'syncFromOrders']);
+            Route::post('/send-reminders', [\App\Http\Controllers\Api\V1\CustomerAdminController::class, 'runRemindersNow']);
+            Route::post('/{id}/payments', [\App\Http\Controllers\Api\V1\CustomerAdminController::class, 'recordPayment']);
+            Route::patch('/{id}/toggle-block', [\App\Http\Controllers\Api\V1\CustomerAdminController::class, 'toggleBlock']);
+            Route::get('/{id}', [\App\Http\Controllers\Api\V1\CustomerAdminController::class, 'show']);
+            Route::put('/{id}', [\App\Http\Controllers\Api\V1\CustomerAdminController::class, 'update']);
+        });
         Route::get('admin/dashboard/summary', [TenantDashboardController::class, 'summary'])
             ->name('tenant.dashboard.summary');
 

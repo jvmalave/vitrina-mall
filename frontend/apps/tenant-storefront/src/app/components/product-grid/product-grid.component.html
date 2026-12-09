@@ -225,6 +225,9 @@
                     <span class="regular-price">
                       US$ {{ (product.base_price ?? product.basePrice) | number:'1.2-2' }}
                     </span>
+                    @if (pricesIncludeTax()) {
+                      <small class="d-block text-muted" style="font-size: 0.72rem;">{{ (+(product.effective_tax_rate ?? product.tax_rate ?? 16) === 0) ? 'Exento (E)' : 'IVA incluido' }}</small>
+                    }
                   }
                 </div>
               </div>

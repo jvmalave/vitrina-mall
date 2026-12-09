@@ -114,6 +114,26 @@
               </div>
             </div>
 
+            <!-- Régimen Tributario (IVA Venezuela) -->
+            <div class="mb-3">
+              <label for="prodTaxRate" class="form-label small fw-semibold text-primary">Régimen Tributario (IVA)</label>
+              <select
+                id="prodTaxRate"
+                class="form-select"
+                [ngModel]="taxRate()"
+                (ngModelChange)="taxRate.set($event)"
+              >
+                <option [ngValue]="null">Heredar de la Categoría / Tienda</option>
+                <option [ngValue]="0">Exento / Exonerado (0% - E)</option>
+                <option [ngValue]="8">Alícuota Reducida (8%)</option>
+                <option [ngValue]="16">Alícuota General (16%)</option>
+                <option [ngValue]="31">Alícuota Suntuaria (31%)</option>
+              </select>
+              <small class="text-muted d-block mt-1">
+                Alimentos no procesados y bienes exonerados deben marcarse como <strong>Exento (0% - E)</strong>.
+              </small>
+            </div>
+
             <!-- Descripción -->
             <div class="mb-0">
               <label for="prodDesc" class="form-label small fw-semibold text-primary">Descripción</label>

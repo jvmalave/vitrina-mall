@@ -25,6 +25,7 @@ export interface TenantSettingsData {
   financial?: {
     currency: string;
     tax_rate: string;
+    prices_include_tax?: boolean;
     exchange_rate?: ExchangeRateData;
   };
   payment_methods?: {
@@ -47,7 +48,7 @@ export interface TenantSettingsResponse {
   providedIn: 'root',
 })
 export class TenantConfigService {
-  private readonly http = inject(HttpClient);
+private readonly http = inject(HttpClient);
   private readonly platformId = inject(PLATFORM_ID);
 
   // Signals reactivos para la identidad soberana, tasa BCV y datos bancarios del inquilino
@@ -63,6 +64,7 @@ export class TenantConfigService {
   readonly isLoaded = signal<boolean>(false);
 
   // Tasa Oficial BCV vigente (SSOT Central)
+  readonly pricesIncludeTax = signal<boolean>(true);
   readonly exchangeRateVes = signal<string>('914.0218');
   readonly exchangeRateValueDate = signal<string>('');
 
@@ -91,6 +93,10 @@ export class TenantConfigService {
           this.bannerSubtitle.set(data.branding?.banner_subtitle || '');
           if (data.branding?.secondary_color) {
             this.secondaryColor.set(data.branding.secondary_color);
+          }
+
+          if (data.financial?.prices_include_tax !== undefined) {
+            this.pricesIncludeTax.set(Boolean(data.financial.prices_include_tax));
           }
 
           if (data.financial?.exchange_rate?.rate_ves) {

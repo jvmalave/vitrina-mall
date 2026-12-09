@@ -24,6 +24,7 @@ class StoreCategoryRequest extends FormRequest
         return [
             'name'        => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'tax_rate'    => ['nullable', 'numeric', 'min:0', 'max:100'],
             'parent_id'   => ['nullable', 'integer', 'exists:categories,id'],
             'is_active'   => ['nullable', 'boolean'],
         ];

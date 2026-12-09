@@ -16,6 +16,7 @@ export interface Category {
   slug: string;
   parent_id: number | null;
   description: string | null;
+  tax_rate?: number | null;
   is_active?: boolean;
   children?: Category[];
 }
@@ -24,6 +25,7 @@ export interface CreateCategoryPayload {
   name: string;
   parent_id?: number | null;
   description?: string | null;
+  tax_rate?: number | null;
   is_active?: boolean;
 }
 
@@ -31,6 +33,7 @@ export interface UpdateCategoryPayload {
   name: string;
   parent_id?: number | null;
   description?: string | null;
+  tax_rate?: number | null;
   is_active?: boolean;
 }
 
@@ -80,6 +83,7 @@ export interface CreateVariantPayload {
 export interface CreateProductPayload {
   name: string;
   description?: string | null;
+  tax_rate?: number | null;
   category_id: number;
   base_price: number | string;
   base_cost_price?: number | string | null;
@@ -103,6 +107,7 @@ export interface ProductResponseDTO {
   name: string;
   slug: string;
   description?: string | null;
+  tax_rate?: number | null;
   base_price: string;
   base_cost_price?: string | null;
   is_active: boolean;

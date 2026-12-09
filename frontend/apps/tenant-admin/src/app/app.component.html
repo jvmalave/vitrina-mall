@@ -124,6 +124,16 @@
             <span class="sidebar-text">Venta Rápida (POS)</span>
           </a>
           <a
+            routerLink="/customers"
+            routerLinkActive="active"
+            class="sidebar-link"
+            (click)="closeMobileDrawer()"
+            title="Directorio de Clientes y Cuentas por Cobrar"
+          >
+            <span class="sidebar-icon">👥</span>
+            <span class="sidebar-text">Clientes y Créditos</span>
+          </a>
+          <a
             routerLink="/orders"
             routerLinkActive="active"
             class="sidebar-link"

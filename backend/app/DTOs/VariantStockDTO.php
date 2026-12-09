@@ -14,7 +14,8 @@ readonly class VariantStockDTO
         public float $price,
         public int $stock,
         public array $attributes = [],
-        public bool $isAvailable = true
+        public bool $isAvailable = true,
+        public string $taxRate = '16.00'
     ) {}
 
     /**

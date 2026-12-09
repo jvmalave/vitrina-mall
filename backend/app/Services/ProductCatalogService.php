@@ -58,6 +58,7 @@ class ProductCatalogService
                 'description' => $data['description'] ?? null,
                 'base_price' => $basePrice,
                 'base_cost_price' => $baseCostPrice,
+                'tax_rate' => array_key_exists('tax_rate', $data) ? $data['tax_rate'] : null,
                 'is_active' => true,
             ]);
 
@@ -158,7 +159,7 @@ class ProductCatalogService
     public function listProducts(int $perPage = 15): \Illuminate\Contracts\Pagination\LengthAwarePaginator
     {
         return Product::with([
-            'category:id,name,slug',
+            'category:id,name,slug,tax_rate',
             'variants.attributeValues.attribute',
             'images',
         ])
@@ -205,6 +206,7 @@ class ProductCatalogService
                 'description' => $data['description'] ?? null,
                 'base_price' => $data['base_price'],
                 'base_cost_price' => $data['base_cost_price'] ?? null,
+                'tax_rate' => array_key_exists('tax_rate', $data) ? $data['tax_rate'] : $product->tax_rate,
             ]);
 
             // 2. Sincronización de variantes

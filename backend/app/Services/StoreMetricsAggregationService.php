@@ -15,14 +15,15 @@ final class StoreMetricsAggregationService
 {
     private const DEFAULT_LOW_STOCK_THRESHOLD = 5;
 
+    /**
+     * Estados que representan ventas cerradas (de contado o a crédito otorgado).
+     */
+    private const RECOGNIZED_SALE_STATUSES = ['paid', 'processing', 'completed', 'credit_pending'];
+
     public function __construct(
         private readonly BcvExchangeRateService $bcvRateService,
     ) {}
 
-    /**
-     * Consolida las métricas financieras (ventas, inversión, ganancia neta, desglose por categoría)
-     * y alertas de stock del esquema activo del tenant acotadas al período solicitado.
-     */
     public function aggregateMetrics(
         string $period = 'all',
         ?string $fromDate = null,
@@ -30,22 +31,22 @@ final class StoreMetricsAggregationService
     ): DashboardSummaryDTO {
         [$startUtc, $endUtc, $normalizedPeriod, $displayFrom, $displayTo] = $this->resolveDateWindow($period, $fromDate, $toDate);
 
-        // 1. Ventas Confirmadas (status = paid) en el rango seleccionado
-        $paidQuery = DB::table('orders')
-            ->whereRaw('LOWER(status) = ?', ['paid']);
+        // 1. Ventas Cerradas (Contado + Crédito) en el rango seleccionado
+        $salesQuery = DB::table('orders')
+            ->whereIn(DB::raw('LOWER(status)'), self::RECOGNIZED_SALE_STATUSES);
 
         if ($startUtc !== null && $endUtc !== null) {
-            $paidQuery->whereBetween('created_at', [$startUtc, $endUtc]);
+            $salesQuery->whereBetween('created_at', [$startUtc, $endUtc]);
         }
 
-        $paidStats = $paidQuery
-            ->selectRaw('COUNT(*) as paid_count, COALESCE(SUM(grand_total), 0) as total_sales')
+        $salesStats = $salesQuery
+            ->selectRaw('COUNT(*) as sales_count, COALESCE(SUM(grand_total), 0) as total_sales')
             ->first();
 
-        $paidCount = (int) ($paidStats->paid_count ?? 0);
-        $totalSales = bcadd((string) ($paidStats->total_sales ?? '0'), '0', 4);
+        $paidCount = (int) ($salesStats->sales_count ?? 0);
+        $totalSales = bcadd((string) ($salesStats->total_sales ?? '0'), '0', 4);
 
-        // 2. Pedidos Pendientes (activos en cola o en el rango)
+        // 2. Pedidos Pendientes de Verificación Bancaria (Pago Móvil)
         $pendingQuery = DB::table('orders')
             ->whereRaw('LOWER(status) = ?', ['pending']);
         if ($startUtc !== null && $endUtc !== null) {
@@ -57,7 +58,7 @@ final class StoreMetricsAggregationService
             ? bcdiv($totalSales, (string) $paidCount, 4)
             : '0.0000';
 
-        // 3. Cálculo de Inversión (Costo de artículos vendidos) y Desglose por Categoría
+        // 3. Inversión (Costo de artículos vendidos) y Desglose por Categoría
         $hasUnitCostCol = Schema::hasColumn('order_items', 'unit_cost');
         $hasCostPriceCol = Schema::hasColumn('product_variants', 'cost_price');
 
@@ -70,7 +71,7 @@ final class StoreMetricsAggregationService
             ->leftJoin('product_variants as pv', 'pv.id', '=', 'oi.variant_id')
             ->leftJoin('products as p', 'p.id', '=', 'pv.product_id')
             ->leftJoin('categories as c', 'c.id', '=', 'p.category_id')
-            ->whereRaw('LOWER(o.status) = ?', ['paid']);
+            ->whereIn(DB::raw('LOWER(o.status)'), self::RECOGNIZED_SALE_STATUSES);
 
         if ($startUtc !== null && $endUtc !== null) {
             $itemsQuery->whereBetween('o.created_at', [$startUtc, $endUtc]);
@@ -110,7 +111,7 @@ final class StoreMetricsAggregationService
             ? bcmul(bcdiv($netProfit, $totalSales, 6), '100', 2)
             : '0.00';
 
-        // 4. Valorización del Inventario Restante (al Costo y al Precio de Venta) por Categoría
+        // 4. Valorización del Inventario Restante por Categoría
         $invCostExpr = $hasCostPriceCol ? 'COALESCE(pv.cost_price, 0)' : '0';
         $invRows = DB::table('product_variants as pv')
             ->leftJoin('products as p', 'p.id', '=', 'pv.product_id')
@@ -144,7 +145,6 @@ final class StoreMetricsAggregationService
             ];
         }
 
-        // Consolidar desglose por categoría combinando ventas + inventario restante
         $allCategoryNames = array_unique(array_merge(array_keys($categorySalesMap), array_keys($categoryInvMap)));
         $categoryBreakdown = [];
         foreach ($allCategoryNames as $catName) {
@@ -164,19 +164,33 @@ final class StoreMetricsAggregationService
             $categoryBreakdown[] = array_merge($s, $i);
         }
 
-        // Ordenar categorías por ventas descendentes
         usort($categoryBreakdown, static fn (array $a, array $b): int => bccomp($b['sales_usd'], $a['sales_usd'], 4));
 
-        // 5. Tasa Oficial BCV Vigente y conversión de ventas a Bolívares
+        // 5. Tasa Oficial BCV y Cartera en Crédito
         $bcvInfo = $this->bcvRateService->getCurrentRate();
         $totalSalesVes = $this->bcvRateService->convertUsdToVes($totalSales, $bcvInfo['rate_ves'], 2);
 
-        // 6. Extracción de variantes con existencias críticas
-        $lowStockVariants = $this->extractLowStockVariants();
+        $accountsReceivableUsd = '0.0000';
+        $debtorsCount = 0;
+        if (Schema::hasTable('customers')) {
+            $recStats = DB::table('customers')
+                ->where('is_active', true)
+                ->selectRaw('COUNT(*) FILTER (WHERE current_balance > 0) as debtors_count, COALESCE(SUM(current_balance), 0) as total_rec')
+                ->first();
+            $accountsReceivableUsd = bcadd((string) ($recStats->total_rec ?? '0'), '0', 4);
+            $debtorsCount = (int) ($recStats->debtors_count ?? 0);
+        }
+        $accountsReceivableVes = $this->bcvRateService->convertUsdToVes($accountsReceivableUsd, $bcvInfo['rate_ves'], 2);
 
-        // Verificar si existen órdenes históricas en la tienda para evitar Empty State falso al filtrar "Hoy"
+        // 6. Bitácora Cronológica de Operaciones del Período (Ventas Contado, Crédito y Abonos)
+        $activityLog = $this->buildPeriodActivityLog($startUtc, $endUtc, $bcvInfo['rate_ves']);
+
+        // 7. Alertas de stock bajo y Resumen Tributario (Libro de Ventas del Período)
+        $lowStockVariants = $this->extractLowStockVariants();
+        $taxSummary = $this->buildPeriodTaxSummary($startUtc, $endUtc, $bcvInfo['rate_ves']);
+
         $totalHistoricalOrders = (int) DB::table('orders')->count();
-        $hasTransactions = ($totalHistoricalOrders > 0 || $paidCount > 0 || $pendingOrders > 0);
+        $hasTransactions = ($totalHistoricalOrders > 0 || $paidCount > 0 || $pendingOrders > 0 || count($activityLog) > 0);
 
         return new DashboardSummaryDTO(
             totalSales: $totalSales,
@@ -189,8 +203,12 @@ final class StoreMetricsAggregationService
             averageTicket: $averageTicket,
             inventoryCostValue: $inventoryCostValue,
             inventoryRetailValue: $inventoryRetailValue,
+            accountsReceivableUsd: $accountsReceivableUsd,
+            accountsReceivableVes: $accountsReceivableVes,
+            debtorsCount: $debtorsCount,
             exchangeRate: $bcvInfo,
             categoryBreakdown: $categoryBreakdown,
+            activityLog: $activityLog,
             periodRange: [
                 'period' => $normalizedPeriod,
                 'from'   => $displayFrom,
@@ -198,12 +216,150 @@ final class StoreMetricsAggregationService
             ],
             lowStockAlerts: $lowStockVariants,
             hasTransactions: $hasTransactions,
+            taxSummary: $taxSummary,
         );
     }
 
     /**
-     * Resuelve el rango cronológico en UTC a partir de la zona operativa America/Caracas.
+     * Construye el libro diario de operaciones del comercio dentro del rango seleccionado,
+     * unificando ventas de contado, ventas a crédito y abonos a cuentas por cobrar.
      *
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildPeriodActivityLog(?Carbon $startUtc, ?Carbon $endUtc, string $bcvRateVes): array
+    {
+        $entries = [];
+        $tz = 'America/Caracas';
+
+        // A) Órdenes registradas en el período
+        $ordersQ = DB::table('orders')
+            ->orderByDesc('created_at')
+            ->limit(100);
+
+        if ($startUtc !== null && $endUtc !== null) {
+            $ordersQ->whereBetween('created_at', [$startUtc, $endUtc]);
+        }
+
+        $orders = $ordersQ->get();
+        $orderIds = $orders->pluck('id')->all();
+
+        $itemsByOrder = [];
+        if (! empty($orderIds)) {
+            $allItems = DB::table('order_items')
+                ->whereIn('order_id', $orderIds)
+                ->get();
+            foreach ($allItems as $it) {
+                $itemsByOrder[$it->order_id][] = "{$it->quantity}x {$it->product_name}";
+            }
+        }
+
+        foreach ($orders as $o) {
+            $status = strtolower((string) $o->status);
+            $method = strtolower((string) $o->payment_method);
+            $isCredit = ($status === 'credit_pending' || $method === 'pos_credit');
+
+            $typeLabel = $isCredit
+                ? 'Venta a Crédito'
+                : ($status === 'rejected' ? 'Pedido Rechazado' : ($status === 'pending' ? 'Pedido por Verificar' : 'Venta Contado'));
+
+            $typeCode = $isCredit ? 'credit_sale' : ($status === 'rejected' ? 'rejected' : 'cash_sale');
+
+            $methodLabel = match ($method) {
+                'pos_credit'     => 'Crédito / Fiado',
+                'pos_cash_usd'   => 'Efectivo ($)',
+                'pos_cash_ves'   => 'Efectivo (Bs.)',
+                'pos_pago_movil' => 'Pago Móvil POS',
+                'pos_debit_card' => 'Punto / Biopago',
+                'pago_movil'     => 'Pago Móvil Web',
+                'stripe'         => 'Tarjeta (Stripe)',
+                default          => strtoupper($method),
+            };
+
+            $itemsSummary = isset($itemsByOrder[$o->id])
+                ? implode(', ', $itemsByOrder[$o->id])
+                : 'Orden comercial';
+
+            $amtUsd = bcadd((string) $o->grand_total, '0', 2);
+            $amtVes = $this->bcvRateService->convertUsdToVes($amtUsd, $bcvRateVes, 2);
+            $createdCaracas = Carbon::parse((string) $o->created_at)->setTimezone($tz);
+
+            $entries[] = [
+                'timestamp_sort' => $createdCaracas->timestamp,
+                'date_formatted' => $createdCaracas->format('d/m/Y h:i A'),
+                'type_code'      => $typeCode,
+                'type_label'     => $typeLabel,
+                'reference'      => (string) $o->order_number,
+                'customer_name'  => (string) ($o->customer_name ?: 'Cliente Mostrador'),
+                'detail'         => $itemsSummary,
+                'payment_method' => $methodLabel,
+                'status'         => strtoupper($status),
+                'amount_usd'     => $amtUsd,
+                'amount_ves'     => $amtVes,
+            ];
+        }
+
+        // B) Abonos a Cuentas por Cobrar recibidos en el período
+        if (Schema::hasTable('customer_ledger_entries') && Schema::hasTable('customers')) {
+            $abonosQ = DB::table('customer_ledger_entries as cle')
+                ->join('customers as c', 'c.id', '=', 'cle.customer_id')
+                ->where('cle.type', 'payment')
+                ->orderByDesc('cle.created_at')
+                ->limit(100)
+                ->select([
+                    'cle.id',
+                    'cle.amount',
+                    'cle.payment_method',
+                    'cle.reference',
+                    'cle.notes',
+                    'cle.created_at',
+                    'c.full_name as customer_name',
+                ]);
+
+            if ($startUtc !== null && $endUtc !== null) {
+                $abonosQ->whereBetween('cle.created_at', [$startUtc, $endUtc]);
+            }
+
+            foreach ($abonosQ->get() as $ab) {
+                $m = strtolower((string) ($ab->payment_method ?? 'cash_usd'));
+                $mLabel = match ($m) {
+                    'cash_usd', 'pos_cash_usd'     => 'Efectivo ($)',
+                    'cash_ves', 'pos_cash_ves'     => 'Efectivo (Bs.)',
+                    'pago_movil', 'pos_pago_movil' => 'Pago Móvil',
+                    'debit_card', 'pos_debit_card' => 'Punto / Biopago',
+                    'transfer'                     => 'Transferencia',
+                    default                        => strtoupper($m),
+                };
+
+                $amtUsd = bcadd((string) $ab->amount, '0', 2);
+                $amtVes = $this->bcvRateService->convertUsdToVes($amtUsd, $bcvRateVes, 2);
+                $createdCaracas = Carbon::parse((string) $ab->created_at)->setTimezone($tz);
+                $noteTxt = (string) ($ab->notes ?: 'Abono a cuenta por cobrar');
+                if (! empty($ab->reference)) {
+                    $noteTxt .= " · Ref: {$ab->reference}";
+                }
+
+                $entries[] = [
+                    'timestamp_sort' => $createdCaracas->timestamp,
+                    'date_formatted' => $createdCaracas->format('d/m/Y h:i A'),
+                    'type_code'      => 'credit_payment',
+                    'type_label'     => 'Abono Crédito',
+                    'reference'      => 'ABONO-' . str_pad((string) $ab->id, 4, '0', STR_PAD_LEFT),
+                    'customer_name'  => (string) $ab->customer_name,
+                    'detail'         => $noteTxt,
+                    'payment_method' => $mLabel,
+                    'status'         => 'ABONO_RECIBIDO',
+                    'amount_usd'     => $amtUsd,
+                    'amount_ves'     => $amtVes,
+                ];
+            }
+        }
+
+        usort($entries, static fn (array $a, array $b): int => $b['timestamp_sort'] <=> $a['timestamp_sort']);
+
+        return array_slice($entries, 0, 80);
+    }
+
+    /**
      * @return array{0: ?Carbon, 1: ?Carbon, 2: string, 3: string, 4: string}
      */
     private function resolveDateWindow(string $period, ?string $fromDate, ?string $toDate): array
@@ -299,5 +455,97 @@ final class StoreMetricsAggregationService
         }
 
         return $alerts;
+    }
+
+    /**
+     * Construye el Resumen Tributario (Libro de Ventas) del período seleccionado.
+     * Incluye el 100% del Débito Fiscal (IVA) causado en ventas de contado y ventas a crédito
+     * facturadas dentro del rango, conforme a la Ley de IVA venezolana.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildPeriodTaxSummary(?Carbon $startUtc, ?Carbon $endUtc, string $bcvRateVes): array
+    {
+        $ordersQ = DB::table('orders')
+            ->whereIn(DB::raw('LOWER(status)'), self::RECOGNIZED_SALE_STATUSES);
+
+        if ($startUtc !== null && $endUtc !== null) {
+            $ordersQ->whereBetween('created_at', [$startUtc, $endUtc]);
+        }
+
+        $orders = $ordersQ->get();
+        $orderIds = $orders->pluck('id')->all();
+
+        $exemptTotal = '0.0000';
+        $taxableTotal = '0.0000';
+        $taxTotal = '0.0000';
+        $cashTaxTotal = '0.0000';
+        $creditTaxTotal = '0.0000';
+
+        foreach ($orders as $o) {
+            $oTax = bcadd((string) ($o->tax_amount ?? '0'), '0', 4);
+            $oExempt = bcadd((string) ($o->exempt_subtotal ?? '0'), '0', 4);
+            $oTaxable = bcadd((string) ($o->taxable_subtotal ?? '0'), '0', 4);
+
+            // Compatibilidad con órdenes previas que no tenían exempt/taxable poblados
+            if (bccomp($oExempt, '0.0000', 4) === 0 && bccomp($oTaxable, '0.0000', 4) === 0) {
+                $netOrder = bcsub((string) $o->grand_total, $oTax, 4);
+                if (bccomp($oTax, '0.0000', 4) === 1) {
+                    $oTaxable = $netOrder;
+                } else {
+                    $oExempt = $netOrder;
+                }
+            }
+
+            $exemptTotal = bcadd($exemptTotal, $oExempt, 4);
+            $taxableTotal = bcadd($taxableTotal, $oTaxable, 4);
+            $taxTotal = bcadd($taxTotal, $oTax, 4);
+
+            $isCredit = (strtolower((string) $o->status) === 'credit_pending' || strtolower((string) $o->payment_method) === 'pos_credit');
+            if ($isCredit) {
+                $creditTaxTotal = bcadd($creditTaxTotal, $oTax, 4);
+            } else {
+                $cashTaxTotal = bcadd($cashTaxTotal, $oTax, 4);
+            }
+        }
+
+        // Desglose por alícuota desde order_items
+        $rateBreakdown = [];
+        if (! empty($orderIds) && Schema::hasColumn('order_items', 'tax_rate')) {
+            $rateRows = DB::table('order_items')
+                ->whereIn('order_id', $orderIds)
+                ->selectRaw('COALESCE(tax_rate, 0) as tax_rate, COALESCE(SUM(line_subtotal - COALESCE(tax_amount, 0)), 0) as net_base, COALESCE(SUM(tax_amount), 0) as total_tax, COUNT(*) as items_count')
+                ->groupBy('tax_rate')
+                ->orderBy('tax_rate', 'asc')
+                ->get();
+
+            foreach ($rateRows as $r) {
+                $rateVal = (float) $r->tax_rate;
+                $baseUsd = bcadd((string) $r->net_base, '0', 2);
+                $taxUsd = bcadd((string) $r->total_tax, '0', 2);
+                $rateBreakdown[] = [
+                    'tax_rate'    => number_format($rateVal, 2, '.', ''),
+                    'label'       => $rateVal <= 0 ? 'Exento / Exonerado (0% E)' : "Alícuota {$rateVal}%",
+                    'base_usd'    => $baseUsd,
+                    'tax_usd'     => $taxUsd,
+                    'tax_ves'     => $this->bcvRateService->convertUsdToVes($taxUsd, $bcvRateVes, 2),
+                    'items_count' => (int) $r->items_count,
+                ];
+            }
+        }
+
+        $taxTotalFmt = bcadd($taxTotal, '0', 2);
+
+        return [
+            'exempt_sales_usd'  => bcadd($exemptTotal, '0', 2),
+            'exempt_sales_ves'  => $this->bcvRateService->convertUsdToVes(bcadd($exemptTotal, '0', 2), $bcvRateVes, 2),
+            'taxable_base_usd'  => bcadd($taxableTotal, '0', 2),
+            'taxable_base_ves'  => $this->bcvRateService->convertUsdToVes(bcadd($taxableTotal, '0', 2), $bcvRateVes, 2),
+            'total_tax_usd'     => $taxTotalFmt,
+            'total_tax_ves'     => $this->bcvRateService->convertUsdToVes($taxTotalFmt, $bcvRateVes, 2),
+            'cash_tax_usd'      => bcadd($cashTaxTotal, '0', 2),
+            'credit_tax_usd'    => bcadd($creditTaxTotal, '0', 2),
+            'by_rate'           => $rateBreakdown,
+        ];
     }
 }

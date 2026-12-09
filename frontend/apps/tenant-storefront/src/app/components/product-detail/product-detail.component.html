@@ -62,6 +62,9 @@
               <span class="original-price-crossed">${{ state.activeVariant()?.price | number:'1.2-2' }}</span>
             } @else {
               <span class="regular-price">${{ (state.activeVariant()?.price || prod.basePrice || prod.base_price) | number:'1.2-2' }}</span>
+              @if (pricesIncludeTax()) {
+                <span class="badge bg-light text-secondary border ms-2" style="font-size: 0.72rem;">{{ (+(prod.effective_tax_rate ?? prod.tax_rate ?? 16) === 0) ? 'Exento (E)' : 'IVA incluido' }}</span>
+              }
             }
           </div>
         </header>
