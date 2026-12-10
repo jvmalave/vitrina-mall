@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\V1\SaaS\TenantLifecycleController;
 use App\Http\Controllers\Api\V1\SaaS\SaaSAnalyticsController;
 use App\Http\Controllers\Api\V1\SaaS\ForensicAuditController;
 use App\Http\Controllers\Api\V1\SaaS\ExchangeRateAdminController;
+use App\Http\Controllers\Api\V1\SaaS\TaxRateAdminController;
 
 use Illuminate\Support\Facades\Route;
 
@@ -215,4 +216,10 @@ Route::prefix('v1/saas')->group(function (): void {
     Route::get('/exchange-rates/status', [ExchangeRateAdminController::class, 'status']);
     Route::post('/exchange-rates/manual', [ExchangeRateAdminController::class, 'storeManual']);
     Route::post('/exchange-rates/sync', [ExchangeRateAdminController::class, 'triggerSync']);
+
+    // Gobernanza Tributaria Centralizada (Alícuotas IVA)
+    Route::get('/tax-rates', [TaxRateAdminController::class, 'index']);
+    Route::post('/tax-rates', [TaxRateAdminController::class, 'store']);
+    Route::put('/tax-rates/{id}', [TaxRateAdminController::class, 'update']);
+    Route::patch('/tax-rates/{id}/toggle-status', [TaxRateAdminController::class, 'toggleStatus']);
 });

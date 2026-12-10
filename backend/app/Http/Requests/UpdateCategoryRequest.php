@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\ValidActiveTaxRate;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +28,7 @@ class UpdateCategoryRequest extends FormRequest
                 Rule::exists('categories', 'id'),
             ],
             'description' => ['nullable', 'string', 'max:500'],
-            'tax_rate'    => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'tax_rate'    => ['nullable', 'numeric', 'min:0', 'max:100', new ValidActiveTaxRate()],
             'is_active' => ['boolean'],
         ];
     }

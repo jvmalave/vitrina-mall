@@ -150,6 +150,20 @@
       </a>
 
       <a
+        routerLink="/tax-rates"
+        routerLinkActive="active-route"
+        class="sa-nav-item"
+        (click)="closeMobileDrawer()"
+        data-testid="nav-link-tax-rates"
+        [title]="isSidebarCollapsed() ? 'Gobernanza Tributaria IVA' : ''"
+      >
+        <span class="sa-nav-icon" aria-hidden="true">🧾</span>
+        @if (!isSidebarCollapsed()) {
+          <span class="sa-nav-label">Alícuotas IVA (SENIAT)</span>
+        }
+      </a>
+
+      <a
         routerLink="/forensic-audit"
         routerLinkActive="active-route"
         class="sa-nav-item"

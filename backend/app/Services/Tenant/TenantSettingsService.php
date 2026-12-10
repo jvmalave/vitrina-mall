@@ -368,7 +368,8 @@ class TenantSettingsService
                 'currency'           => (string) ($financial['currency'] ?? 'USD'),
                 'tax_rate'           => bcadd((string) ($financial['tax_rate'] ?? '16.00'), '0', 2),
                 'prices_include_tax' => array_key_exists('prices_include_tax', $financial) ? (bool) $financial['prices_include_tax'] : true,
-                'exchange_rate'      => $bcvRate,
+                'exchange_rate'       => $bcvRate,
+                'available_tax_rates' => app(\App\Services\SaaS\TaxGovernanceService::class)->getActiveRates(),
             ],
             'payment_methods' => [
                 'pago_movil' => [

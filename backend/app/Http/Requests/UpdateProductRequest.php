@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Models\Product;
+use App\Rules\ValidActiveTaxRate;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,7 +28,7 @@ class UpdateProductRequest extends FormRequest
             'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->whereNull('deleted_at')],
             'base_price' => ['required', 'numeric', 'min:0'],
             'base_cost_price' => ['nullable', 'numeric', 'min:0'],
-            'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100', new ValidActiveTaxRate()],
             'is_active' => ['boolean'],
             'variants' => ['required', 'array', 'min:1'],
             'variants.*.id' => [

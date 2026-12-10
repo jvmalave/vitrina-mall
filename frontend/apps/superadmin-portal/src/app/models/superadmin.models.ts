@@ -258,3 +258,42 @@ export interface UpdateSubscriptionPayload {
   payment_method: string;
   notes?: string;
 }
+
+export interface TaxRatePropagationStats {
+  tenants_updated: number;
+  categories_updated: number;
+  products_updated: number;
+}
+
+export interface TaxRateItem {
+  id: number;
+  code: string;
+  name: string;
+  rate: string;
+  is_default: boolean;
+  is_system: boolean;
+  is_active: boolean;
+  effective_from: string;
+  propagation?: TaxRatePropagationStats;
+}
+
+export interface TaxRatesGovernancePayload {
+  tax_rates: TaxRateItem[];
+  default_rate: string;
+}
+
+export interface CreateTaxRatePayload {
+  code: string;
+  name: string;
+  rate: number;
+  is_default?: boolean;
+  effective_from?: string;
+}
+
+export interface UpdateTaxRatePayload {
+  name?: string;
+  rate?: number;
+  is_default?: boolean;
+  effective_from?: string;
+  propagate_to_tenants?: boolean;
+}

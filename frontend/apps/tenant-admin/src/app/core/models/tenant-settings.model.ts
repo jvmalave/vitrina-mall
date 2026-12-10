@@ -35,11 +35,23 @@ export interface BcvExchangeRateInfo {
   updated_at?: string;
 }
 
+export interface AvailableTaxRateItem {
+  id: number;
+  code: string;
+  name: string;
+  rate: string;
+  is_default: boolean;
+  is_system: boolean;
+  is_active: boolean;
+  effective_from: string;
+}
+
 export interface TenantFinancialSettings {
   currency: string;
   tax_rate: string | number;
   prices_include_tax?: boolean;
   exchange_rate?: BcvExchangeRateInfo;
+  available_tax_rates?: AvailableTaxRateItem[];
 }
 
 export interface PagoMovilSettings {

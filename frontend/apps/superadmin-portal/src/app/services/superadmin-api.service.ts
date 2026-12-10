@@ -19,6 +19,10 @@ import {
   UpdateCommunityPayload,
   UpdateSubscriptionPayload,
   UpdateTenantPayload,
+  TaxRateItem,
+  TaxRatesGovernancePayload,
+  CreateTaxRatePayload,
+  UpdateTaxRatePayload,
 } from '../models/superadmin.models';
 
 /**
@@ -47,6 +51,10 @@ export class SuperAdminApiService {
   readonly currentBcvRateSignal = signal<BcvRateCurrent | null>(null);
   readonly activeBcvAlertSignal = signal<BcvSyncAlert | null>(null);
   readonly recentBcvRatesSignal = signal<BcvRateHistoryItem[]>([]);
+
+  // Signals de Gobernanza Tributaria (Alícuotas IVA)
+  readonly taxRatesSignal = signal<TaxRateItem[]>([]);
+  readonly defaultTaxRateSignal = signal<string>('16.00');
 
   readonly hasActiveBcvAlert = computed(() => this.activeBcvAlertSignal() !== null);
 
@@ -276,6 +284,62 @@ export class SuperAdminApiService {
           if (res.data?.recent_rates) {
             this.recentBcvRatesSignal.set(res.data.recent_rates);
           }
+        })
+      );
+  }
+
+  loadTaxRates(): Observable<ApiResponse<TaxRatesGovernancePayload>> {
+    return this.http
+      .get<ApiResponse<TaxRatesGovernancePayload>>(`${this.apiBaseUrl}/tax-rates`)
+      .pipe(
+        tap((res) => {
+          this.taxRatesSignal.set(res.data.tax_rates ?? []);
+          this.defaultTaxRateSignal.set(res.data.default_rate ?? '16.00');
+        })
+      );
+  }
+
+  createTaxRate(payload: CreateTaxRatePayload): Observable<ApiResponse<TaxRateItem>> {
+    return this.http
+      .post<ApiResponse<TaxRateItem>>(`${this.apiBaseUrl}/tax-rates`, payload)
+      .pipe(
+        tap((res) => {
+          this.taxRatesSignal.update((list) => [...list, res.data]);
+          if (res.data.is_default) {
+            this.defaultTaxRateSignal.set(res.data.rate);
+          }
+        })
+      );
+  }
+
+  updateTaxRate(id: number, payload: UpdateTaxRatePayload): Observable<ApiResponse<TaxRateItem>> {
+    return this.http
+      .put<ApiResponse<TaxRateItem>>(`${this.apiBaseUrl}/tax-rates/${id}`, payload)
+      .pipe(
+        tap((res) => {
+          this.taxRatesSignal.update((list) =>
+            list.map((item) => {
+              if (item.id === id) return res.data;
+              return res.data.is_default ? { ...item, is_default: false } : item;
+            })
+          );
+          if (res.data.is_default) {
+            this.defaultTaxRateSignal.set(res.data.rate);
+          }
+        })
+      );
+  }
+
+  toggleTaxRateStatus(id: number, isActive: boolean): Observable<ApiResponse<TaxRateItem>> {
+    return this.http
+      .patch<ApiResponse<TaxRateItem>>(`${this.apiBaseUrl}/tax-rates/${id}/toggle-status`, {
+        is_active: isActive,
+      })
+      .pipe(
+        tap((res) => {
+          this.taxRatesSignal.update((list) =>
+            list.map((item) => (item.id === id ? res.data : item))
+          );
         })
       );
   }

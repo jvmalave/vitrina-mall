@@ -4,6 +4,7 @@ import { CommunitiesProvisioningComponent } from './components/communities-provi
 import { TenantLifecycleComponent } from './components/lifecycle/tenant-lifecycle.component';
 import { ForensicAuditComponent } from './components/forensic-audit/forensic-audit.component';
 import { ExchangeRateGovernanceComponent } from './components/exchange-rate-governance/exchange-rate-governance.component';
+import { TaxRateGovernanceComponent } from './components/tax-rate-governance/tax-rate-governance.component';
 
 /**
  * Definición de Rutas de la Consola Central SuperAdmin
@@ -28,6 +29,11 @@ export const appRoutes: Routes = [
     path: 'lifecycle',
     component: TenantLifecycleComponent,
     title: 'Ciclo de Vida y Suscripciones · Vitrina Mall',
+  },
+  {
+    path: 'tax-rates',
+    component: TaxRateGovernanceComponent,
+    title: 'Gobernanza Tributaria IVA · Vitrina Mall',
   },
   {
     path: 'exchange-rates',
