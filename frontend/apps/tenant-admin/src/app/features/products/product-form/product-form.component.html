@@ -124,7 +124,7 @@
                 (ngModelChange)="taxRate.set($event)"
               >
                 <option [ngValue]="null">Heredar de la Categoría / Tienda</option>
-                @for (tr of (settingsClient?.availableTaxRates?.() ?? []); track tr.code) {
+                @for (tr of (settingsClient ? settingsClient.availableTaxRates() : []); track tr.code) {
                   <option [ngValue]="+tr.rate">{{ tr.name }} ({{ tr.rate }}%)</option>
                 }
               </select>

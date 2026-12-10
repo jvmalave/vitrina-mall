@@ -47,6 +47,7 @@ export interface FlattenedCategoryOption {
   styleUrls: ['./product-form.component.scss'],
 })
 export class ProductFormComponent implements OnInit {
+  readonly settingsClient = inject(TenantSettingsClientService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly categoryService = inject(CategoryAttributeService);
@@ -129,6 +130,7 @@ export class ProductFormComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadCatalogDependencies();
+    this.settingsClient?.ensureTaxRatesLoaded?.();
     this.inspectRouteMode();
   }
 

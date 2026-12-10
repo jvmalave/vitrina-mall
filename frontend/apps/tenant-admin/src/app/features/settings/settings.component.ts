@@ -30,6 +30,7 @@ export interface VenezuelanBankOption {
 })
 export class SettingsComponent implements OnInit {
   private readonly settingsService = inject(TenantSettingsClientService);
+  readonly settingsClient = this.settingsService;
   private readonly notificationService = inject(NotificationService);
   public readonly teamService = inject(TenantUserClientService);
   public readonly authService = inject(AuthClientService);

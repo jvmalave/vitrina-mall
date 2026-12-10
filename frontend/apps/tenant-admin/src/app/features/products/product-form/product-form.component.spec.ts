@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
@@ -73,6 +74,7 @@ describe('ProductFormComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ProductFormComponent],
       providers: [
+        provideHttpClient(),
         
         provideRouter([]),
         { provide: CategoryAttributeService, useValue: mockCategoryService },
