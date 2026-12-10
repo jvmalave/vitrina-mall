@@ -7,6 +7,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { CategoryAttributeService } from '../../../core/services/category-attribute.service';
+import { TenantSettingsClientService } from '../../../core/services/tenant-settings-client.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import {
   Category,
@@ -23,6 +24,7 @@ import {
 })
 export class CategoryTreeComponent implements OnInit {
   private readonly catalogService = inject(CategoryAttributeService);
+  readonly settingsClient = inject(TenantSettingsClientService);
   private readonly notificationService = inject(NotificationService);
   private readonly fb = inject(FormBuilder);
 
@@ -54,6 +56,7 @@ export class CategoryTreeComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadCategories();
+    this.settingsClient.ensureTaxRatesLoaded();
 
     this.categoryForm.get('name')?.valueChanges.subscribe((value) => {
       this.slugPreview.set(this.slugify(value || ''));

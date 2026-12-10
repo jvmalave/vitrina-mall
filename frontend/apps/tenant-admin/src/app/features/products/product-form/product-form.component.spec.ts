@@ -73,6 +73,7 @@ describe('ProductFormComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ProductFormComponent],
       providers: [
+        
         provideRouter([]),
         { provide: CategoryAttributeService, useValue: mockCategoryService },
         { provide: ProductService, useValue: mockProductService },

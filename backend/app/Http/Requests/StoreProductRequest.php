@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Rules\ValidActiveTaxRate;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -49,7 +50,7 @@ class StoreProductRequest extends FormRequest
                 'regex:/^\d+(\.\d{1,4})?$/',
                 'min:0',
             ],
-            'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100', new ValidActiveTaxRate()],
             'base_cost_price' => [
                 'nullable',
                 'numeric',

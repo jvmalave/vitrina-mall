@@ -124,10 +124,9 @@
                 (ngModelChange)="taxRate.set($event)"
               >
                 <option [ngValue]="null">Heredar de la Categoría / Tienda</option>
-                <option [ngValue]="0">Exento / Exonerado (0% - E)</option>
-                <option [ngValue]="8">Alícuota Reducida (8%)</option>
-                <option [ngValue]="16">Alícuota General (16%)</option>
-                <option [ngValue]="31">Alícuota Suntuaria (31%)</option>
+                @for (tr of (settingsClient?.availableTaxRates?.() ?? []); track tr.code) {
+                  <option [ngValue]="+tr.rate">{{ tr.name }} ({{ tr.rate }}%)</option>
+                }
               </select>
               <small class="text-muted d-block mt-1">
                 Alimentos no procesados y bienes exonerados deben marcarse como <strong>Exento (0% - E)</strong>.

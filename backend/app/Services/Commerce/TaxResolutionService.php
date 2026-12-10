@@ -6,6 +6,7 @@ namespace App\Services\Commerce;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Services\SaaS\TaxGovernanceService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -43,7 +44,7 @@ class TaxResolutionService
                 $fin = $settings['financial'] ?? [];
                 $rate = isset($fin['tax_rate'])
                     ? number_format((float) $fin['tax_rate'], 2, '.', '')
-                    : '16.00';
+                    : app(TaxGovernanceService::class)->getDefaultRate();
                 $includeTax = array_key_exists('prices_include_tax', $fin)
                     ? (bool) $fin['prices_include_tax']
                     : true;
@@ -56,7 +57,7 @@ class TaxResolutionService
         }
 
         return [
-            'tax_rate'           => '16.00',
+            'tax_rate'           => app(TaxGovernanceService::class)->getDefaultRate(),
             'prices_include_tax' => true,
         ];
     }

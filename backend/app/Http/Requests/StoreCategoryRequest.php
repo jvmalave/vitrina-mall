@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\ValidActiveTaxRate;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreCategoryRequest extends FormRequest
@@ -24,7 +25,7 @@ class StoreCategoryRequest extends FormRequest
         return [
             'name'        => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:1000'],
-            'tax_rate'    => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'tax_rate'    => ['nullable', 'numeric', 'min:0', 'max:100', new ValidActiveTaxRate()],
             'parent_id'   => ['nullable', 'integer', 'exists:categories,id'],
             'is_active'   => ['nullable', 'boolean'],
         ];
