@@ -291,9 +291,25 @@ final class TenantLifecycleService
         $subscription = DB::table('tenancy.subscriptions')->where('tenant_id', $tenantId)->first();
         $domains = DB::table('tenancy.domains')->where('tenant_id', $tenantId)->pluck('domain')->all();
 
-        $baseDate = (! empty($subscription?->current_period_ends_at) && CarbonImmutable::parse((string) $subscription->current_period_ends_at, 'UTC')->gt($nowUtc))
-            ? CarbonImmutable::parse((string) $subscription->current_period_ends_at, 'UTC')
-            : $nowUtc;
+        // Regla comercial Plan Demo (Nivel 0): vigencia estricta de 1 mes y uso único por comercio
+        if ($planLevel === 0) {
+            $alreadyUsedDemo = DB::table('audit.trail_logs')
+                ->where('tenant_id', (string) $tenant->uuid)
+                ->where('action', 'TENANT_SUBSCRIPTION_UPDATED')
+                ->whereRaw("after_state->>'plan_level' = '0'")
+                ->exists();
+
+            if ($alreadyUsedDemo || ($subscription && (int) $subscription->plan_level === 0)) {
+                throw new InvalidArgumentException('Este comercio ya utilizó el Plan Demo promocional de 30 días. Selecciona un plan comercial (Básico, Pro o Enterprise).');
+            }
+
+            $months = 1;
+            $baseDate = $nowUtc;
+        } else {
+            $baseDate = (! empty($subscription?->current_period_ends_at) && CarbonImmutable::parse((string) $subscription->current_period_ends_at, 'UTC')->gt($nowUtc))
+                ? CarbonImmutable::parse((string) $subscription->current_period_ends_at, 'UTC')
+                : $nowUtc;
+        }
 
         $newPeriodEnd = $baseDate->addMonths(max(1, $months));
         $newGraceEnd = $newPeriodEnd->addDays(5);

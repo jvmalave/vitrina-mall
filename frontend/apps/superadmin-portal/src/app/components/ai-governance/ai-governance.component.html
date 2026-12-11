@@ -1,0 +1,187 @@
+<div class="container-fluid px-3 px-lg-4">
+  <!-- Cabecera -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h1 class="h4 fw-bold mb-1">✨ Gobernanza de Créditos IA · Vitrina AI Studio</h1>
+      <p class="text-muted small mb-0">
+        Configura la asignación mensual de Créditos IA por Plan de Suscripción y gestiona cuotas especiales por tienda.
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="badge bg-dark px-3 py-2">Período: {{ period() || '—' }}</span>
+      <span class="badge bg-primary px-3 py-2">{{ activeDriver() }} ({{ activeModel() }})</span>
+      <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="isLoading()" (click)="loadOverview()">
+        ↻ Actualizar
+      </button>
+    </div>
+  </div>
+
+  <!-- Indicadores Globales -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="small text-muted text-uppercase fw-semibold">Comercios Monitoreados</div>
+          <div class="h3 fw-bold mb-0 mt-1">{{ tenants().length }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="small text-muted text-uppercase fw-semibold">Créditos Mensuales Asignados</div>
+          <div class="h3 fw-bold text-primary mb-0 mt-1">{{ totalAssignedCredits() | number }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="small text-muted text-uppercase fw-semibold">Consumo Acumulado del Mes</div>
+          <div class="h3 fw-bold text-success mb-0 mt-1">{{ totalUsedCredits() | number }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sección 1: Cuotas Mensuales por Plan de Suscripción -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-bottom py-3">
+      <h2 class="h6 fw-bold text-primary mb-0">1. Cuotas Base por Plan de Suscripción (tenancy.plans)</h2>
+    </div>
+    <div class="card-body">
+      <p class="small text-muted mb-3">
+        Toda tienda hereda automáticamente la cuota mensual de Créditos IA correspondiente al nivel de plan activo en su suscripción.
+      </p>
+      <div class="row g-3">
+        @for (plan of plans(); track plan.id) {
+          <div class="col-12 col-md-4">
+            <div class="p-3 rounded-3 border bg-light h-100 d-flex flex-column justify-content-between">
+              <div>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="badge bg-dark">Nivel {{ plan.level }}</span>
+                  <span class="fw-bold text-success">${{ plan.monthly_price | number:'1.2-2' }}/mes</span>
+                </div>
+                <h3 class="h6 fw-bold mb-1">{{ plan.name }}</h3>
+                <div class="small text-muted mb-3">
+                  Hasta {{ plan.max_products | number }} productos · {{ plan.ai_monthly_credits }} créditos IA/mes
+                </div>
+              </div>
+
+              <div class="input-group input-group-sm">
+                <span class="input-group-text">Créditos/mes</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="100000"
+                  class="form-control fw-semibold"
+                  [(ngModel)]="planDrafts[plan.id]"
+                />
+                <button type="button" class="btn btn-primary" (click)="savePlanQuota(plan)">
+                  Guardar
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Sección 2: Asignación y Consumo por Comercio -->
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h2 class="h6 fw-bold text-primary mb-0">2. Asignación y Consumo por Comercio</h2>
+      <input
+        type="text"
+        class="form-control form-control-sm"
+        style="max-width: 280px;"
+        [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
+        placeholder="Filtrar por tienda, comunidad o plan..."
+      />
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th>Comercio / Comunidad</th>
+            <th>Plan Contratado</th>
+            <th>Origen Cuota</th>
+            <th>Consumo Mes</th>
+            <th>Disponibles</th>
+            <th style="width: 270px;">Ajuste Manual / Restablecer</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (t of filteredTenants(); track t.id) {
+            <tr>
+              <td>
+                <div class="fw-bold text-dark">{{ t.name }}</div>
+                <div class="text-muted" style="font-size: 0.75rem;">
+                  {{ t.community_name }} · <code>{{ t.slug }}</code>
+                </div>
+              </td>
+              <td>
+                <span class="badge bg-light text-dark border">{{ t.plan_name }}</span>
+                <div class="text-muted" style="font-size: 0.72rem;">Base plan: {{ t.plan_quota }} cr.</div>
+              </td>
+              <td>
+                @if (t.quota_source === 'custom') {
+                  <span class="badge bg-warning text-dark">Personalizada</span>
+                } @else {
+                  <span class="badge bg-info text-dark">Heredada del Plan</span>
+                }
+              </td>
+              <td class="fw-semibold">{{ t.used_credits }} / {{ t.monthly_quota }}</td>
+              <td>
+                <span
+                  class="fw-bold"
+                  [ngClass]="t.remaining_credits > 5 ? 'text-success' : 'text-danger'"
+                >
+                  {{ t.remaining_credits }} cr.
+                </span>
+              </td>
+              <td>
+                <div class="d-flex align-items-center gap-1">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100000"
+                    class="form-control form-control-sm"
+                    style="width: 90px;"
+                    [(ngModel)]="tenantDrafts[t.id]"
+                  />
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-warning"
+                    title="Asignar cuota personalizada"
+                    (click)="saveTenantCustomQuota(t)"
+                  >
+                    Asignar
+                  </button>
+                  @if (t.quota_source === 'custom') {
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary"
+                      title="Volver a la cuota incluida en su plan"
+                      (click)="resetTenantToPlan(t)"
+                    >
+                      Plan
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="text-center text-muted py-4">
+                No se encontraron comercios que coincidan con el filtro.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

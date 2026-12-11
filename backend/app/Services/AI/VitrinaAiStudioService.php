@@ -24,8 +24,20 @@ class VitrinaAiStudioService
         $quotaKey = "ai:quota:{$tenantUuid}";
         $usedKey = "ai:used:{$tenantUuid}:{$period}";
 
-        $rawQuota = Redis::get($quotaKey);
-        $monthlyQuota = $rawQuota !== null ? (int) $rawQuota : self::DEFAULT_MONTHLY_QUOTA;
+        $planInfo = $this->resolveTenantPlanQuota($tenantUuid);
+        $rawCustomQuota = Redis::get($quotaKey);
+
+        if ($rawCustomQuota !== null && $rawCustomQuota !== false) {
+            $monthlyQuota = (int) $rawCustomQuota;
+            $quotaSource = 'custom';
+        } elseif ($planInfo !== null) {
+            $monthlyQuota = (int) $planInfo['ai_monthly_credits'];
+            $quotaSource = 'plan';
+        } else {
+            $monthlyQuota = self::DEFAULT_MONTHLY_QUOTA;
+            $quotaSource = 'default';
+        }
+
         $usedCredits = (int) (Redis::get($usedKey) ?? 0);
         $remaining = max(0, $monthlyQuota - $usedCredits);
 
@@ -34,16 +46,56 @@ class VitrinaAiStudioService
             'period' => $period,
             'provider' => $this->provider->getProviderName(),
             'monthly_quota' => $monthlyQuota,
+            'quota_source' => $quotaSource,
+            'plan_name' => $planInfo['plan_name'] ?? 'Sin Plan Asignado',
+            'plan_level' => $planInfo['plan_level'] ?? null,
+            'plan_quota' => $planInfo['ai_monthly_credits'] ?? self::DEFAULT_MONTHLY_QUOTA,
             'used_credits' => $usedCredits,
             'remaining_credits' => $remaining,
             'cost_per_action' => 1,
         ];
     }
 
+    /**
+     * Consulta la cuota de Créditos IA definida en el Plan de Suscripción activo del comercio.
+     *
+     * @return array{plan_name: string, plan_level: int, ai_monthly_credits: int}|null
+     */
+    public function resolveTenantPlanQuota(string $tenantUuid): ?array
+    {
+        try {
+            $row = DB::table('tenancy.tenants as t')
+                ->join('tenancy.subscriptions as s', 's.tenant_id', '=', 't.id')
+                ->join('tenancy.plans as p', 'p.level', '=', 's.plan_level')
+                ->where('t.uuid', $tenantUuid)
+                ->orderByDesc('s.id')
+                ->select('p.name as plan_name', 'p.level as plan_level', 'p.ai_monthly_credits')
+                ->first();
+
+            if ($row) {
+                return [
+                    'plan_name' => (string) $row->plan_name,
+                    'plan_level' => (int) $row->plan_level,
+                    'ai_monthly_credits' => (int) $row->ai_monthly_credits,
+                ];
+            }
+        } catch (\Throwable) {
+            // En entornos de prueba aislados sin esquema tenancy activo, cae limpiamente a default
+        }
+
+        return null;
+    }
+
     public function setTenantMonthlyQuota(string $tenantUuid, int $quota): array
     {
         $safeQuota = max(0, $quota);
         Redis::set("ai:quota:{$tenantUuid}", (string) $safeQuota);
+        return $this->getCreditsStatus($tenantUuid);
+    }
+
+    public function resetTenantQuotaToPlan(string $tenantUuid): array
+    {
+        Redis::del("ai:quota:{$tenantUuid}");
         return $this->getCreditsStatus($tenantUuid);
     }
 

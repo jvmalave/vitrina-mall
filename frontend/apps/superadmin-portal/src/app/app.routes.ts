@@ -5,6 +5,7 @@ import { TenantLifecycleComponent } from './components/lifecycle/tenant-lifecycl
 import { ForensicAuditComponent } from './components/forensic-audit/forensic-audit.component';
 import { ExchangeRateGovernanceComponent } from './components/exchange-rate-governance/exchange-rate-governance.component';
 import { TaxRateGovernanceComponent } from './components/tax-rate-governance/tax-rate-governance.component';
+import { AiGovernanceComponent } from './components/ai-governance/ai-governance.component';
 
 /**
  * Definición de Rutas de la Consola Central SuperAdmin
@@ -39,6 +40,11 @@ export const appRoutes: Routes = [
     path: 'exchange-rates',
     component: ExchangeRateGovernanceComponent,
     title: 'Gobernanza Cambiaria BCV · Vitrina Mall',
+  },
+  {
+    path: 'ai-governance',
+    component: AiGovernanceComponent,
+    title: 'Gobernanza Créditos IA · Vitrina Mall',
   },
   {
     path: 'forensic-audit',

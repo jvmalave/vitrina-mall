@@ -23,6 +23,8 @@ import {
   TaxRatesGovernancePayload,
   CreateTaxRatePayload,
   UpdateTaxRatePayload,
+  AiGovernanceOverviewPayload,
+  AiPlanQuotaItem,
 } from '../models/superadmin.models';
 
 /**
@@ -342,5 +344,22 @@ export class SuperAdminApiService {
           );
         })
       );
+  }
+
+  loadAiGovernanceOverview(): Observable<ApiResponse<AiGovernanceOverviewPayload>> {
+    return this.http.get<ApiResponse<AiGovernanceOverviewPayload>>(`${this.apiBaseUrl}/ai/governance`);
+  }
+
+  updatePlanAiCredits(planId: number, aiMonthlyCredits: number): Observable<ApiResponse<AiPlanQuotaItem>> {
+    return this.http.put<ApiResponse<AiPlanQuotaItem>>(`${this.apiBaseUrl}/plans/${planId}/ai-credits`, {
+      ai_monthly_credits: aiMonthlyCredits,
+    });
+  }
+
+  updateTenantAiCredits(
+    tenantId: number,
+    payload: { monthly_quota?: number; reset_to_plan?: boolean }
+  ): Observable<ApiResponse<unknown>> {
+    return this.http.post<ApiResponse<unknown>>(`${this.apiBaseUrl}/tenants/${tenantId}/ai-credits`, payload);
   }
 }

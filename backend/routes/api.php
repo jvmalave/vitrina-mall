@@ -247,5 +247,6 @@ Route::prefix('v1/saas')->group(function (): void {
     Route::patch('/tax-rates/{id}/toggle-status', [TaxRateAdminController::class, 'toggleStatus']);
     // Gobernanza de Créditos IA (Vitrina AI Studio)
     Route::get('/ai/governance', [AiGovernanceAdminController::class, 'overview']);
+    Route::put('/plans/{id}/ai-credits', [AiGovernanceAdminController::class, 'updatePlanQuota']);
     Route::post('/tenants/{id}/ai-credits', [AiGovernanceAdminController::class, 'updateTenantQuota']);
 });

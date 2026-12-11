@@ -297,3 +297,39 @@ export interface UpdateTaxRatePayload {
   effective_from?: string;
   propagate_to_tenants?: boolean;
 }
+
+export interface AiPlanQuotaItem {
+  id: number;
+  name: string;
+  slug: string;
+  level: number;
+  monthly_price: string;
+  max_products: number;
+  ai_monthly_credits: number;
+  is_active: boolean;
+}
+
+export interface AiTenantQuotaItem {
+  id: number;
+  uuid: string;
+  name: string;
+  slug: string;
+  status: string;
+  community_name: string;
+  plan_name: string;
+  plan_level: number | null;
+  plan_quota: number;
+  quota_source: 'plan' | 'custom' | 'default';
+  monthly_quota: number;
+  used_credits: number;
+  remaining_credits: number;
+  provider: string;
+}
+
+export interface AiGovernanceOverviewPayload {
+  period: string;
+  active_driver: string;
+  active_model: string;
+  plans: AiPlanQuotaItem[];
+  tenants: AiTenantQuotaItem[];
+}

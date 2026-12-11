@@ -164,6 +164,19 @@
       </a>
 
       <a
+        routerLink="/ai-governance"
+        routerLinkActive="active-route"
+        class="sa-nav-item"
+        (click)="closeMobileDrawer()"
+        data-testid="nav-link-ai-governance"
+        [title]="isSidebarCollapsed() ? 'Gobernanza Créditos IA' : ''"
+      >
+        <span class="sa-nav-icon" aria-hidden="true">✨</span>
+        @if (!isSidebarCollapsed()) {
+          <span class="sa-nav-label">Créditos IA (AI Studio)</span>
+        }
+      </a>
+      <a
         routerLink="/forensic-audit"
         routerLinkActive="active-route"
         class="sa-nav-item"
