@@ -1,4 +1,5 @@
-import { Component, inject, signal, OnInit, PLATFORM_ID } from '@angular/core';
+import { Component, inject, signal, effect, OnInit, PLATFORM_ID } from '@angular/core';
+import { Title } from '@angular/platform-browser';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterOutlet, RouterLink, RouterLinkActive, Router  } from '@angular/router';
 import { CartClientService } from './services/cart-client.service';
@@ -27,6 +28,7 @@ export class AppComponent implements OnInit {
   protected readonly cartService = inject(CartClientService);
   protected readonly tenantConfig = inject(TenantConfigService);
   private readonly router = inject(Router);
+  private readonly titleService = inject(Title);
 
   // Signals reactivos para el control de la interfaz PWA
   readonly isCartDrawerOpen = signal<boolean>(false);
@@ -41,6 +43,18 @@ export class AppComponent implements OnInit {
   readonly storeName = this.tenantConfig.storeName;
   readonly communityName = this.tenantConfig.communityName;
   readonly logoUrl = this.tenantConfig.logoUrl;
+
+
+  constructor() {
+    effect(() => {
+      const currentStore = this.storeName()?.trim();
+      if (currentStore) {
+        this.titleService.setTitle(`${currentStore} | Tienda | Vitrina Mall`);
+      } else {
+        this.titleService.setTitle('Tienda | Vitrina Mall');
+      }
+    });
+  }
 
   ngOnInit(): void {
     // 1. Cargar la configuración de identidad y branding del tenant activo

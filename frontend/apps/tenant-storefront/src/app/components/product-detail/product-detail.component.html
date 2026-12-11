@@ -135,6 +135,18 @@
             }
           </button>
         </div>
+
+        <!-- Descripción Comercial del Producto -->
+        @if (prod.description) {
+          <div class="product-description-box mt-4 pt-3 border-top">
+            <h2 class="h6 fw-bold text-uppercase text-muted mb-2" style="font-size: 0.78rem; letter-spacing: 0.04em;">
+              Descripción del Producto
+            </h2>
+            <p class="text-secondary mb-0" style="white-space: pre-line; line-height: 1.6; font-size: 0.95rem;">
+              {{ prod.description }}
+            </p>
+          </div>
+        }
       </section>
 
     </div>

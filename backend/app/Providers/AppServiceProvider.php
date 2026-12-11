@@ -15,6 +15,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(
+            \App\Services\AI\Contracts\AiProviderInterface::class,
+            \App\Services\AI\Providers\GoogleGeminiProvider::class
+        );
         $this->app->singleton(WhatsAppProviderFactory::class);
 
         $this->app->bind(
