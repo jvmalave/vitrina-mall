@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\Admin\PurchasingAdminController;
 use App\Http\Controllers\Api\V1\AttributeController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CartController;
@@ -192,6 +193,20 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
             Route::post('/batch', [FlashSaleAdminController::class, 'batch']);
             Route::post('/batch-revoke', [FlashSaleAdminController::class, 'batchRevoke']);
             Route::delete('/{variantId}', [FlashSaleAdminController::class, 'destroy']);
+        });
+
+        // Módulo de Compras, Proveedores y Cuentas por Pagar (v1.2.0)
+        Route::prefix('admin/purchasing')->group(function () {
+            Route::get('/overview', [PurchasingAdminController::class, 'overview']);
+            Route::get('/suppliers', [PurchasingAdminController::class, 'suppliers']);
+            Route::post('/suppliers', [PurchasingAdminController::class, 'storeSupplier']);
+            Route::put('/suppliers/{supplierId}', [PurchasingAdminController::class, 'updateSupplier']);
+            Route::get('/orders', [PurchasingAdminController::class, 'orders']);
+            Route::post('/orders', [PurchasingAdminController::class, 'storeOrder']);
+            Route::post('/orders/{orderId}/receive', [PurchasingAdminController::class, 'receiveOrder']);
+            Route::post('/orders/{orderId}/notify-email', [PurchasingAdminController::class, 'notifyOrderEmail']);
+            Route::get('/ledger', [PurchasingAdminController::class, 'ledger']);
+            Route::post('/suppliers/{supplierId}/payments', [PurchasingAdminController::class, 'storePayment']);
         });
     });
 });
