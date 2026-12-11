@@ -172,13 +172,6 @@
           <span class="sidebar-icon">📋</span>
           <span class="sidebar-text">Inventario Batch</span>
         </a>
-        <a
-          routerLink="/purchasing"
-          routerLinkActive="active"
-          class="nav-link d-flex align-items-center gap-2">
-          <span>🚚</span>
-          <span>Compras</span>
-        </a>
 
         @if (authService.currentRole() === 'owner' || authService.currentRole() === 'manager') {
           <a
@@ -200,6 +193,19 @@
           >
             <span class="sidebar-icon">🏷️</span>
             <span class="sidebar-text">Atributos</span>
+          </a>
+
+          <!-- Grupo Compras y Abastecimiento -->
+          <div class="sidebar-section-label px-2 mt-3 mb-1">Compras</div>
+          <a
+            routerLink="/purchasing"
+            routerLinkActive="active"
+            class="sidebar-link"
+            (click)="closeMobileDrawer()"
+            title="Gestión de Proveedores, Órdenes de Compra y Cuentas por Pagar"
+          >
+            <span class="sidebar-icon">🚚</span>
+            <span class="sidebar-text">Abastecimiento</span>
           </a>
 
           <!-- Grupo 3: Marketing y Conversión -->
