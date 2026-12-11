@@ -1,0 +1,442 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import {
+  PurchasingClientService,
+  PurchasingOverview,
+  PurchaseOrderRecord,
+  SupplierItem,
+  SupplierLedgerEntry,
+} from '../../core/services/purchasing-client.service';
+import { InventoryClientService } from '../../core/services/inventory-client.service';
+import { InventoryVariantItem } from '../../core/models/inventory.model';
+import { TenantSettingsClientService } from '../../core/services/tenant-settings-client.service';
+import { NotificationService } from '../../core/services/notification.service';
+
+interface DraftOrderLine {
+  variant_id: number;
+  quantity_ordered: number;
+  unit_cost: number;
+  tax_rate: number;
+}
+
+@Component({
+  selector: 'app-purchasing',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './purchasing.component.html',
+})
+export class PurchasingComponent implements OnInit {
+  private readonly purchasingService = inject(PurchasingClientService);
+  private readonly inventoryService = inject(InventoryClientService);
+  private readonly notify = inject(NotificationService);
+  readonly settingsClient = inject(TenantSettingsClientService);
+
+  readonly activeTab = signal<'orders' | 'suppliers' | 'ledger'>('orders');
+  readonly isLoading = signal<boolean>(false);
+  readonly isSubmitting = signal<boolean>(false);
+
+  readonly overview = signal<PurchasingOverview>({
+    active_suppliers: 0,
+    open_orders: 0,
+    monthly_purchases_usd: '0.00',
+    monthly_input_vat_usd: '0.00',
+    accounts_payable_balance_usd: '0.00',
+  });
+
+  readonly suppliers = signal<SupplierItem[]>([]);
+  readonly orders = signal<PurchaseOrderRecord[]>([]);
+  readonly ledger = signal<SupplierLedgerEntry[]>([]);
+  readonly variants = signal<InventoryVariantItem[]>([]);
+
+  // Detalles seleccionados para inspección
+  readonly selectedOrderDetail = signal<PurchaseOrderRecord | null>(null);
+  readonly selectedLedgerDetail = signal<SupplierLedgerEntry | null>(null);
+
+  // Formulario de Proveedor
+  readonly showSupplierForm = signal<boolean>(false);
+  readonly editingSupplierId = signal<number | null>(null);
+  supplierForm = {
+    tax_id: '',
+    business_name: '',
+    contact_name: '',
+    email: '',
+    phone: '',
+    address: '',
+    payment_terms: 'cash' as 'cash' | 'credit',
+    credit_days: 0,
+    is_active: true,
+  };
+
+  // Formulario de Nueva Orden de Compra (factura se registra al recepcionar)
+  readonly showOrderForm = signal<boolean>(false);
+  orderForm = {
+    supplier_id: 0,
+    notes: '',
+    items: [] as DraftOrderLine[],
+  };
+
+  // Panel de Recepción de Orden de Compra
+  readonly receivingOrder = signal<PurchaseOrderRecord | null>(null);
+  receiveInvoiceNumber = '';
+  receivePaymentMethod = 'pago_movil';
+  receivePaymentReference = '';
+  receiveQuantities: Record<number, number> = {};
+
+  // Formulario rápido de abono a proveedor
+  paymentForm = {
+    supplier_id: 0,
+    amount: 0,
+    payment_method: 'pago_movil',
+    reference_number: '',
+    notes: '',
+  };
+
+  getOrderTotals(): { subtotal: number; tax: number; total: number } {
+    let sub = 0;
+    let tax = 0;
+    for (const line of this.orderForm.items) {
+      const lineSub = (Number(line.quantity_ordered) || 0) * (Number(line.unit_cost) || 0);
+      const lineTax = lineSub * ((Number(line.tax_rate) || 0) / 100);
+      sub += lineSub;
+      tax += lineTax;
+    }
+    return {
+      subtotal: sub,
+      tax,
+      total: sub + tax,
+    };
+  }
+
+  getOrderPayments(orderId: number): SupplierLedgerEntry[] {
+    return this.ledger().filter((e) => e.purchase_order_id === orderId);
+  }
+
+  ngOnInit(): void {
+    this.settingsClient?.ensureTaxRatesLoaded?.();
+    this.loadAll();
+  }
+
+  loadAll(): void {
+    this.isLoading.set(true);
+    this.purchasingService.getOverview().subscribe({
+      next: (res) => this.overview.set(res.data),
+    });
+    this.purchasingService.getSuppliers().subscribe({
+      next: (res) => this.suppliers.set(res.data),
+    });
+    this.purchasingService.getOrders('all').subscribe({
+      next: (res) => {
+        this.orders.set(res.data);
+        this.isLoading.set(false);
+      },
+      error: () => this.isLoading.set(false),
+    });
+    this.purchasingService.getLedger().subscribe({
+      next: (res) => this.ledger.set(res.data),
+    });
+    this.inventoryService.getInventory('', false).subscribe({
+      next: (res) => this.variants.set(res.data || []),
+    });
+  }
+
+  // --- PROVEEDORES ---
+  openCreateSupplier(): void {
+    this.activeTab.set('suppliers');
+    this.editingSupplierId.set(null);
+    this.supplierForm = {
+      tax_id: '',
+      business_name: '',
+      contact_name: '',
+      email: '',
+      phone: '',
+      address: '',
+      payment_terms: 'cash',
+      credit_days: 0,
+      is_active: true,
+    };
+    this.showSupplierForm.set(true);
+  }
+
+  openEditSupplier(s: SupplierItem): void {
+    this.editingSupplierId.set(s.id);
+    this.supplierForm = {
+      tax_id: s.tax_id,
+      business_name: s.business_name,
+      contact_name: s.contact_name || '',
+      email: s.email || '',
+      phone: s.phone || '',
+      address: s.address || '',
+      payment_terms: s.payment_terms,
+      credit_days: s.credit_days,
+      is_active: s.is_active,
+    };
+    this.showSupplierForm.set(true);
+  }
+
+  saveSupplier(): void {
+    if (!this.supplierForm.tax_id.trim() || !this.supplierForm.business_name.trim()) {
+      this.notify.warning('Campos requeridos', 'Debe indicar el RIF/Cédula y la Razón Social del proveedor.');
+      return;
+    }
+
+    this.isSubmitting.set(true);
+    const editId = this.editingSupplierId();
+    const req$ = editId
+      ? this.purchasingService.updateSupplier(editId, this.supplierForm)
+      : this.purchasingService.createSupplier(this.supplierForm);
+
+    req$.subscribe({
+      next: (res) => {
+        this.isSubmitting.set(false);
+        this.showSupplierForm.set(false);
+        this.notify.success('Guardado', res.message);
+        this.loadAll();
+      },
+      error: (err) => {
+        this.isSubmitting.set(false);
+        this.notify.error('Error', err?.error?.message || 'No se pudo guardar el proveedor.');
+      },
+    });
+  }
+
+  // --- ÓRDENES DE COMPRA ---
+  openNewOrderForm(): void {
+    this.activeTab.set('orders');
+    this.selectedOrderDetail.set(null);
+    const activeSuppliers = this.suppliers().filter((s) => s.is_active);
+    const firstVariant = this.variants()[0];
+    const defaultRate = Number(
+      this.settingsClient?.availableTaxRates?.().find((t) => t.is_default)?.rate ??
+        this.settingsClient?.availableTaxRates?.()[0]?.rate ??
+        16
+    );
+    this.orderForm = {
+      supplier_id: activeSuppliers[0]?.id || 0,
+      notes: '',
+      items: firstVariant
+        ? [
+            {
+              variant_id: firstVariant.id,
+              quantity_ordered: 1,
+              unit_cost: Number(firstVariant.cost_price) || 0,
+              tax_rate: defaultRate,
+            },
+          ]
+        : [],
+    };
+    this.showOrderForm.set(true);
+  }
+
+  addOrderLine(): void {
+    const firstVariant = this.variants()[0];
+    const defaultRate = Number(
+      this.settingsClient?.availableTaxRates?.().find((t) => t.is_default)?.rate ??
+        this.settingsClient?.availableTaxRates?.()[0]?.rate ??
+        16
+    );
+    this.orderForm.items.push({
+      variant_id: firstVariant?.id || 0,
+      quantity_ordered: 1,
+      unit_cost: Number(firstVariant?.cost_price) || 0,
+      tax_rate: defaultRate,
+    });
+  }
+
+  removeOrderLine(index: number): void {
+    this.orderForm.items.splice(index, 1);
+  }
+
+  onVariantSelected(line: DraftOrderLine): void {
+    const found = this.variants().find((v) => v.id === Number(line.variant_id));
+    if (found) {
+      line.unit_cost = Number(found.cost_price) || 0;
+    }
+  }
+
+  submitOrder(): void {
+    if (!this.orderForm.supplier_id || this.orderForm.items.length === 0) {
+      this.notify.warning('Orden incompleta', 'Seleccione un proveedor y al menos un producto.');
+      return;
+    }
+
+    this.isSubmitting.set(true);
+    this.purchasingService
+      .createOrder({
+        supplier_id: Number(this.orderForm.supplier_id),
+        notes: this.orderForm.notes || null,
+        issue_immediately: true,
+        items: this.orderForm.items.map((i) => ({
+          variant_id: Number(i.variant_id),
+          quantity_ordered: Number(i.quantity_ordered),
+          unit_cost: Number(i.unit_cost),
+          tax_rate: Number(i.tax_rate),
+        })),
+      })
+      .subscribe({
+        next: (res) => {
+          this.isSubmitting.set(false);
+          this.showOrderForm.set(false);
+          this.loadAll();
+          this.promptSupplierNotification(res.data);
+        },
+        error: (err) => {
+          this.isSubmitting.set(false);
+          this.notify.error('Error', err?.error?.message || 'No se pudo emitir la orden de compra.');
+        },
+      });
+  }
+
+  promptSupplierNotification(order: PurchaseOrderRecord): void {
+    const hasEmail = !!order.supplier_email;
+    const htmlMessage = `
+      <p class="mb-2">¿Desea notificar esta orden de compra al proveedor <strong>${order.supplier_name}</strong> ahora?</p>
+      <p class="small text-muted mb-0">Si ya realizó la compra y solo la está registrando en el sistema, presione <strong>Cancelar</strong>.</p>
+    `;
+
+    this.notify
+      .confirm(
+        `Orden ${order.order_number} Emitida`,
+        '',
+        hasEmail ? '📲 Enviar por WhatsApp y Correo' : '📲 Enviar por WhatsApp',
+        false,
+        htmlMessage
+      )
+      .then((result) => {
+        if (result.isConfirmed) {
+          this.openWhatsAppOrder(order);
+          if (hasEmail) {
+            this.sendOrderEmail(order, true);
+          }
+        } else {
+          this.notify.toast(`Orden ${order.order_number} registrada en el sistema`, 'success');
+        }
+      });
+  }
+
+  openWhatsAppOrder(order: PurchaseOrderRecord): void {
+    const lines = order.items
+      .map((i) => `• ${i.product_name} (${i.sku}): ${i.quantity_ordered} uds x $${Number(i.unit_cost).toFixed(2)}`)
+      .join('\n');
+    const text =
+      `Hola *${order.supplier_name}*, emitimos la Orden de Compra *${order.order_number}*:\n\n` +
+      `${lines}\n\n` +
+      `Subtotal: $${Number(order.subtotal).toFixed(2)}\n` +
+      `IVA: $${Number(order.tax_amount).toFixed(2)}\n` +
+      `*Total: $${Number(order.total_amount).toFixed(2)} USD*` +
+      (order.notes ? `\nObs: ${order.notes}` : '');
+
+    const rawPhone = (order.supplier_phone || '').replace(/\D/g, '');
+    const waPhone = rawPhone.startsWith('0') ? '58' + rawPhone.substring(1) : rawPhone;
+    const url = waPhone
+      ? `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`
+      : `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank', 'noopener');
+  }
+
+  sendOrderEmail(order: PurchaseOrderRecord, silent = false): void {
+    this.purchasingService.notifyOrderEmail(order.id).subscribe({
+      next: (res) => {
+        if (silent) {
+          this.notify.toast(res.message, 'success');
+        } else {
+          this.notify.success('Correo Enviado', res.message);
+        }
+      },
+      error: (err) => {
+        const msg = err?.error?.message || 'No se pudo enviar el correo al proveedor.';
+        if (silent) {
+          this.notify.toast(msg, 'warning');
+        } else {
+          this.notify.warning('Aviso', msg);
+        }
+      },
+    });
+  }
+
+  // --- DETALLE DE ORDEN Y DETALLE DE PAGO ---
+  viewOrderDetail(order: PurchaseOrderRecord): void {
+    this.receivingOrder.set(null);
+    this.showOrderForm.set(false);
+    this.selectedOrderDetail.set(order);
+  }
+
+  viewLedgerDetail(entry: SupplierLedgerEntry): void {
+    this.selectedLedgerDetail.set(entry);
+  }
+
+  // --- RECEPCIÓN DE MERCANCÍA ---
+  openReceiveModal(order: PurchaseOrderRecord): void {
+    this.selectedOrderDetail.set(null);
+    this.receivingOrder.set(order);
+    this.receiveInvoiceNumber = order.supplier_invoice_number || '';
+    this.receivePaymentMethod = 'pago_movil';
+    this.receivePaymentReference = '';
+    this.receiveQuantities = {};
+    for (const item of order.items) {
+      this.receiveQuantities[item.id] = Math.max(0, item.quantity_ordered - item.quantity_received);
+    }
+  }
+
+  confirmReceive(): void {
+    const order = this.receivingOrder();
+    if (!order) return;
+
+    const itemsPayload = order.items.map((item) => ({
+      item_id: item.id,
+      quantity_received: Number(this.receiveQuantities[item.id] || 0),
+    }));
+
+    this.isSubmitting.set(true);
+    this.purchasingService
+      .receiveOrder(order.id, {
+        supplier_invoice_number: this.receiveInvoiceNumber || null,
+        payment_method: this.receivePaymentMethod,
+        payment_reference: this.receivePaymentReference || null,
+        items: itemsPayload,
+      })
+      .subscribe({
+        next: (res) => {
+          this.isSubmitting.set(false);
+          this.receivingOrder.set(null);
+          this.notify.success('Recepción Exitosa', res.message);
+          this.loadAll();
+        },
+        error: (err) => {
+          this.isSubmitting.set(false);
+          this.notify.error('Error en Recepción', err?.error?.message || 'No se pudo procesar la recepción.');
+        },
+      });
+  }
+
+  // --- ABONO CUENTAS POR PAGAR ---
+  submitSupplierPayment(): void {
+    if (!this.paymentForm.supplier_id || Number(this.paymentForm.amount) <= 0) {
+      this.notify.warning('Datos inválidos', 'Seleccione un proveedor e indique un monto mayor a cero.');
+      return;
+    }
+
+    this.isSubmitting.set(true);
+    this.purchasingService
+      .recordPayment(Number(this.paymentForm.supplier_id), {
+        amount: Number(this.paymentForm.amount),
+        payment_method: this.paymentForm.payment_method,
+        reference_number: this.paymentForm.reference_number || null,
+        notes: this.paymentForm.notes || null,
+      })
+      .subscribe({
+        next: (res) => {
+          this.isSubmitting.set(false);
+          this.paymentForm.amount = 0;
+          this.paymentForm.reference_number = '';
+          this.paymentForm.notes = '';
+          this.notify.success('Abono Registrado', res.message);
+          this.loadAll();
+        },
+        error: (err) => {
+          this.isSubmitting.set(false);
+          this.notify.error('Error', err?.error?.message || 'No se pudo registrar el pago.');
+        },
+      });
+  }
+}

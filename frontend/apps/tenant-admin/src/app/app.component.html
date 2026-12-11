@@ -172,6 +172,13 @@
           <span class="sidebar-icon">📋</span>
           <span class="sidebar-text">Inventario Batch</span>
         </a>
+        <a
+          routerLink="/purchasing"
+          routerLinkActive="active"
+          class="nav-link d-flex align-items-center gap-2">
+          <span>🚚</span>
+          <span>Compras</span>
+        </a>
 
         @if (authService.currentRole() === 'owner' || authService.currentRole() === 'manager') {
           <a

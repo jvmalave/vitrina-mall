@@ -87,6 +87,15 @@ export const routes: Route[] = [
       ),
   },
 
+  {
+    path: 'purchasing',
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['owner', 'manager'] },
+    loadComponent: () =>
+      import('./features/purchasing/purchasing.component').then(
+        (m) => m.PurchasingComponent
+      ),
+  },
   // Ruta de gestión de métricas operativas y alertas de stock crítico (US-E05-03)
   {
     path: 'dashboard',
