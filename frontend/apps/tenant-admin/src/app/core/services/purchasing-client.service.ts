@@ -50,6 +50,9 @@ export interface PurchaseOrderRecord {
   supplier_id: number;
   supplier_name: string;
   supplier_tax_id: string;
+  supplier_phone: string | null;
+  supplier_email: string | null;
+  supplier_contact: string | null;
   supplier_payment_terms: 'cash' | 'credit';
   supplier_credit_days: number;
   status: 'draft' | 'ordered' | 'partially_received' | 'received' | 'cancelled';
@@ -119,6 +122,10 @@ export class PurchasingClientService {
       `${this.baseUrl}/orders/${orderId}/receive`,
       payload
     );
+  }
+
+  notifyOrderEmail(orderId: number): Observable<{ status: string; message: string }> {
+    return this.http.post<{ status: string; message: string }>(`${this.baseUrl}/orders/${orderId}/notify-email`, {});
   }
 
   getLedger(supplierId?: number): Observable<{ status: string; data: SupplierLedgerEntry[] }> {
