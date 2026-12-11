@@ -6,7 +6,9 @@ import { forkJoin, of, switchMap } from 'rxjs';
 import { CategoryAttributeService } from '../../../core/services/category-attribute.service';
 import { TenantSettingsClientService } from '../../../core/services/tenant-settings-client.service';
 import { ProductService } from '../../../core/services/product.service';
+import { AiStudioClientService, AiCreditsStatus, ProductCreativeCopyResult } from '../../../core/services/ai-studio-client.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { AuthClientService } from '../../../core/services/auth-client.service';
 import {
   ApiResponse,
   Attribute,
@@ -52,7 +54,9 @@ export class ProductFormComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly categoryService = inject(CategoryAttributeService);
   private readonly productService = inject(ProductService);
+  private readonly aiStudioService = inject(AiStudioClientService);
   private readonly notificationService = inject(NotificationService);
+  private readonly authClient = inject(AuthClientService);
 
   // Modo operativo (Creación vs Edición)
   readonly isEditMode = signal<boolean>(false);
@@ -80,6 +84,29 @@ export class ProductFormComponent implements OnInit {
     return result;
   });
 
+  // Vitrina AI Studio (In-Place Copilot y Vista Previa Comprador)
+  readonly isGeneratingAi = signal<boolean>(false);
+  readonly aiCredits = signal<AiCreditsStatus | null>(null);
+  readonly aiCreativeKit = signal<ProductCreativeCopyResult | null>(null);
+  readonly showBuyerPreview = signal<boolean>(false);
+
+  readonly previewCoverUrl = computed<string | null>(() => {
+    const pendingCover = this.pendingImages().find((p) => p.isCover) || this.pendingImages()[0];
+    if (pendingCover) return pendingCover.previewUrl;
+    const existingCover = this.existingImages().find((e) => e.is_default) || this.existingImages()[0];
+    return existingCover ? (existingCover.url || existingCover.thumbnail_url || null) : null;
+  });
+
+  readonly previewTotalStock = computed<number>(() => {
+    return this.variantRows().reduce((acc, r) => acc + (Number(r.stock) || 0), 0);
+  });
+
+  readonly selectedCategoryLabel = computed<string>(() => {
+    const catId = this.selectedCategoryId();
+    if (!catId) return 'Catálogo General';
+    const found = this.flattenedCategories().find((c) => c.id === Number(catId));
+    return found ? found.label.replace(/^[—\s]+/, '') : 'Catálogo General';
+  });
   // Ficha maestra
   readonly name = signal<string>('');
   readonly description = signal<string>('');
@@ -132,6 +159,7 @@ export class ProductFormComponent implements OnInit {
     this.loadCatalogDependencies();
     this.settingsClient?.ensureTaxRatesLoaded?.();
     this.inspectRouteMode();
+    this.loadAiCredits();
   }
 
   private inspectRouteMode(): void {
@@ -703,5 +731,135 @@ export class ProductFormComponent implements OnInit {
     } else if (typeof svc.error === 'function') {
       svc.error(message);
     }
+  }
+
+  private slugifyText(value: string): string {
+    return value
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  buildStorefrontProductUrl(productName: string): { storeUrl: string; productUrl: string } {
+    if (typeof window === 'undefined') {
+      return { storeUrl: '', productUrl: '' };
+    }
+    const protocol = window.location.protocol;
+    const host = window.location.host.replace(/^admin\./, '');
+    const storeUrl = `${protocol}//${host}`;
+    const cleanSlug = this.slugifyText(productName);
+    const productUrl = cleanSlug ? `${storeUrl}/p/${cleanSlug}` : storeUrl;
+    return { storeUrl, productUrl };
+  }
+  loadAiCredits(): void {
+    this.aiStudioService?.getCreditsStatus?.().subscribe({
+      next: (res) => this.aiCredits.set(res.data),
+    });
+  }
+
+  async generateAiProductCopy(): Promise<void> {
+    const currentName = this.cleanString(this.name());
+    if (currentName.length < 2) {
+      this.notificationService.warning(
+        'Nombre requerido',
+        'Escribe primero el nombre del producto para que Vitrina AI Studio redacte la ficha.'
+      );
+      return;
+    }
+
+    const attrsSummary = this.currentlySelectedValues()
+      .map((v) => v.value)
+      .join(', ');
+
+    let imageBase64: string | undefined;
+    let imageMime: string | undefined;
+    const pendingCover = this.pendingImages().find((p) => p.isCover) || this.pendingImages()[0];
+    if (pendingCover?.file) {
+      try {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+          reader.readAsDataURL(pendingCover.file);
+        });
+        const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+        if (match) {
+          imageMime = match[1];
+          imageBase64 = match[2];
+        }
+      } catch {
+        // Continuar solo con contexto textual si falla lectura local
+      }
+    }
+
+    this.isGeneratingAi.set(true);
+    this.aiStudioService
+      .generateProductCopy({
+        name: currentName,
+        category_name: this.selectedCategoryLabel(),
+        attributes_summary: attrsSummary || undefined,
+        price: Number(this.basePrice()) || undefined,
+        image_base64: imageBase64,
+        image_mime: imageMime,
+        store_url: this.buildStorefrontProductUrl(currentName).storeUrl,
+        product_url: this.buildStorefrontProductUrl(currentName).productUrl,
+        store_name: this.getStoreDisplayName(),
+      })
+      .subscribe({
+        next: (res) => {
+          this.isGeneratingAi.set(false);
+          this.aiCredits.set(res.data.credits);
+          this.aiCreativeKit.set(res.data.creative);
+          if (res.data.creative.suggested_title && currentName.split(' ').length <= 2) {
+            this.name.set(res.data.creative.suggested_title);
+          }
+          this.description.set(res.data.creative.description);
+          this.notificationService.toast('Ficha comercial generada (1 Crédito IA)', 'success');
+        },
+        error: (err) => {
+          this.isGeneratingAi.set(false);
+          this.notificationService.error(
+            'Vitrina AI Studio',
+            err?.error?.message || 'No se pudo generar el texto con IA en este momento.'
+          );
+        },
+      });
+  }
+
+  getStoreDisplayName(): string {
+    const tenantName = (this.authClient as any)?.currentTenant?.()?.name
+      || (this.settingsClient as any)?.settings?.()?.store_name
+      || (typeof document !== 'undefined' ? document.title.split('—')[0]?.trim() : '');
+    return tenantName || 'Mi Tienda';
+  }
+
+  copySocialText(text: string, channelLabel: string): void {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(() => {
+        this.notificationService.toast(`Copy para ${channelLabel} copiado al portapapeles`, 'success');
+      }).catch(() => this.fallbackCopyText(text, channelLabel));
+      return;
+    }
+    this.fallbackCopyText(text, channelLabel);
+  }
+
+  private fallbackCopyText(text: string, channelLabel: string): void {
+    if (typeof document === 'undefined') return;
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    try {
+      document.execCommand('copy');
+      this.notificationService.toast(`Copy para ${channelLabel} copiado al portapapeles`, 'success');
+    } catch {
+      this.notificationService.warning('No se pudo copiar', 'Selecciona y copia el texto manualmente.');
+    }
+    document.body.removeChild(textarea);
   }
 }

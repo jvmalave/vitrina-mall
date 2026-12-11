@@ -1,0 +1,325 @@
+<div class="container-fluid py-4">
+  <!-- Cabecera y Balance de Créditos IA -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+      <h2 class="h4 fw-bold mb-1">✨ Vitrina AI Studio</h2>
+      <p class="text-muted small mb-0">
+        Asistente de marketing creativo e inteligencia de negocio conectado en tiempo real a los datos de tu tienda.
+      </p>
+    </div>
+
+    <div *ngIf="credits() as c" class="card border-0 shadow-sm px-3 py-2 bg-dark text-white">
+      <div class="d-flex align-items-center gap-3">
+        <div>
+          <div class="small text-white-50">Créditos IA Disponibles ({{ c.period }})</div>
+          <div class="h5 fw-bold mb-0 text-warning">{{ c.remaining_credits }} / {{ c.monthly_quota }}</div>
+        </div>
+        <span class="badge bg-secondary">{{ c.provider }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Columna 1: Copiloto de Inteligencia de Negocio -->
+    <div class="col-12 col-lg-7">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-bottom py-3">
+          <h3 class="h6 fw-bold text-primary mb-0">📊 Copiloto de Inteligencia de Negocio</h3>
+        </div>
+        <div class="card-body">
+          <p class="small text-muted mb-3">
+            Consulta sobre tus ventas, márgenes reales (cruzados con costos promedio de compra) y alertas de reposición:
+          </p>
+
+          <!-- Preguntas Guiadas -->
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <button
+              *ngFor="let q of quickQuestions"
+              type="button"
+              class="btn btn-outline-primary btn-sm text-start"
+              [disabled]="isAnalyzing()"
+              (click)="askQuickQuestion(q)"
+            >
+              {{ q }}
+            </button>
+          </div>
+
+          <!-- Pregunta Libre -->
+          <div class="input-group mb-3">
+            <input
+              type="text"
+              class="form-control"
+              [(ngModel)]="question"
+              (keyup.enter)="runBusinessAnalysis()"
+              placeholder="Ej. ¿Cómo van mis ventas de este mes y qué producto me deja más ganancia?"
+            />
+            <button
+              type="button"
+              class="btn btn-primary fw-semibold"
+              [disabled]="isAnalyzing()"
+              (click)="runBusinessAnalysis()"
+            >
+              <span *ngIf="isAnalyzing()" class="spinner-border spinner-border-sm me-1"></span>
+              {{ isAnalyzing() ? 'Analizando...' : 'Consultar (1 Crédito)' }}
+            </button>
+          </div>
+
+          <!-- Resumen Numérico Snapshot -->
+          <div *ngIf="snapshotSummary() as snap" class="row g-2 mb-3">
+            <div class="col-6 col-sm-3">
+              <div class="p-2 rounded bg-light border text-center">
+                <div class="small text-muted">Ventas 30d</div>
+                <div class="fw-bold text-success">${{ snap.sales_last_30d_usd | number:'1.2-2' }}</div>
+              </div>
+            </div>
+            <div class="col-6 col-sm-3">
+              <div class="p-2 rounded bg-light border text-center">
+                <div class="small text-muted">Pedidos 30d</div>
+                <div class="fw-bold">{{ snap.orders_last_30d_count }}</div>
+              </div>
+            </div>
+            <div class="col-6 col-sm-3">
+              <div class="p-2 rounded bg-light border text-center">
+                <div class="small text-muted">Stock Crítico</div>
+                <div class="fw-bold text-warning">{{ snap.low_stock_count }} SKUs</div>
+              </div>
+            </div>
+            <div class="col-6 col-sm-3">
+              <div class="p-2 rounded bg-light border text-center">
+                <div class="small text-muted">CxP Proveedores</div>
+                <div class="fw-bold text-danger">${{ snap.accounts_payable_usd | number:'1.2-2' }}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Respuesta del Copiloto -->
+          <div *ngIf="analysisResult() as res" class="p-3 rounded-3 border bg-light">
+            <div class="fw-semibold text-dark mb-2" style="white-space: pre-line;">{{ res.answer }}</div>
+
+            <div class="mb-3">
+              <div class="small fw-bold text-uppercase text-muted mb-1">Hallazgos Clave</div>
+              <ul class="small mb-0 ps-3">
+                <li *ngFor="let insight of res.key_insights">{{ insight }}</li>
+              </ul>
+            </div>
+
+            <div *ngIf="res.recommended_actions.length > 0">
+              <div class="small fw-bold text-uppercase text-muted mb-2">Acciones Recomendadas</div>
+              <div class="d-flex flex-column gap-2">
+                <div *ngFor="let act of res.recommended_actions" class="p-2 bg-white rounded border d-flex justify-content-between align-items-center">
+                  <div>
+                    <div class="small fw-bold">{{ act.title }}</div>
+                    <div class="small text-muted">{{ act.detail }}</div>
+                  </div>
+                  <a
+                    [routerLink]="act.action_type === 'purchasing' ? '/purchasing' : '/flash-sales'"
+                    class="btn btn-sm btn-outline-dark"
+                  >
+                    Ejecutar →
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Columna 2: Estudio Creativo de Marketing (Objetivo + Acción Comercial + Imagen) -->
+    <div class="col-12 col-lg-5">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-bottom py-3">
+          <h3 class="h6 fw-bold text-primary mb-0">✍️ Estudio Creativo de Marketing</h3>
+        </div>
+        <div class="card-body">
+          <!-- 1. Selección del Objetivo (Producto, Categoría o Manual) -->
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-primary d-block mb-1">1. Selecciona el Objetivo</label>
+            <div class="btn-group btn-group-sm w-100 mb-2" role="group">
+              <button
+                type="button"
+                class="btn"
+                [ngClass]="targetMode() === 'product' ? 'btn-primary' : 'btn-outline-primary'"
+                (click)="targetMode.set('product')"
+              >
+                📦 Producto
+              </button>
+              <button
+                type="button"
+                class="btn"
+                [ngClass]="targetMode() === 'category' ? 'btn-primary' : 'btn-outline-primary'"
+                (click)="targetMode.set('category')"
+              >
+                🗂️ Categoría
+              </button>
+              <button
+                type="button"
+                class="btn"
+                [ngClass]="targetMode() === 'custom' ? 'btn-primary' : 'btn-outline-primary'"
+                (click)="targetMode.set('custom')"
+              >
+                ✏️ Texto Libre
+              </button>
+            </div>
+
+            <!-- Selector de Producto existente -->
+            <div *ngIf="targetMode() === 'product'">
+              <select
+                class="form-select form-select-sm"
+                [ngModel]="selectedProductId()"
+                (ngModelChange)="selectedProductId.set($event)"
+              >
+                <option value="">Selecciona un producto de la tienda...</option>
+                <option *ngFor="let p of storeProducts()" [value]="p.id">
+                  {{ p.name }} ({{ p.base_price | currency:'USD' }})
+                </option>
+              </select>
+            </div>
+
+            <!-- Selector de Categoría existente -->
+            <div *ngIf="targetMode() === 'category'">
+              <select
+                class="form-select form-select-sm"
+                [ngModel]="selectedCategoryId()"
+                (ngModelChange)="selectedCategoryId.set($event)"
+              >
+                <option [ngValue]="null">Selecciona una categoría...</option>
+                <option *ngFor="let c of storeCategories()" [ngValue]="c.id">
+                  {{ c.name }}
+                </option>
+              </select>
+            </div>
+
+            <!-- Modo Texto Libre -->
+            <div *ngIf="targetMode() === 'custom'" class="row g-2">
+              <div class="col-7">
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="customProductName" placeholder="Nombre del artículo..." />
+              </div>
+              <div class="col-5">
+                <input type="number" min="0" step="0.01" class="form-control form-control-sm" [(ngModel)]="customPrice" placeholder="Precio USD" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Acción Comercial a Ejecutar -->
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-primary d-block mb-1">2. Acción Comercial</label>
+            <div class="row g-2">
+              <div [ngClass]="supportsDiscount() ? 'col-8' : 'col-12'">
+                <select
+                  class="form-select form-select-sm"
+                  [ngModel]="actionType()"
+                  (ngModelChange)="onActionTypeChange($event)"
+                >
+                  <option value="flash_sale">⚡ Promoción Flash con Descuento</option>
+                  <option value="catalog_description">📝 Ficha Comercial / Descripción</option>
+                  <option value="new_arrival">🆕 Lanzamiento / Novedad</option>
+                  <option value="clearance">🔥 Últimas Unidades / Liquidación</option>
+                </select>
+              </div>
+              <div *ngIf="supportsDiscount()" class="col-4">
+                <div class="input-group input-group-sm" title="Porcentaje de descuento (0 = sin descuento)">
+                  <input
+                    type="number"
+                    min="0"
+                    max="95"
+                    class="form-control"
+                    [ngModel]="discountPct()"
+                    (ngModelChange)="discountPct.set($event)"
+                    placeholder="0"
+                  />
+                  <span class="input-group-text">%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Duración personalizable cuando es Promoción Flash -->
+            <div *ngIf="actionType() === 'flash_sale'" class="row g-2 mt-1">
+              <div [ngClass]="flashDurationPreset() === 'Personalizado...' ? 'col-6' : 'col-12'">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text">⏱️ Duración</span>
+                  <select
+                    class="form-select"
+                    [ngModel]="flashDurationPreset()"
+                    (ngModelChange)="flashDurationPreset.set($event)"
+                  >
+                    <option *ngFor="let d of flashDurationPresets" [value]="d">{{ d }}</option>
+                  </select>
+                </div>
+              </div>
+              <div *ngIf="flashDurationPreset() === 'Personalizado...'" class="col-6">
+                <input
+                  type="text"
+                  class="form-control form-control-sm"
+                  [(ngModel)]="customFlashDuration"
+                  placeholder="Ej. Solo hoy hasta las 8 PM"
+                />
+              </div>
+            </div>
+
+            <small *ngIf="resolvedPromoPrice() as finalPrice" class="text-success d-block mt-1 fw-semibold">
+              Precio calculado para la campaña: ${{ finalPrice | number:'1.2-2' }} USD
+              <span *ngIf="supportsDiscount() && discountPct() > 0">({{ discountPct() }}% de descuento)</span>
+            </small>
+          </div>
+
+          <!-- 3. Fotografía de Referencia (Multimodal Gemini) -->
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-primary d-block mb-1">
+              3. Fotografía de Referencia <span class="text-muted fw-normal">(Opcional · IA Visual)</span>
+            </label>
+            <div class="d-flex align-items-center gap-2">
+              <label class="btn btn-outline-secondary btn-sm mb-0">
+                📷 Subir Foto
+                <input type="file" accept="image/jpeg,image/png,image/webp" class="d-none" (change)="onReferenceImageSelected($event)" />
+              </label>
+              <span *ngIf="!referenceImagePreview()" class="small text-muted">
+                Gemini analizará colores, textura y estilo.
+              </span>
+              <div *ngIf="referenceImagePreview() as imgPrev" class="d-flex align-items-center gap-2">
+                <img [src]="imgPrev" alt="Vista previa" class="rounded border" style="width: 36px; height: 36px; object-fit: cover;" />
+                <button type="button" class="btn btn-link btn-sm text-danger p-0" (click)="clearReferenceImage()">Quitar</button>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-success btn-sm w-100 fw-semibold mb-3"
+            [disabled]="isGeneratingCopy()"
+            (click)="generateCampaignCopy()"
+          >
+            <span *ngIf="isGeneratingCopy()" class="spinner-border spinner-border-sm me-1"></span>
+            {{ isGeneratingCopy() ? 'Generando campaña con IA...' : '✨ Generar Campaña con Enlace Corto (1 Crédito)' }}
+          </button>
+
+          <div *ngIf="creativeResult() as cr" class="border rounded-3 p-3 bg-light small">
+            <div class="mb-2">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong>Descripción Comercial</strong>
+                <button type="button" class="btn btn-link btn-sm p-0" (click)="copyToClipboard(cr.description, 'Descripción')">Copiar</button>
+              </div>
+              <div class="p-2 bg-white rounded border">{{ cr.description }}</div>
+            </div>
+
+            <div class="mb-2">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong>Mensaje WhatsApp</strong>
+                <button type="button" class="btn btn-link btn-sm p-0" (click)="copyToClipboard(cr.whatsapp_copy, 'Copy WhatsApp')">Copiar</button>
+              </div>
+              <div class="p-2 bg-white rounded border" style="white-space: pre-line;">{{ cr.whatsapp_copy }}</div>
+            </div>
+
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong>Caption Instagram</strong>
+                <button type="button" class="btn btn-link btn-sm p-0" (click)="copyToClipboard(cr.instagram_caption, 'Post Instagram')">Copiar</button>
+              </div>
+              <div class="p-2 bg-white rounded border" style="white-space: pre-line;">{{ cr.instagram_caption }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

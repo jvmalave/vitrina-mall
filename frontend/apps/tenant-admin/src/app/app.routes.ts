@@ -96,6 +96,15 @@ export const routes: Route[] = [
         (m) => m.PurchasingComponent
       ),
   },
+  {
+    path: 'ai-studio',
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['owner', 'manager'] },
+    loadComponent: () =>
+      import('./features/ai-studio/ai-studio.component').then(
+        (m) => m.AiStudioComponent
+      ),
+  },
   // Ruta de gestión de métricas operativas y alertas de stock crítico (US-E05-03)
   {
     path: 'dashboard',

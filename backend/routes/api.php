@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\Admin\AiStudioAdminController;
 use App\Http\Controllers\Api\V1\Admin\PurchasingAdminController;
+use App\Http\Controllers\Api\V1\SaaS\AiGovernanceAdminController;
 use App\Http\Controllers\Api\V1\AttributeController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CartController;
@@ -208,6 +210,12 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
             Route::get('/ledger', [PurchasingAdminController::class, 'ledger']);
             Route::post('/suppliers/{supplierId}/payments', [PurchasingAdminController::class, 'storePayment']);
         });
+        // Módulo Vitrina AI Studio (v1.2.0)
+        Route::prefix('admin/ai')->group(function () {
+            Route::get('/credits-status', [AiStudioAdminController::class, 'creditsStatus']);
+            Route::post('/generate-product-copy', [AiStudioAdminController::class, 'generateProductCopy']);
+            Route::post('/analyze-business', [AiStudioAdminController::class, 'analyzeBusiness']);
+        });
     });
 });
 
@@ -237,4 +245,7 @@ Route::prefix('v1/saas')->group(function (): void {
     Route::post('/tax-rates', [TaxRateAdminController::class, 'store']);
     Route::put('/tax-rates/{id}', [TaxRateAdminController::class, 'update']);
     Route::patch('/tax-rates/{id}/toggle-status', [TaxRateAdminController::class, 'toggleStatus']);
+    // Gobernanza de Créditos IA (Vitrina AI Studio)
+    Route::get('/ai/governance', [AiGovernanceAdminController::class, 'overview']);
+    Route::post('/tenants/{id}/ai-credits', [AiGovernanceAdminController::class, 'updateTenantQuota']);
 });

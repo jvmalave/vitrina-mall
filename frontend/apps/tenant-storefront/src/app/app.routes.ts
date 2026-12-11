@@ -10,6 +10,13 @@ export const appRoutes: Route[] = [
       ),
   },
   {
+    path: 'p/:slug',
+    loadComponent: () =>
+      import('./components/product-detail/product-detail.component').then(
+        (m) => m.ProductDetailComponent
+      ),
+  },
+  {
     path: 'products/:slug',
     loadComponent: () =>
       import('./components/product-detail/product-detail.component').then(
