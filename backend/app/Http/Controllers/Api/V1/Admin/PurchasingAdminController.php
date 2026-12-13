@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Controller;
 use App\Rules\ValidActiveTaxRate;
 use App\Services\Purchasing\PurchasingService;
+use App\Services\Tenant\PlanFeatureGuardService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,14 +20,28 @@ class PurchasingAdminController extends Controller
 
     public function overview(): JsonResponse
     {
+        $guard = app(PlanFeatureGuardService::class);
+        $policy = $guard->getPurchasingPolicy();
+        $metrics = $policy['enabled']
+            ? $this->purchasingService->getOverviewMetrics()
+            : [
+                'active_suppliers' => 0,
+                'open_orders' => 0,
+                'monthly_purchases_usd' => '0.00',
+                'monthly_input_vat_usd' => '0.00',
+                'accounts_payable_balance_usd' => '0.00',
+            ];
+        $metrics['policy'] = $policy;
+
         return response()->json([
             'status' => 'success',
-            'data' => $this->purchasingService->getOverviewMetrics(),
+            'data' => $metrics,
         ]);
     }
 
     public function suppliers(): JsonResponse
     {
+        app(PlanFeatureGuardService::class)->assertCanAccessPurchasing();
         return response()->json([
             'status' => 'success',
             'data' => $this->purchasingService->listSuppliers(),
@@ -35,6 +50,7 @@ class PurchasingAdminController extends Controller
 
     public function storeSupplier(Request $request): JsonResponse
     {
+        app(PlanFeatureGuardService::class)->assertCanCreateSupplier();
         $validated = $request->validate([
             'tax_id' => ['required', 'string', 'max:32'],
             'business_name' => ['required', 'string', 'max:160'],
@@ -63,6 +79,7 @@ class PurchasingAdminController extends Controller
 
     public function updateSupplier(Request $request, int $supplierId): JsonResponse
     {
+        app(PlanFeatureGuardService::class)->assertCanAccessPurchasing();
         $validated = $request->validate([
             'tax_id' => ['sometimes', 'string', 'max:32'],
             'business_name' => ['sometimes', 'string', 'max:160'],
@@ -91,6 +108,7 @@ class PurchasingAdminController extends Controller
 
     public function orders(Request $request): JsonResponse
     {
+        app(PlanFeatureGuardService::class)->assertCanAccessPurchasing();
         $status = $request->query('status');
 
         return response()->json([
@@ -101,6 +119,7 @@ class PurchasingAdminController extends Controller
 
     public function storeOrder(Request $request): JsonResponse
     {
+        app(PlanFeatureGuardService::class)->assertCanCreatePurchaseOrder();
         $validated = $request->validate([
             'supplier_id' => ['required', 'integer'],
             'supplier_invoice_number' => ['nullable', 'string', 'max:60'],
@@ -129,6 +148,7 @@ class PurchasingAdminController extends Controller
 
     public function receiveOrder(Request $request, int $orderId): JsonResponse
     {
+        app(PlanFeatureGuardService::class)->assertCanAccessPurchasing();
         $validated = $request->validate([
             'supplier_invoice_number' => ['nullable', 'string', 'max:60'],
             'payment_method' => ['nullable', 'string', 'max:40'],
@@ -154,6 +174,7 @@ class PurchasingAdminController extends Controller
 
     public function ledger(Request $request): JsonResponse
     {
+        app(PlanFeatureGuardService::class)->assertCanUsePurchasingLedger();
         $supplierId = $request->query('supplier_id') ? (int) $request->query('supplier_id') : null;
 
         return response()->json([
@@ -164,6 +185,7 @@ class PurchasingAdminController extends Controller
 
     public function storePayment(Request $request, int $supplierId): JsonResponse
     {
+        app(PlanFeatureGuardService::class)->assertCanUsePurchasingLedger();
         $validated = $request->validate([
             'purchase_order_id' => ['nullable', 'integer'],
             'amount' => ['required', 'numeric', 'gt:0'],
@@ -188,6 +210,7 @@ class PurchasingAdminController extends Controller
 
     public function notifyOrderEmail(int $orderId): JsonResponse
     {
+        app(PlanFeatureGuardService::class)->assertCanNotifyPurchaseOrderEmail();
         try {
             $order = $this->purchasingService->getPurchaseOrderById($orderId);
             if (empty($order->supplier_email)) {

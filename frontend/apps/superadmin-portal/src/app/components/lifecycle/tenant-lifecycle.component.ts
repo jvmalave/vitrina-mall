@@ -57,10 +57,20 @@ export class TenantLifecycleComponent implements OnInit {
     this.plans().find((p) => p.level === this.selectedPlanLevel())
   );
 
+  readonly appliedDiscountPct = computed<number>(() => {
+    const m = this.selectedMonths();
+    if (m >= 12) return 20;
+    if (m >= 6) return 10;
+    return 0;
+  });
+
   readonly estimatedTotalUsd = computed<string>(() => {
     const plan = this.selectedPlanDetails();
-    const unit = plan ? Number(plan.monthly_price) : 29;
-    return (unit * Math.max(1, this.selectedMonths())).toFixed(2);
+    const unit = plan ? Number(plan.monthly_price) : 6;
+    const months = Math.max(1, this.selectedMonths());
+    const subtotal = unit * months;
+    const discount = subtotal * (this.appliedDiscountPct() / 100);
+    return (subtotal - discount).toFixed(2);
   });
 
   readonly filteredTenants = computed(() => {
@@ -118,9 +128,9 @@ export class TenantLifecycleComponent implements OnInit {
 
   openSubscriptionModal(tenant: TenantItem): void {
     this.subscriptionTargetTenant.set(tenant);
-    this.selectedPlanLevel.set(tenant.plan_level || 1);
+    this.selectedPlanLevel.set(tenant.plan_level ?? 1);
     this.selectedMonths.set(1);
-    this.paymentMethod.set('Transferencia Bancaria / Pago Móvil');
+    this.paymentMethod.set('Pago Móvil');
     this.paymentReference.set('');
     this.paymentNotes.set('');
     this.isSubscriptionModalOpen.set(true);

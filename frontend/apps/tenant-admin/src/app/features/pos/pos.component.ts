@@ -8,12 +8,46 @@ import { InventoryVariantItem } from '../../core/models/inventory.model';
 import { TenantDashboardClientService } from '../../core/services/tenant-dashboard-client.service';
 import { TenantSettingsClientService } from '../../core/services/tenant-settings-client.service';
 
+export interface PosSessionItem {
+  id: string;
+  user_id: string;
+  user_name: string;
+  register_label: string;
+  status: "open" | "closed";
+  opening_cash_usd: number;
+  opening_cash_ves: number;
+  closing_cash_usd: number | null;
+  closing_cash_ves: number | null;
+  sales_count: number;
+  total_sales_usd: number;
+  payment_breakdown: Record<string, number>;
+  closing_notes: string | null;
+  opened_at: string;
+  closed_at: string | null;
+}
+
+export interface PosSessionPolicy {
+  mode: "single_register" | "multi_session";
+  max_open_sessions: number;
+  plan_name: string;
+  plan_level: number;
+}
+
+export interface PosSessionState {
+  policy: PosSessionPolicy;
+  can_view_history?: boolean;
+  can_operate_pos?: boolean;
+  my_session: PosSessionItem | null;
+  open_sessions: PosSessionItem[];
+  recent_closed: PosSessionItem[];
+}
+
 export interface PosTicketLine {
   variant: InventoryVariantItem;
   quantity: number;
 }
 
-export type PosPaymentMethod = 'pos_cash_usd' | 'pos_cash_ves' | 'pos_pago_movil' | 'pos_debit_card' | 'pos_credit';
+export type PosPaymentMethod = 'pos_cash_usd' | 'pos_cash_ves' | 'pos_pago_movil' | 'pos_debit_card' | 'pos_zelle' | 'pos_binance' | 'pos_credit';
 
 export interface PosCustomerOption {
   id: string;
@@ -44,6 +78,27 @@ export class PosComponent implements OnInit {
   readonly isLoadingCatalog = signal<boolean>(true);
   readonly isSubmitting = signal<boolean>(false);
 
+  // Control de sesiones de caja POS (1 Caja vs Multi-sesión)
+  readonly posSessionState = signal<PosSessionState | null>(null);
+  readonly isSessionLoading = signal<boolean>(false);
+  readonly myPosSession = computed<PosSessionItem | null>(() => this.posSessionState()?.my_session ?? null);
+  readonly openPosSessions = computed<PosSessionItem[]>(() => this.posSessionState()?.open_sessions ?? []);
+  readonly posPolicy = computed<PosSessionPolicy>(() => this.posSessionState()?.policy ?? {
+    mode: "single_register",
+    max_open_sessions: 1,
+    plan_name: "tu plan",
+    plan_level: 1,
+  });
+  readonly canViewHistory = computed<boolean>(() => !!this.posSessionState()?.can_view_history);
+  readonly canOperatePos = computed<boolean>(() => this.posSessionState()?.can_operate_pos !== false);
+  readonly showClosureHistory = signal<boolean>(false);
+  readonly closureHistory = signal<PosSessionItem[]>([]);
+  readonly isLoadingHistory = signal<boolean>(false);
+
+  readonly isSingleRegisterConflict = computed<boolean>(() => {
+    return !this.myPosSession() && this.posPolicy().mode === "single_register" && this.openPosSessions().length >= 1;
+  });
+
   // Tasa BCV vigente y directorio de clientes para ventas a crédito
   readonly bcvRate = signal<number>(0);
   readonly customersList = signal<PosCustomerOption[]>([]);
@@ -63,6 +118,33 @@ export class PosComponent implements OnInit {
   readonly financedCreditUsd = computed<number>(() => {
     return Math.max(0, Number((this.totalUsd() - this.effectiveInitialUsd()).toFixed(2)));
   });
+
+  readonly allowsCustomerCredit = computed<boolean>(() => {
+    const plan = this.settingsService.settingsState()?.plan;
+    if (!plan) return true;
+    if (plan.features?.customer_credit !== undefined) {
+      return !!plan.features.customer_credit.enabled;
+    }
+    return (plan.level ?? 1) >= 2;
+  });
+
+  readonly currentPlanName = computed<string>(() => {
+    return this.settingsService.settingsState()?.plan?.name || "tu plan actual";
+  });
+
+  selectCreditMethod(): void {
+    if (!this.allowsCustomerCredit()) {
+      Swal.fire({
+        icon: "info",
+        title: "Módulo disponible desde Plan Crecimiento",
+        text: `La venta a crédito (fiado / libreta digital) no está incluida en ${this.currentPlanName()}. Actualiza al Plan Crecimiento o Consolidado para habilitarla.`,
+        confirmButtonText: "Entendido",
+        confirmButtonColor: "#0f172a",
+      });
+      return;
+    }
+    this.paymentMethod.set("pos_credit");
+  }
 
   readonly finalMaturityDateIso = computed<string>(() => {
     const baseStr = this.creditDueDate();
@@ -217,6 +299,7 @@ export class PosComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.loadPosSessions();
     this.loadCatalog();
         this.loadCustomersDirectory();
     this.loadBcvRate();
@@ -235,6 +318,7 @@ export class PosComponent implements OnInit {
   }
 
   loadCatalog(): void {
+    this.loadPosSessions();
     this.isLoadingCatalog.set(true);
     this.inventoryService.getInventory('', false).subscribe({
       next: (res) => {
@@ -400,6 +484,199 @@ export class PosComponent implements OnInit {
           confirmButtonColor: '#EF4444'
         });
       }
+    });
+  }
+
+  loadPosSessions(): void {
+    this.isSessionLoading.set(true);
+    this.http.get<{ data: PosSessionState }>("/api/v1/admin/pos/sessions/current", { withCredentials: true }).subscribe({
+      next: (res) => {
+        this.posSessionState.set(res.data);
+        this.isSessionLoading.set(false);
+      },
+      error: () => {
+        this.isSessionLoading.set(false);
+      }
+    });
+  }
+
+  async openPosSession(forceTakeover = false): Promise<void> {
+    const title = forceTakeover ? "Relevar Caja POS Activa" : "Abrir Caja POS";
+    const subtitle = forceTakeover
+      ? '<p class="small text-warning-emphasis mb-2">Se cerrará la sesión abierta por el operador anterior y se iniciará tu turno.</p>'
+      : "";
+
+    const { value: formValues } = await Swal.fire({
+      title,
+      html: `
+        ${subtitle}
+        <div class="text-start">
+          <label class="form-label small fw-semibold mb-1">Nombre / Etiqueta de Caja</label>
+          <input id="swal-pos-label" class="form-control form-control-sm mb-2" value="Caja Principal" placeholder="Ej: Caja Principal, Feria...">
+          <div class="row g-2">
+            <div class="col-6">
+              <label class="form-label small fw-semibold mb-1">Fondo Inicial (USD)</label>
+              <input id="swal-pos-usd" type="number" min="0" step="0.01" class="form-control form-control-sm" value="0">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold mb-1">Fondo Inicial (Bs.)</label>
+              <input id="swal-pos-ves" type="number" min="0" step="0.01" class="form-control form-control-sm" value="0">
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-top">
+            <label class="form-label small fw-semibold mb-1">🔐 Confirma tu contraseña de usuario *</label>
+            <input id="swal-pos-password" type="password" class="form-control form-control-sm" placeholder="Ingresa tu contraseña actual" autocomplete="current-password">
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: forceTakeover ? "Confirmar Relevo" : "Abrir Caja",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#111827",
+      preConfirm: () => {
+        const label = (document.getElementById("swal-pos-label") as HTMLInputElement)?.value?.trim() || "Caja Principal";
+        const usd = parseFloat((document.getElementById("swal-pos-usd") as HTMLInputElement)?.value || "0") || 0;
+        const ves = parseFloat((document.getElementById("swal-pos-ves") as HTMLInputElement)?.value || "0") || 0;
+        const password = (document.getElementById("swal-pos-password") as HTMLInputElement)?.value || "";
+        if (!password.trim()) {
+          Swal.showValidationMessage("Debes ingresar tu contraseña para autorizar la apertura de caja.");
+          return false;
+        }
+        return { register_label: label, opening_cash_usd: usd, opening_cash_ves: ves, force_takeover: forceTakeover, operator_password: password };
+      }
+    });
+
+    if (!formValues) return;
+
+    this.http.post<{ message: string; data: PosSessionItem }>("/api/v1/admin/pos/sessions/open", formValues, { withCredentials: true }).subscribe({
+      next: (res) => {
+        this.loadPosSessions();
+        Swal.fire({ icon: "success", title: "Caja Abierta", text: res.message, timer: 1800, showConfirmButton: false });
+      },
+      error: (err) => {
+        const msg = err?.error?.errors?.pos_session_conflict?.[0]
+          || err?.error?.errors?.plan_limit?.[0]
+          || err?.error?.message
+          || "No se pudo abrir la caja POS.";
+        Swal.fire({ icon: "warning", title: "No se pudo abrir la caja", text: msg });
+      }
+    });
+  }
+
+  async closePosSession(session: PosSessionItem): Promise<void> {
+    const breakdownEntries = Object.entries(session.payment_breakdown || {});
+    const breakdownHtml = breakdownEntries.length > 0
+      ? breakdownEntries.map(([k, v]) => `<li><code>${k}</code>: <strong>$${Number(v).toFixed(2)}</strong></li>`).join("")
+      : '<li class="text-muted">Sin ventas registradas en este turno</li>';
+
+    const { value: formValues } = await Swal.fire({
+      title: `Cerrar ${session.register_label}`,
+      html: `
+        <div class="text-start small">
+          <div class="p-2 rounded bg-light border mb-2">
+            <div><strong>Operador:</strong> ${session.user_name}</div>
+            <div><strong>Ventas del turno:</strong> ${session.sales_count} · <strong>Total:</strong> $${Number(session.total_sales_usd).toFixed(2)}</div>
+            <div><strong>Fondo inicial:</strong> $${Number(session.opening_cash_usd).toFixed(2)} / Bs. ${Number(session.opening_cash_ves).toFixed(2)}</div>
+            <ul class="mb-0 mt-1 ps-3">${breakdownHtml}</ul>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small fw-semibold mb-1">Efectivo contado (USD)</label>
+              <input id="swal-close-usd" type="number" min="0" step="0.01" class="form-control form-control-sm" value="${Number(session.opening_cash_usd).toFixed(2)}">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold mb-1">Efectivo contado (Bs.)</label>
+              <input id="swal-close-ves" type="number" min="0" step="0.01" class="form-control form-control-sm" value="${Number(session.opening_cash_ves).toFixed(2)}">
+            </div>
+          </div>
+          <label class="form-label small fw-semibold mb-1">Observaciones de arqueo (Opcional)</label>
+          <textarea id="swal-close-notes" rows="2" class="form-control form-control-sm" placeholder="Ej: Cuadre exacto sin novedades"></textarea>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: "Cerrar Caja y Guardar Arqueo",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#dc2626",
+      preConfirm: () => {
+        const usd = parseFloat((document.getElementById("swal-close-usd") as HTMLInputElement)?.value || "0") || 0;
+        const ves = parseFloat((document.getElementById("swal-close-ves") as HTMLInputElement)?.value || "0") || 0;
+        const notes = (document.getElementById("swal-close-notes") as HTMLTextAreaElement)?.value?.trim() || null;
+        return { closing_cash_usd: usd, closing_cash_ves: ves, closing_notes: notes };
+      }
+    });
+
+    if (!formValues) return;
+
+    this.http.post<{ message: string }>(`/api/v1/admin/pos/sessions/${session.id}/close`, formValues, { withCredentials: true }).subscribe({
+      next: (res) => {
+        this.loadPosSessions();
+        Swal.fire({ icon: "success", title: "Arqueo Registrado", text: res.message, timer: 2000, showConfirmButton: false });
+      },
+      error: (err) => {
+        Swal.fire({ icon: "error", title: "Error al cerrar caja", text: err?.error?.message || "No se pudo cerrar la caja." });
+      }
+    });
+  }
+
+  toggleClosureHistory(): void {
+    const next = !this.showClosureHistory();
+    this.showClosureHistory.set(next);
+    if (next) {
+      this.loadClosureHistory();
+    }
+  }
+
+  loadClosureHistory(): void {
+    this.isLoadingHistory.set(true);
+    this.http.get<{ data: PosSessionItem[] }>("/api/v1/admin/pos/sessions/history", { withCredentials: true }).subscribe({
+      next: (res) => {
+        this.closureHistory.set(res.data || []);
+        this.isLoadingHistory.set(false);
+      },
+      error: () => {
+        this.isLoadingHistory.set(false);
+      }
+    });
+  }
+
+  viewClosureDetail(session: PosSessionItem): void {
+    const labels: Record<string, string> = {
+      pos_cash_usd: "Efectivo ($)",
+      pos_cash_ves: "Efectivo (Bs.)",
+      pos_pago_movil: "Pago Móvil",
+      pos_debit_card: "Punto / Biopago",
+      pos_zelle: "Zelle",
+      pos_binance: "Binance Pay",
+      pos_credit: "Crédito / Fiado",
+    };
+
+    const entries = Object.entries(session.payment_breakdown || {});
+    const breakdownHtml = entries.length > 0
+      ? entries.map(([k, v]) => `<li><strong>${labels[k] || k}:</strong> $${Number(v).toFixed(2)}</li>`).join("")
+      : '<li class="text-muted">Sin ventas registradas en este turno</li>';
+
+    Swal.fire({
+      title: `Arqueo · ${session.register_label}`,
+      html: `
+        <div class="text-start small">
+          <div class="p-3 rounded bg-light border mb-2">
+            <div><strong>Operador:</strong> ${session.user_name}</div>
+            <div><strong>Apertura:</strong> ${new Date(session.opened_at).toLocaleString()}</div>
+            <div><strong>Cierre:</strong> ${session.closed_at ? new Date(session.closed_at).toLocaleString() : "—"}</div>
+            <hr class="my-2">
+            <div><strong>Fondo Inicial:</strong> $${Number(session.opening_cash_usd).toFixed(2)} · Bs. ${Number(session.opening_cash_ves).toFixed(2)}</div>
+            <div><strong>Ventas Realizadas:</strong> ${session.sales_count} · <strong>Total Facturado:</strong> $${Number(session.total_sales_usd).toFixed(2)}</div>
+            <div><strong>Efectivo Contado al Cierre:</strong> $${Number(session.closing_cash_usd ?? 0).toFixed(2)} · Bs. ${Number(session.closing_cash_ves ?? 0).toFixed(2)}</div>
+          </div>
+          <div class="mb-2">
+            <strong>Desglose por Método de Pago:</strong>
+            <ul class="mt-1 mb-0 ps-3">${breakdownHtml}</ul>
+          </div>
+          ${session.closing_notes ? `<div class="p-2 rounded bg-warning-subtle border border-warning-subtle"><strong>Notas:</strong> ${session.closing_notes}</div>` : ""}
+        </div>
+      `,
+      confirmButtonText: "Cerrar",
+      confirmButtonColor: "#111827",
     });
   }
 }

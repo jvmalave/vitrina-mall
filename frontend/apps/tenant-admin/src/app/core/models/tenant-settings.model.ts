@@ -1,3 +1,41 @@
+export interface TenantPlanFeatures {
+  trial_days?: number;
+  store_payment_methods?: {
+    pago_movil_manual?: boolean;
+    pago_movil_assisted?: boolean;
+    cash_usd?: boolean;
+    zelle?: boolean;
+    binance?: boolean;
+    paypal?: boolean;
+  };
+  customer_credit?: {
+    enabled?: boolean;
+    credit_limits_and_reports?: boolean;
+  };
+  marketing?: {
+    flash_sales_mode?: string;
+    max_active_flash_sales?: number | null;
+    coupons_mode?: string;
+    max_active_coupons?: number | null;
+    mall_positioning?: string;
+    priority_campaigns?: boolean;
+  };
+  pos?: {
+    mode?: string;
+    max_open_sessions?: number;
+    purchasing_module?: boolean;
+  };
+  team?: {
+    max_collaborators?: number;
+    roles_summary?: string;
+  };
+  academy?: {
+    tier?: string;
+    mentorship?: boolean;
+    mall_featured_badge?: boolean;
+  };
+}
+
 export interface TenantPlanInfo {
   level: number;
   name: string;
@@ -6,8 +44,10 @@ export interface TenantPlanInfo {
   max_products: number;
   commission_rate: string;
   has_academy_access: boolean;
+  ai_monthly_credits?: number;
   allows_payment_gateways: boolean;
   payment_tier: 'single' | 'pro';
+  features?: TenantPlanFeatures;
 }
 
 export interface TenantContactSettings {
@@ -56,10 +96,28 @@ export interface TenantFinancialSettings {
 
 export interface PagoMovilSettings {
   enabled: boolean;
+  assisted_verification?: boolean;
   bank_code: string;
   bank_name: string;
   phone_number: string;
   id_number: string;
+}
+
+export interface CashUsdSettings {
+  enabled: boolean;
+  instructions: string;
+}
+
+export interface ZelleSettings {
+  enabled: boolean;
+  email: string;
+  holder_name: string;
+}
+
+export interface BinanceSettings {
+  enabled: boolean;
+  pay_id: string;
+  email: string;
 }
 
 export interface StripeGatewaySettings {
@@ -82,6 +140,9 @@ export interface PayPalGatewaySettings {
 
 export interface TenantPaymentMethodsSettings {
   pago_movil: PagoMovilSettings;
+  cash_usd?: CashUsdSettings;
+  zelle?: ZelleSettings;
+  binance?: BinanceSettings;
   gateways: {
     stripe: StripeGatewaySettings;
     mercadopago: MercadoPagoGatewaySettings;

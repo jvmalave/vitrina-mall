@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreCouponRequest;
 use App\Models\Coupon;
 use App\Services\Commerce\CouponManagementService;
+use App\Services\Tenant\PlanFeatureGuardService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -51,6 +52,7 @@ class CouponAdminController extends Controller
      */
     public function store(StoreCouponRequest $request): JsonResponse
     {
+        app(PlanFeatureGuardService::class)->assertCanCreateCoupon($request->validated());
         $coupon = $this->couponService->createCoupon($request->validated());
 
         return response()->json([

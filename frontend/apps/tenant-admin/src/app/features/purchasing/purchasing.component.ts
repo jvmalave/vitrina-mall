@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -33,6 +33,10 @@ export class PurchasingComponent implements OnInit {
   readonly settingsClient = inject(TenantSettingsClientService);
 
   readonly activeTab = signal<'orders' | 'suppliers' | 'ledger'>('orders');
+  readonly purchasingPolicy = computed(() => this.overview().policy ?? null);
+  readonly isPurchasingEnabled = computed(() => this.purchasingPolicy()?.enabled !== false);
+  readonly canUseLedger = computed(() => this.purchasingPolicy()?.can_use_ledger !== false);
+  readonly canNotifyEmail = computed(() => this.purchasingPolicy()?.can_notify_email !== false);
   readonly isLoading = signal<boolean>(false);
   readonly isSubmitting = signal<boolean>(false);
 

@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 
 /**
- * Servicio de configuración comercial, fiscal, branding y métodos de pago del inquilino (US-S3-03 / CU-11).
- * Gobernado por el nivel de suscripción en tenancy.subscriptions e integrado con Redis, Tasa BCV SSOT y Auditoría WORM.
+ * Servicio de configuración comercial, fiscal, branding y métodos de pago del inquilino.
+ * Gobernado por tenancy.subscriptions / tenancy.plans (incluyendo features JSONB), Redis y Auditoría WORM.
  */
 class TenantSettingsService
 {
@@ -35,6 +35,7 @@ class TenantSettingsService
         }
 
         $normalized = $this->normalizeSettingsStructure($row);
+        $allowsPaypal = (bool) ($normalized['plan']['features']['store_payment_methods']['paypal'] ?? false);
 
         return [
             'tenant_uuid'     => $row->uuid,
@@ -48,12 +49,15 @@ class TenantSettingsService
             'branding'        => $normalized['branding'],
             'financial'       => $normalized['financial'],
             'payment_methods' => [
-                'tier'       => $normalized['plan']['allows_payment_gateways'] ? 'pro' : 'single',
+                'tier'       => $normalized['plan']['payment_tier'],
                 'pago_movil' => $normalized['payment_methods']['pago_movil'],
+                'cash_usd'   => $normalized['payment_methods']['cash_usd'],
+                'zelle'      => $normalized['payment_methods']['zelle'],
+                'binance'    => $normalized['payment_methods']['binance'],
                 'gateways'   => [
-                    'stripe'      => ['enabled' => $normalized['plan']['allows_payment_gateways'] && $normalized['payment_methods']['gateways']['stripe']['enabled']],
-                    'mercadopago' => ['enabled' => $normalized['plan']['allows_payment_gateways'] && $normalized['payment_methods']['gateways']['mercadopago']['enabled']],
-                    'paypal'      => ['enabled' => $normalized['plan']['allows_payment_gateways'] && $normalized['payment_methods']['gateways']['paypal']['enabled']],
+                    'stripe'      => ['enabled' => false],
+                    'mercadopago' => ['enabled' => false],
+                    'paypal'      => ['enabled' => $allowsPaypal && $normalized['payment_methods']['gateways']['paypal']['enabled']],
                 ],
             ],
         ];
@@ -77,8 +81,7 @@ class TenantSettingsService
 
     /**
      * Actualiza de forma atómica la configuración del inquilino, registra auditoría forense WORM
-     * e invalida/refresca las claves de resolución en Redis (RN-E03-01.2 / CU-11).
-     * La tasa oficial BCV es de solo lectura (SSOT central) y no puede ser modificada por el inquilino.
+     * e invalida/refresca las claves de resolución en Redis.
      *
      * @param string $tenantUuid
      * @param array<string, mixed> $validated
@@ -93,7 +96,13 @@ class TenantSettingsService
         }
 
         $beforeNormalized = $this->normalizeSettingsStructure($row);
-        $allowsGateways = (bool) $beforeNormalized['plan']['allows_payment_gateways'];
+        $storePmCaps = $beforeNormalized['plan']['features']['store_payment_methods'] ?? [];
+
+        $allowsAssistedPm = (bool) ($storePmCaps['pago_movil_assisted'] ?? false);
+        $allowsCashUsd    = (bool) ($storePmCaps['cash_usd'] ?? true);
+        $allowsZelle      = (bool) ($storePmCaps['zelle'] ?? false);
+        $allowsBinance    = (bool) ($storePmCaps['binance'] ?? false);
+        $allowsPaypal     = (bool) ($storePmCaps['paypal'] ?? false);
 
         $existingSettings = json_decode($row->settings ?? '{}', true) ?: [];
 
@@ -113,37 +122,65 @@ class TenantSettingsService
             ? trim((string) ($validated['branding']['banner_subtitle'] ?? ''))
             : (string) ($existingBranding['banner_subtitle'] ?? '');
 
-        $taxRateRaw = (string) ($validated['financial']['tax_rate'] ?? '16.00');
+        $taxRateRaw = (string) ($validated['financial']['tax_rate'] ?? ($existingSettings['financial']['tax_rate'] ?? '16.00'));
         $taxRateFormatted = bcadd(str_replace(',', '.', trim($taxRateRaw)), '0', 2);
-        $pricesIncludeTax = array_key_exists('prices_include_tax', $validated['financial']) ? (bool) $validated['financial']['prices_include_tax'] : true;
+        $pricesIncludeTax = array_key_exists('prices_include_tax', $validated['financial'])
+            ? (bool) $validated['financial']['prices_include_tax']
+            : (bool) ($existingSettings['financial']['prices_include_tax'] ?? true);
+        $showVesReference = array_key_exists('show_ves_reference', $validated['financial'])
+            ? (bool) $validated['financial']['show_ves_reference']
+            : (bool) ($existingSettings['financial']['show_ves_reference'] ?? true);
+        $currencyDisplayMode = (string) ($validated['financial']['currency_display_mode']
+            ?? ($existingSettings['financial']['currency_display_mode'] ?? 'dual_bcv'));
 
         $pagoMovil = [
-            'enabled'      => (bool) ($validated['payment_methods']['pago_movil']['enabled'] ?? true),
-            'bank_code'    => trim((string) ($validated['payment_methods']['pago_movil']['bank_code'] ?? '0102')),
-            'bank_name'    => trim((string) ($validated['payment_methods']['pago_movil']['bank_name'] ?? 'Banco de Venezuela')),
-            'phone_number' => trim((string) ($validated['payment_methods']['pago_movil']['phone_number'] ?? '')),
-            'id_number'    => strtoupper(trim((string) ($validated['payment_methods']['pago_movil']['id_number'] ?? ''))),
+            'enabled'               => (bool) ($validated['payment_methods']['pago_movil']['enabled'] ?? true),
+            'assisted_verification' => $allowsAssistedPm,
+            'bank_code'             => trim((string) ($validated['payment_methods']['pago_movil']['bank_code'] ?? '0102')),
+            'bank_name'             => trim((string) ($validated['payment_methods']['pago_movil']['bank_name'] ?? 'Banco de Venezuela')),
+            'phone_number'          => trim((string) ($validated['payment_methods']['pago_movil']['phone_number'] ?? '')),
+            'id_number'             => strtoupper(trim((string) ($validated['payment_methods']['pago_movil']['id_number'] ?? ''))),
+        ];
+
+        $incomingCash = $validated['payment_methods']['cash_usd'] ?? $beforeNormalized['payment_methods']['cash_usd'];
+        $cashUsd = [
+            'enabled'      => $allowsCashUsd ? (bool) ($incomingCash['enabled'] ?? true) : false,
+            'instructions' => trim((string) ($incomingCash['instructions'] ?? $beforeNormalized['payment_methods']['cash_usd']['instructions'])),
+        ];
+
+        $incomingZelle = $validated['payment_methods']['zelle'] ?? $beforeNormalized['payment_methods']['zelle'];
+        $zelle = [
+            'enabled'     => $allowsZelle ? (bool) ($incomingZelle['enabled'] ?? false) : false,
+            'email'       => $allowsZelle ? strtolower(trim((string) ($incomingZelle['email'] ?? $beforeNormalized['payment_methods']['zelle']['email']))) : '',
+            'holder_name' => $allowsZelle ? trim((string) ($incomingZelle['holder_name'] ?? $beforeNormalized['payment_methods']['zelle']['holder_name'])) : '',
+        ];
+
+        $incomingBinance = $validated['payment_methods']['binance'] ?? $beforeNormalized['payment_methods']['binance'];
+        $binance = [
+            'enabled' => $allowsBinance ? (bool) ($incomingBinance['enabled'] ?? false) : false,
+            'pay_id'  => $allowsBinance ? trim((string) ($incomingBinance['pay_id'] ?? $beforeNormalized['payment_methods']['binance']['pay_id'])) : '',
+            'email'   => $allowsBinance ? strtolower(trim((string) ($incomingBinance['email'] ?? $beforeNormalized['payment_methods']['binance']['email']))) : '',
         ];
 
         $incomingGateways = $validated['payment_methods']['gateways'] ?? [];
         $currentGateways = $beforeNormalized['payment_methods']['gateways'];
 
-        // Si el plan es Básico (level 1), las pasarelas permanecen deshabilitadas por regla de negocio
+        $allowsLegacyGw = (int) ($row->plan_level ?? 1) >= 2;
         $gateways = [
             'stripe' => [
-                'enabled'    => $allowsGateways ? (bool) ($incomingGateways['stripe']['enabled'] ?? false) : false,
-                'public_key' => $allowsGateways ? trim((string) ($incomingGateways['stripe']['public_key'] ?? $currentGateways['stripe']['public_key'])) : '',
-                'secret_key' => $allowsGateways ? trim((string) ($incomingGateways['stripe']['secret_key'] ?? $currentGateways['stripe']['secret_key'])) : '',
+                'enabled'    => $allowsLegacyGw ? (bool) ($incomingGateways['stripe']['enabled'] ?? false) : false,
+                'public_key' => $allowsLegacyGw ? trim((string) ($incomingGateways['stripe']['public_key'] ?? $currentGateways['stripe']['public_key'])) : '',
+                'secret_key' => $allowsLegacyGw ? trim((string) ($incomingGateways['stripe']['secret_key'] ?? $currentGateways['stripe']['secret_key'])) : '',
             ],
             'mercadopago' => [
-                'enabled'      => $allowsGateways ? (bool) ($incomingGateways['mercadopago']['enabled'] ?? false) : false,
-                'public_key'   => $allowsGateways ? trim((string) ($incomingGateways['mercadopago']['public_key'] ?? $currentGateways['mercadopago']['public_key'])) : '',
-                'access_token' => $allowsGateways ? trim((string) ($incomingGateways['mercadopago']['access_token'] ?? $currentGateways['mercadopago']['access_token'])) : '',
+                'enabled'      => $allowsLegacyGw ? (bool) ($incomingGateways['mercadopago']['enabled'] ?? false) : false,
+                'public_key'   => $allowsLegacyGw ? trim((string) ($incomingGateways['mercadopago']['public_key'] ?? $currentGateways['mercadopago']['public_key'])) : '',
+                'access_token' => $allowsLegacyGw ? trim((string) ($incomingGateways['mercadopago']['access_token'] ?? $currentGateways['mercadopago']['access_token'])) : '',
             ],
             'paypal' => [
-                'enabled'    => $allowsGateways ? (bool) ($incomingGateways['paypal']['enabled'] ?? false) : false,
-                'client_id'  => $allowsGateways ? trim((string) ($incomingGateways['paypal']['client_id'] ?? $currentGateways['paypal']['client_id'])) : '',
-                'secret_key' => $allowsGateways ? trim((string) ($incomingGateways['paypal']['secret_key'] ?? $currentGateways['paypal']['secret_key'])) : '',
+                'enabled'    => $allowsPaypal ? (bool) ($incomingGateways['paypal']['enabled'] ?? false) : false,
+                'client_id'  => $allowsPaypal ? trim((string) ($incomingGateways['paypal']['client_id'] ?? $currentGateways['paypal']['client_id'])) : '',
+                'secret_key' => $allowsPaypal ? trim((string) ($incomingGateways['paypal']['secret_key'] ?? $currentGateways['paypal']['secret_key'])) : '',
             ],
         ];
 
@@ -165,12 +202,17 @@ class TenantSettingsService
                 'primary_color' => $primaryColor,
             ],
             'financial' => [
-                'currency'           => 'USD',
-                'tax_rate'           => $taxRateFormatted,
-                'prices_include_tax' => $pricesIncludeTax,
+                'currency'              => 'USD',
+                'tax_rate'              => $taxRateFormatted,
+                'prices_include_tax'    => $pricesIncludeTax,
+                'show_ves_reference'    => $showVesReference,
+                'currency_display_mode' => $currencyDisplayMode,
             ],
             'payment_methods' => [
                 'pago_movil' => $pagoMovil,
+                'cash_usd'   => $cashUsd,
+                'zelle'      => $zelle,
+                'binance'    => $binance,
                 'gateways'   => $gateways,
             ],
         ]);
@@ -190,7 +232,6 @@ class TenantSettingsService
                     'updated_at' => now('UTC'),
                 ]);
 
-            // Registro atómico en bitácora forense inmutable WORM (RN-E03-01.2)
             $this->auditService->recordEvent(
                 action: 'TENANT_SETTINGS_UPDATED',
                 entityType: 'Tenancy\Tenant',
@@ -215,14 +256,12 @@ class TenantSettingsService
             );
         });
 
-        // Invalidar y refrescar todas las claves de dominio del tenant en Redis
         $this->refreshTenantDomainCache((int) $row->id, $tenantUuid, $newName, (string) $row->slug, (int) $row->community_id, (string) ($row->community_slug ?? 'general'), (string) $row->status);
 
         $updatedRow = $this->fetchTenantWithPlan($tenantUuid);
 
         return $this->normalizeSettingsStructure($updatedRow);
     }
-
 
     /**
      * Actualiza atómicamente la URL del logotipo o banner hero en tenancy.tenants.settings,
@@ -281,6 +320,7 @@ class TenantSettingsService
         $updatedRow = $this->fetchTenantWithPlan($tenantUuid);
         return $this->normalizeSettingsStructure($updatedRow);
     }
+
     private function fetchTenantWithPlan(string $tenantUuid): ?object
     {
         return DB::table('tenancy.tenants as t')
@@ -305,6 +345,8 @@ class TenantSettingsService
                 'p.max_products',
                 'p.commission_rate',
                 'p.has_academy_access',
+                'p.ai_monthly_credits',
+                'p.features as plan_features',
             ])
             ->where('t.uuid', $tenantUuid)
             ->first();
@@ -322,10 +364,36 @@ class TenantSettingsService
         $financial = $settings['financial'] ?? [];
         $paymentMethods = $settings['payment_methods'] ?? [];
         $pagoMovil = $paymentMethods['pago_movil'] ?? [];
+        $cashUsd = $paymentMethods['cash_usd'] ?? [];
+        $zelle = $paymentMethods['zelle'] ?? [];
+        $binance = $paymentMethods['binance'] ?? [];
         $gateways = $paymentMethods['gateways'] ?? [];
 
         $planLevel = (int) ($row->plan_level ?? 1);
-        $allowsGateways = $planLevel >= 2;
+        $features = is_string($row->plan_features ?? null)
+            ? (json_decode($row->plan_features, true) ?: [])
+            : (is_array($row->plan_features ?? null) ? $row->plan_features : []);
+
+        if (empty($features)) {
+            $features = $this->defaultFeaturesForLevel($planLevel);
+        }
+
+        $storePmCaps = $features['store_payment_methods'] ?? [];
+        $allowsAssistedPm = (bool) ($storePmCaps['pago_movil_assisted'] ?? ($planLevel >= 2));
+        $allowsCashUsd    = (bool) ($storePmCaps['cash_usd'] ?? true);
+        $allowsZelle      = (bool) ($storePmCaps['zelle'] ?? ($planLevel >= 1));
+        $allowsBinance    = (bool) ($storePmCaps['binance'] ?? ($planLevel >= 3));
+        $allowsPaypal     = (bool) ($storePmCaps['paypal'] ?? ($planLevel >= 3));
+        $allowsGateways   = $planLevel >= 2;
+
+        $defaultPlanNames = [
+            0 => 'Plan Demo',
+            1 => 'Plan Emprendedor',
+            2 => 'Plan Crecimiento',
+            3 => 'Plan Consolidado',
+        ];
+        $defaultMaxProducts = [0 => 15, 1 => 40, 2 => 200, 3 => 800];
+        $defaultAiCredits = [0 => 20, 1 => 50, 2 => 200, 3 => 500];
 
         $primaryColor = $branding['primary_color'] ?? ($theme['primary_color'] ?? '#0F172A');
         $secondaryColor = $branding['secondary_color'] ?? '#3B82F6';
@@ -342,14 +410,16 @@ class TenantSettingsService
             'community_slug' => (string) ($row->community_slug ?? 'general'),
             'plan'           => [
                 'level'                   => $planLevel,
-                'name'                    => (string) ($row->plan_name ?? ($planLevel >= 2 ? 'Plan Pro' : 'Plan Básico (Single)')),
-                'slug'                    => (string) ($row->plan_slug ?? ($planLevel >= 2 ? 'pro' : 'basico')),
+                'name'                    => (string) ($row->plan_name ?? ($defaultPlanNames[$planLevel] ?? 'Plan Emprendedor')),
+                'slug'                    => (string) ($row->plan_slug ?? 'basico'),
                 'subscription_status'     => (string) ($row->subscription_status ?? 'active'),
-                'max_products'            => (int) ($row->max_products ?? 100),
-                'commission_rate'         => bcadd((string) ($row->commission_rate ?? '2.50'), '0', 2),
+                'max_products'            => (int) ($row->max_products ?? ($defaultMaxProducts[$planLevel] ?? 40)),
+                'commission_rate'         => bcadd((string) ($row->commission_rate ?? '0.00'), '0', 2),
                 'has_academy_access'      => (bool) ($row->has_academy_access ?? true),
+                'ai_monthly_credits'      => (int) ($row->ai_monthly_credits ?? ($defaultAiCredits[$planLevel] ?? 50)),
                 'allows_payment_gateways' => $allowsGateways,
-                'payment_tier'            => $allowsGateways ? 'pro' : 'single',
+                'payment_tier'            => $planLevel >= 2 ? 'pro' : 'single',
+                'features'                => $features,
             ],
             'contact' => [
                 'email'          => (string) ($contact['email'] ?? "admin@{$row->slug}.mall.local"),
@@ -365,39 +435,97 @@ class TenantSettingsService
                 'banner_subtitle' => (string) ($branding['banner_subtitle'] ?? ''),
             ],
             'financial' => [
-                'currency'           => (string) ($financial['currency'] ?? 'USD'),
-                'tax_rate'           => bcadd((string) ($financial['tax_rate'] ?? '16.00'), '0', 2),
-                'prices_include_tax' => array_key_exists('prices_include_tax', $financial) ? (bool) $financial['prices_include_tax'] : true,
-                'exchange_rate'       => $bcvRate,
-                'available_tax_rates' => app(\App\Services\SaaS\TaxGovernanceService::class)->getActiveRates(),
+                'currency'              => (string) ($financial['currency'] ?? 'USD'),
+                'tax_rate'              => bcadd((string) ($financial['tax_rate'] ?? '16.00'), '0', 2),
+                'prices_include_tax'    => array_key_exists('prices_include_tax', $financial) ? (bool) $financial['prices_include_tax'] : true,
+                'show_ves_reference'    => array_key_exists('show_ves_reference', $financial) ? (bool) $financial['show_ves_reference'] : true,
+                'currency_display_mode' => (string) ($financial['currency_display_mode'] ?? 'dual_bcv'),
+                'exchange_rate'         => $bcvRate,
+                'available_tax_rates'   => app(\App\Services\SaaS\TaxGovernanceService::class)->getActiveRates(),
             ],
             'payment_methods' => [
                 'pago_movil' => [
-                    'enabled'      => (bool) ($pagoMovil['enabled'] ?? true),
-                    'bank_code'    => (string) ($pagoMovil['bank_code'] ?? '0102'),
-                    'bank_name'    => (string) ($pagoMovil['bank_name'] ?? 'Banco de Venezuela'),
-                    'phone_number' => (string) ($pagoMovil['phone_number'] ?? ($contact['whatsapp_phone'] ?? '+584122722086')),
-                    'id_number'    => (string) ($pagoMovil['id_number'] ?? ($row->tax_id ?: 'J-00000000-0')),
+                    'enabled'               => (bool) ($pagoMovil['enabled'] ?? true),
+                    'assisted_verification' => $allowsAssistedPm,
+                    'bank_code'             => (string) ($pagoMovil['bank_code'] ?? '0102'),
+                    'bank_name'             => (string) ($pagoMovil['bank_name'] ?? 'Banco de Venezuela'),
+                    'phone_number'          => (string) ($pagoMovil['phone_number'] ?? ($contact['whatsapp_phone'] ?? '+584122722086')),
+                    'id_number'             => (string) ($pagoMovil['id_number'] ?? ($row->tax_id ?: 'J-00000000-0')),
+                ],
+                'cash_usd' => [
+                    'enabled'      => $allowsCashUsd ? (bool) ($cashUsd['enabled'] ?? true) : false,
+                    'instructions' => (string) ($cashUsd['instructions'] ?? 'Pago contra entrega en efectivo (billetes USD en buen estado).'),
+                ],
+                'zelle' => [
+                    'enabled'     => $allowsZelle ? (bool) ($zelle['enabled'] ?? false) : false,
+                    'email'       => (string) ($zelle['email'] ?? ''),
+                    'holder_name' => (string) ($zelle['holder_name'] ?? ''),
+                ],
+                'binance' => [
+                    'enabled' => $allowsBinance ? (bool) ($binance['enabled'] ?? false) : false,
+                    'pay_id'  => (string) ($binance['pay_id'] ?? ''),
+                    'email'   => (string) ($binance['email'] ?? ''),
                 ],
                 'gateways' => [
                     'stripe' => [
-                        'enabled'    => $allowsGateways ? (bool) ($gateways['stripe']['enabled'] ?? false) : false,
+                        'enabled'    => $planLevel >= 2 ? (bool) ($gateways['stripe']['enabled'] ?? false) : false,
                         'public_key' => (string) ($gateways['stripe']['public_key'] ?? ''),
                         'secret_key' => (string) ($gateways['stripe']['secret_key'] ?? ''),
                     ],
                     'mercadopago' => [
-                        'enabled'      => $allowsGateways ? (bool) ($gateways['mercadopago']['enabled'] ?? false) : false,
+                        'enabled'      => $planLevel >= 2 ? (bool) ($gateways['mercadopago']['enabled'] ?? false) : false,
                         'public_key'   => (string) ($gateways['mercadopago']['public_key'] ?? ''),
                         'access_token' => (string) ($gateways['mercadopago']['access_token'] ?? ''),
                     ],
                     'paypal' => [
-                        'enabled'    => $allowsGateways ? (bool) ($gateways['paypal']['enabled'] ?? false) : false,
+                        'enabled'    => $allowsPaypal ? (bool) ($gateways['paypal']['enabled'] ?? false) : false,
                         'client_id'  => (string) ($gateways['paypal']['client_id'] ?? ''),
                         'secret_key' => (string) ($gateways['paypal']['secret_key'] ?? ''),
                     ],
                 ],
             ],
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function defaultFeaturesForLevel(int $level): array
+    {
+        return match ($level) {
+            0 => [
+                'store_payment_methods' => ['pago_movil_manual' => true, 'pago_movil_assisted' => false, 'cash_usd' => true, 'zelle' => false, 'binance' => false, 'paypal' => false],
+                'customer_credit' => ['enabled' => false, 'credit_limits_and_reports' => false],
+                'marketing' => ['flash_sales_mode' => 'basic', 'max_active_flash_sales' => 1, 'coupons_mode' => 'none', 'max_active_coupons' => 0, 'mall_positioning' => 'none', 'priority_campaigns' => false],
+                'pos' => ['mode' => 'single_register', 'max_open_sessions' => 1, 'purchasing_module' => false],
+                'team' => ['max_collaborators' => 1, 'roles_summary' => '1 Owner'],
+                'academy' => ['tier' => 'basic', 'mentorship' => false, 'mall_featured_badge' => false],
+            ],
+            2 => [
+                'store_payment_methods' => ['pago_movil_manual' => true, 'pago_movil_assisted' => true, 'cash_usd' => true, 'zelle' => true, 'binance' => false, 'paypal' => false],
+                'customer_credit' => ['enabled' => true, 'credit_limits_and_reports' => false],
+                'marketing' => ['flash_sales_mode' => 'unlimited', 'max_active_flash_sales' => null, 'coupons_mode' => 'unlimited', 'max_active_coupons' => null, 'mall_positioning' => 'N2', 'priority_campaigns' => false],
+                'pos' => ['mode' => 'multi_session', 'max_open_sessions' => 5, 'purchasing_module' => false],
+                'team' => ['max_collaborators' => 5, 'roles_summary' => '1 Owner + 1 Manager + 3 Staff'],
+                'academy' => ['tier' => 'full', 'mentorship' => false, 'mall_featured_badge' => false],
+            ],
+            3 => [
+                'store_payment_methods' => ['pago_movil_manual' => true, 'pago_movil_assisted' => true, 'cash_usd' => true, 'zelle' => true, 'binance' => true, 'paypal' => true],
+                'customer_credit' => ['enabled' => true, 'credit_limits_and_reports' => true],
+                'marketing' => ['flash_sales_mode' => 'unlimited', 'max_active_flash_sales' => null, 'coupons_mode' => 'unlimited', 'max_active_coupons' => null, 'mall_positioning' => 'N1', 'priority_campaigns' => true],
+                'pos' => ['mode' => 'multi_session', 'max_open_sessions' => 10, 'purchasing_module' => true],
+                'team' => ['max_collaborators' => 10, 'roles_summary' => '1 Owner + 2 Manager + 7 Staff'],
+                'academy' => ['tier' => 'full_mentorship', 'mentorship' => true, 'mall_featured_badge' => true],
+            ],
+            default => [
+                'store_payment_methods' => ['pago_movil_manual' => true, 'pago_movil_assisted' => false, 'cash_usd' => true, 'zelle' => true, 'binance' => false, 'paypal' => false],
+                'customer_credit' => ['enabled' => false, 'credit_limits_and_reports' => false],
+                'marketing' => ['flash_sales_mode' => 'none', 'max_active_flash_sales' => 0, 'coupons_mode' => 'basic', 'max_active_coupons' => 3, 'mall_positioning' => 'none', 'priority_campaigns' => false],
+                'pos' => ['mode' => 'single_register', 'max_open_sessions' => 1, 'purchasing_module' => false],
+                'team' => ['max_collaborators' => 2, 'roles_summary' => '1 Owner + 1 Staff'],
+                'academy' => ['tier' => 'full', 'mentorship' => false, 'mall_featured_badge' => false],
+            ],
+        };
     }
 
     private function refreshTenantDomainCache(

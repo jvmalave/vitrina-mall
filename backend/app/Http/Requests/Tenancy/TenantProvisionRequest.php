@@ -116,7 +116,7 @@ final class TenantProvisionRequest extends FormRequest
             'owner_name'     => ['nullable', 'string', 'max:150'],
             'email'          => ['required', 'email', 'max:150'],
             'password'       => ['nullable', 'string', 'min:8', 'max:100'],
-            'plan_level'     => ['nullable', 'integer', 'in:1,2,3'],
+            'plan_level'     => ['nullable', 'integer', 'in:0,1,2,3'],
             'whatsapp_phone'    => ['nullable', 'string', 'max:30'],
             'months'            => ['nullable', 'integer', 'min:1', 'max:24'],
             'payment_method'    => ['nullable', 'string', 'max:60'],

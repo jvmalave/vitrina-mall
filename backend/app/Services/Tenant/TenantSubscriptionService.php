@@ -65,7 +65,7 @@ class TenantSubscriptionService
                     $settings = json_decode((string) $tenantRow->settings, true) ?: [];
                 }
 
-                if (isset($tenantRow->plan_level) && (int) $tenantRow->plan_level > 0) {
+                if (isset($tenantRow->plan_level) && (int) $tenantRow->plan_level >= 0) {
                     $planLevel = (int) $tenantRow->plan_level;
                 } elseif (isset($settings['plan']['level']) && (int) $settings['plan']['level'] > 0) {
                     $planLevel = (int) $settings['plan']['level'];

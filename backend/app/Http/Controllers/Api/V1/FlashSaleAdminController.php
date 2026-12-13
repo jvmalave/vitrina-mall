@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\BatchFlashSaleRequest;
 use App\Http\Requests\UpdateFlashSaleRequest;
 use App\Services\Commerce\FlashSaleManagementService;
+use App\Services\Tenant\PlanFeatureGuardService;
 use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -52,6 +53,7 @@ class FlashSaleAdminController extends Controller
     public function store(UpdateFlashSaleRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        app(PlanFeatureGuardService::class)->assertCanCreateFlashSales(1, $validated['flash_starts_at'] ?? null, $validated['flash_ends_at'] ?? null);
 
         $variant = $this->flashSaleService->updateFlashSale(
             variantId: (int) $validated['variant_id'],
@@ -74,6 +76,7 @@ class FlashSaleAdminController extends Controller
     public function batch(BatchFlashSaleRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        app(PlanFeatureGuardService::class)->assertCanCreateFlashSales(count($validated['variant_ids'] ?? []), $validated['flash_starts_at'] ?? null, $validated['flash_ends_at'] ?? null);
 
         $updatedCount = $this->flashSaleService->applyBatchFlashSale(
             variantIds: array_map('intval', $validated['variant_ids']),

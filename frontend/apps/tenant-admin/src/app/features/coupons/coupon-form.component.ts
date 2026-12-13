@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { NotificationService } from '@vitrina-mall/ui-notifications';
 import Swal from 'sweetalert2';
 import { CouponAdminService } from '../../core/services/coupon-admin.service';
+import { TenantSettingsClientService } from '../../core/services/tenant-settings-client.service';
 import { CreateCouponPayload, CouponType, CouponScope } from '../../core/models/coupon.model';
 
 interface SimpleCategoryOption {
@@ -32,6 +33,40 @@ export class CouponFormComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly notificationService = inject(NotificationService);
   public readonly couponService = inject(CouponAdminService);
+  private readonly settingsService = inject(TenantSettingsClientService);
+
+  public readonly currentPlanName = computed<string>(() => {
+    return this.settingsService.settingsState()?.plan?.name || "tu plan actual";
+  });
+
+  public readonly couponsMode = computed<string>(() => {
+    const plan = this.settingsService.settingsState()?.plan;
+    if (!plan) return "unlimited";
+    const mode = plan.features?.marketing?.coupons_mode;
+    if (mode) return mode;
+    if (plan.level <= 1) return "basic";
+    return "unlimited";
+  });
+
+  public readonly maxCoupons = computed<number | null>(() => {
+    const plan = this.settingsService.settingsState()?.plan;
+    if (!plan) return null;
+    if (this.couponsMode() === "basic") {
+      return plan.features?.marketing?.max_active_coupons ?? (plan.level === 0 ? 1 : 3);
+    }
+    return null;
+  });
+
+  public readonly activeCouponsCount = computed<number>(() => {
+    return this.couponService.coupons().filter((c: any) => c.status === "active").length;
+  });
+
+  public readonly isCouponsBlocked = computed<boolean>(() => this.couponsMode() === "none");
+
+  public readonly isCouponsLimitReached = computed<boolean>(() => {
+    const max = this.maxCoupons();
+    return max !== null && this.activeCouponsCount() >= max;
+  });
 
   public couponForm!: FormGroup;
 
@@ -53,6 +88,7 @@ export class CouponFormComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.settingsService.ensureTaxRatesLoaded();
     this.initForm();
     this.loadCatalogDependencies();
     this.loadCoupons();

@@ -100,7 +100,22 @@
       [class.mobile-open]="isMobileDrawerOpen()"
     >
       <div class="sidebar-nav-scroll py-3 px-2 d-flex flex-column h-100">
-        <!-- Grupo 1: Operaciones y Ventas (Exclusivo owner y manager) -->
+        <!-- Acceso POS para Staff con permiso granular de Caja -->
+      @if (authService.currentRole() === 'staff' && authService.canOperatePos()) {
+        <div class="sidebar-section-label px-2 mb-1">Operaciones</div>
+        <a
+          routerLink="/pos"
+          routerLinkActive="active"
+          class="sidebar-link"
+          (click)="closeMobileDrawer()"
+          title="Punto de Venta Rápido de Mostrador"
+        >
+          <span class="sidebar-icon">🛒</span>
+          <span class="sidebar-text">Venta Rápida (POS)</span>
+        </a>
+      }
+
+      <!-- Grupo 1: Operaciones y Ventas (Exclusivo owner y manager) -->
         @if (authService.currentRole() === 'owner' || authService.currentRole() === 'manager') {
           <div class="sidebar-section-label px-2 mb-1">Operaciones</div>
           <a

@@ -3,10 +3,10 @@
   <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
       <h2 class="h4 mb-1 brand-heading">
-        Gobernanza Bi-Nivel: Comunidades y Aprovisionamiento Atómico de Tiendas
+        Gobernanza de Comunidades y Aprovisionamiento Atómico de Tiendas
       </h2>
       <p class="text-secondary mb-0 small">
-        Directorio de Comunidades Territoriales (Nivel 1 · <code>tenancy.communities</code>) y Tiendas Virtuales con esquema aislado <code>tenant_uuid</code> (Nivel 2 · RN-E02-01.1 &amp; RN-E02-01.2).
+        Directorio de Comunidades Territoriales y Tiendas Virtuales con esquema aislado.
       </p>
     </div>
 
@@ -49,7 +49,7 @@
         (click)="setActiveTab('tenants')"
         data-testid="tab-tenants"
       >
-        🏪 Nivel 2 · Tiendas Virtuales Aprovisionadas
+        🏪 Tiendas Virtuales Aprovisionadas
         <span class="badge bg-dark text-white ms-1">{{ tenants().length }}</span>
       </button>
     </li>
@@ -61,7 +61,7 @@
         (click)="setActiveTab('communities')"
         data-testid="tab-communities"
       >
-        🏘️ Nivel 1 · Comunidades Territoriales
+        🏘️ Comunidades Territoriales
         <span class="badge bg-secondary text-white ms-1">{{ communities().length }}</span>
       </button>
     </li>
@@ -74,9 +74,9 @@
     <div class="sa-card">
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div>
-          <span class="section-subtitle d-block">Nivel 2 · Inquilinos Comerciales (CU-E02-01)</span>
+          <span class="section-subtitle d-block">Gobernanza Local | Inquilinos Comerciales</span>
           <h3 class="h6 fw-semibold mb-0">
-            Tiendas Virtuales y Esquemas Aislados (<code>tenancy.tenants</code>)
+            Tiendas Virtuales con Esquemas Aislados
           </h3>
         </div>
 
@@ -103,10 +103,10 @@
         >
           <thead>
             <tr>
-              <th>Comercio &amp; Esquema PostgreSQL</th>
+              <th>Comercio &amp; Esquema BD</th>
               <th>RIF</th>
               <th>Comunidad</th>
-              <th>Subdominio Bi-Nivel (FQDN)</th>
+              <th>Subdominio</th>
               <th>Plan</th>
               <th class="text-center">Estado</th>
               <th class="text-end">Acción</th>
@@ -196,7 +196,7 @@
     <div class="sa-card">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-          <span class="section-subtitle d-block">Nivel 1 · Territorio (CU-E02-00)</span>
+          <span class="section-subtitle d-block">Gobernanza Territorial </span>
           <h3 class="h6 fw-semibold mb-0">Comunidades Activas en el Ecosistema</h3>
         </div>
         <span class="badge bg-light text-dark border">

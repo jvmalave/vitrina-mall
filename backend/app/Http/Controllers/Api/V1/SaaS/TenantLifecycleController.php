@@ -62,7 +62,7 @@ final class TenantLifecycleController extends Controller
     public function reactivate(Request $request, int $id): JsonResponse
     {
         $validated = $request->validate([
-            'plan_level'             => ['nullable', 'integer', 'in:1,2,3'],
+            'plan_level'             => ['nullable', 'integer', 'in:0,1,2,3'],
             'current_period_ends_at' => ['nullable', 'date'],
         ]);
 
@@ -85,7 +85,7 @@ final class TenantLifecycleController extends Controller
     public function updateSubscription(Request $request, int $id): JsonResponse
     {
         $validated = $request->validate([
-            'plan_level'        => ['required', 'integer', 'in:1,2,3'],
+            'plan_level'        => ['required', 'integer', 'in:0,1,2,3'],
             'months'            => ['required', 'integer', 'min:1', 'max:24'],
             'payment_reference' => ['required', 'string', 'min:4', 'max:100'],
             'payment_method'    => ['required', 'string', 'max:60'],

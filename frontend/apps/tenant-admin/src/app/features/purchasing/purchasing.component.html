@@ -2,6 +2,17 @@
   <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
       <h2 class="h4 fw-bold mb-1">Compras y Abastecimiento</h2>
+      <div *ngIf="purchasingPolicy() as pol" class="mt-1">
+        <span class="badge rounded-pill" [ngClass]="pol.enabled ? 'bg-primary-subtle text-primary border border-primary-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'">
+          {{ pol.tier_label }}
+          <ng-container *ngIf="pol.enabled && pol.max_suppliers !== null">
+            · Proveedores: {{ pol.current_suppliers }}/{{ pol.max_suppliers }}
+          </ng-container>
+          <ng-container *ngIf="pol.enabled && pol.max_monthly_orders !== null">
+            · Órdenes mes: {{ pol.current_monthly_orders }}/{{ pol.max_monthly_orders }}
+          </ng-container>
+        </span>
+      </div>
       <p class="text-muted small mb-0">
         Gestión de proveedores, órdenes de compra, costo promedio ponderado y cuentas por pagar.
       </p>
@@ -17,7 +28,19 @@
   </div>
 
   <!-- KPIs Ejecutivos -->
-  <div class="row g-3 mb-4">
+  
+  <div *ngIf="!isPurchasingEnabled()" class="card border-0 shadow-sm rounded-4 p-4 text-center my-4">
+    <div class="fs-1 mb-2">🔒</div>
+    <h3 class="h5 fw-bold text-dark">Módulo disponible desde el Plan Crecimiento (Nivel 2)</h3>
+    <p class="text-secondary small mx-auto mb-0" style="max-width: 560px;">
+      En tu plan actual puedes gestionar entradas de mercancía desde <strong>Inventario Batch</strong>.
+      Al subir al <strong>Plan Crecimiento</strong> desbloqueas hasta 10 proveedores y 15 órdenes de compra al mes,
+      y en el <strong>Plan Consolidado (Nivel 3)</strong> accedes a gestión ilimitada y Cuentas por Pagar.
+    </p>
+  </div>
+
+  <div *ngIf="isPurchasingEnabled()">
+<div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
       <div class="card border-0 shadow-sm h-100">
         <div class="card-body">
@@ -497,7 +520,15 @@
   </div>
 
   <!-- TAB 3: CUENTAS POR PAGAR (LIBRO MAYOR Y DETALLE DE PAGOS) -->
-  <div *ngIf="activeTab() === 'ledger'">
+  <div *ngIf="activeTab() === 'ledger' && !canUseLedger()" class="card border-0 shadow-sm rounded-4 p-4 text-center my-3">
+    <div class="fs-2 mb-2">🔒</div>
+    <h4 class="h6 fw-bold text-dark">Cuentas por Pagar y Abonos a Proveedores (Exclusivo Plan Consolidado)</h4>
+    <p class="text-secondary small mx-auto mb-0" style="max-width: 520px;">
+      Tu <strong>Plan Crecimiento</strong> incluye proveedores (hasta 10) y órdenes de compra con recepción de inventario (hasta 15/mes).
+      Mejora al <strong>Plan Consolidado (Nivel 3)</strong> para llevar el libro de cuentas por pagar, abonos y envío automático de órdenes por correo.
+    </p>
+  </div>
+  <div *ngIf="activeTab() === 'ledger' && canUseLedger()">
     <!-- Detalle de Pago / Movimiento Seleccionado -->
     <div *ngIf="selectedLedgerDetail() as payDetail" class="card border-info shadow-sm mb-4">
       <div class="card-header bg-info text-dark d-flex justify-content-between align-items-center">
@@ -616,4 +647,6 @@
       </div>
     </div>
   </div>
+</div>
+
 </div>

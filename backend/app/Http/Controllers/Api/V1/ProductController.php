@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
 use App\Services\ProductCatalogService;
+use App\Services\Tenant\PlanFeatureGuardService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -51,6 +52,7 @@ class ProductController extends Controller
      */
     public function store(StoreProductRequest $request): JsonResponse
     {
+        app(PlanFeatureGuardService::class)->assertCanCreateProduct();
         $product = $this->catalogService->createProductWithVariants(
             $request->validated()
         );

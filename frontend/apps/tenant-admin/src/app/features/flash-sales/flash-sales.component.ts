@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { FlashSaleAdminService } from '../../core/services/flash-sale-admin.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { TenantSettingsClientService } from '../../core/services/tenant-settings-client.service';
 import { CreateBatchFlashSalePayload, SelectorProduct, SelectorVariant } from '../../core/models/flash-sale.model';
 
 function futureDateUtcValidator(control: AbstractControl): ValidationErrors | null {
@@ -26,6 +27,36 @@ export class FlashSalesComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly flashSaleService = inject(FlashSaleAdminService);
   private readonly notifier = inject(NotificationService);
+  private readonly settingsService = inject(TenantSettingsClientService);
+
+  public readonly currentPlanName = computed<string>(() => {
+    return this.settingsService.settingsState()?.plan?.name || "tu plan actual";
+  });
+
+  public readonly flashSalesMode = computed<string>(() => {
+    const plan = this.settingsService.settingsState()?.plan;
+    if (!plan) return "unlimited";
+    const mode = plan.features?.marketing?.flash_sales_mode;
+    if (mode) return mode;
+    if (plan.level <= 1) return "basic";
+    return "unlimited";
+  });
+
+  public readonly maxFlashSales = computed<number | null>(() => {
+    const plan = this.settingsService.settingsState()?.plan;
+    if (!plan) return null;
+    if (this.flashSalesMode() === "basic") {
+      return plan.features?.marketing?.max_active_flash_sales ?? (plan.level === 0 ? 1 : 3);
+    }
+    return null;
+  });
+
+  public readonly isFlashBlocked = computed<boolean>(() => this.flashSalesMode() === "none");
+
+  public readonly isFlashLimitReached = computed<boolean>(() => {
+    const max = this.maxFlashSales();
+    return max !== null && this.flashSales().length >= max;
+  });
 
   public readonly flashSales = this.flashSaleService.flashSales;
   public readonly selectorProducts = this.flashSaleService.selectorProducts;
@@ -60,6 +91,7 @@ export class FlashSalesComponent implements OnInit {
   });
 
   public ngOnInit(): void {
+    this.settingsService.ensureTaxRatesLoaded();
     this.flashSaleService.fetchFlashSales().subscribe({
       error: () => this.notifier.error('Error', 'No se pudieron recuperar las ofertas flash.'),
     });
