@@ -14,11 +14,116 @@
           🟢 Tasa BCV: <strong>Bs. {{ bcvRate() | number:'1.4-4' }}</strong>
         </span>
       }
+      @if (canViewHistory()) {
+        <button type="button" class="btn btn-sm btn-outline-dark fw-semibold" (click)="toggleClosureHistory()">
+          📋 {{ showClosureHistory() ? "Ocultar Cierres" : "Historial de Cierres" }}
+        </button>
+      }
       <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadCatalog()">
         ↻ Sincronizar Stock
       </button>
     </div>
   </div>
+
+  <!-- Barra de Control de Caja POS (1 Caja vs Multi-sesión) -->
+  @if (posSessionState()) {
+    <div class="mb-3">
+      @if (myPosSession()) {
+        <div class="alert alert-success border-success-subtle d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 rounded-3 mb-0">
+          <div class="d-flex flex-wrap align-items-center gap-2 small">
+            <span class="fw-bold">🟢 {{ myPosSession()!.register_label }}</span>
+            <span class="text-secondary">({{ myPosSession()!.user_name }})</span>
+            <span class="badge bg-white text-dark border">
+              {{ posPolicy().mode === 'multi_session' ? ('Multi-sesión: ' + openPosSessions().length + ' / ' + posPolicy().max_open_sessions + ' cajas') : 'Modo 1 Caja' }}
+            </span>
+            <span class="ms-1">Ventas: <strong>{{ myPosSession()!.sales_count }}</strong></span>
+            <span>· Facturado: <strong>${{ myPosSession()!.total_sales_usd | number:'1.2-2' }}</strong></span>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-danger fw-semibold" (click)="closePosSession(myPosSession()!)">
+            🔒 Cerrar Caja y Arqueo
+          </button>
+        </div>
+      } @else if (isSingleRegisterConflict()) {
+        <div class="alert alert-warning border-warning d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 rounded-3 mb-0">
+          <div class="small">
+            <strong>⚠️ Caja ocupada por {{ openPosSessions()[0].user_name }} ({{ openPosSessions()[0].register_label }})</strong>
+            <span class="ms-1">Tu {{ posPolicy().plan_name }} opera en modo 1 Caja simultánea.</span>
+          </div>
+          <button type="button" class="btn btn-sm btn-warning fw-semibold" (click)="openPosSession(true)">
+            🔄 Relevar Caja
+          </button>
+        </div>
+      } @else {
+        <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 rounded-3 mb-0">
+          <div class="d-flex flex-wrap align-items-center gap-2 small">
+            <strong>💼 Sin caja abierta en tu sesión</strong>
+            <span class="badge bg-secondary-subtle text-dark border">
+              {{ posPolicy().mode === 'multi_session' ? ('Multi-sesión: ' + openPosSessions().length + ' / ' + posPolicy().max_open_sessions + ' cajas activas') : 'Modo 1 Caja (Plan ' + posPolicy().plan_name + ')' }}
+            </span>
+          </div>
+          @if (canOperatePos()) {
+            <button type="button" class="btn btn-sm btn-dark fw-semibold" (click)="openPosSession(false)">
+            🔓 Abrir Caja POS
+            </button>
+          } @else {
+            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle py-2 px-3">🔒 Sin permiso para abrir Caja POS (solicitar a Owner/Manager)</span>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Panel de Historial de Cierres de Caja (Owner / Manager) -->
+  @if (canViewHistory() && showClosureHistory()) {
+    <div class="card border-0 shadow-sm rounded-4 p-3 mb-3 surface-card">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <div>
+          <h2 class="h6 fw-bold text-dark mb-0">📋 Historial de Cierres y Arqueos de Caja</h2>
+          <span class="text-secondary small">Últimos cierres registrados en la tienda</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadClosureHistory()">↻ Actualizar</button>
+      </div>
+
+      @if (isLoadingHistory()) {
+        <div class="text-center py-3 text-secondary small">Cargando historial de cierres...</div>
+      } @else if (closureHistory().length === 0) {
+        <div class="text-center py-3 text-secondary small">Aún no hay cierres de caja registrados.</div>
+      } @else {
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0 small">
+            <thead class="table-light">
+              <tr>
+                <th>Caja</th>
+                <th>Operador</th>
+                <th>Cierre</th>
+                <th class="text-center">Ventas</th>
+                <th class="text-end">Facturado</th>
+                <th class="text-end">Contado ($)</th>
+                <th class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of closureHistory(); track item.id) {
+                <tr>
+                  <td class="fw-semibold">{{ item.register_label }}</td>
+                  <td>{{ item.user_name }}</td>
+                  <td>{{ item.closed_at | date:'dd/MM/yyyy HH:mm' }}</td>
+                  <td class="text-center"><span class="badge bg-light text-dark border">{{ item.sales_count }}</span></td>
+                  <td class="text-end fw-semibold text-success">${{ item.total_sales_usd | number:'1.2-2' }}</td>
+                  <td class="text-end">${{ (item.closing_cash_usd ?? 0) | number:'1.2-2' }}</td>
+                  <td class="text-end">
+                    <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" (click)="viewClosureDetail(item)">
+                      Ver Arqueo
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
 
   <div class="row g-3 align-items-start">
     <!-- Columna Izquierda: Buscador, Filtro Flash y Tarjetas Rápidas -->
@@ -215,6 +320,32 @@
               [class.active]="paymentMethod() === 'pos_cash_ves'"
               (click)="paymentMethod.set('pos_cash_ves')"
             >🇻🇪 Efectivo (Bs.)</button>
+            <button
+              type="button"
+              class="pos-method-btn"
+              [class.active]="paymentMethod() === 'pos_zelle'"
+              (click)="paymentMethod.set('pos_zelle')"
+            >🏦 Zelle</button>
+            <button
+              type="button"
+              class="pos-method-btn"
+              [class.active]="paymentMethod() === 'pos_binance'"
+              (click)="paymentMethod.set('pos_binance')"
+            >🟡 Binance Pay</button>
+            <button
+              type="button"
+              class="pos-method-btn"
+              style="grid-column: 1 / -1;"
+              [class.active]="paymentMethod() === 'pos_credit'"
+              [class.pos-method-locked]="!allowsCustomerCredit()"
+              (click)="selectCreditMethod()"
+            >
+              @if (allowsCustomerCredit()) {
+                📒 Venta a Crédito / Fiado
+              } @else {
+                🔒 Venta a Crédito / Fiado (Desde Plan Crecimiento)
+              }
+            </button>
           </div>
         </div>
 
@@ -242,9 +373,99 @@
               </strong>
             </div>
           </div>
+        } @else if (paymentMethod() === 'pos_credit') {
+          <div class="bg-light border rounded-3 p-2 mb-3 d-flex flex-column gap-2">
+            <div>
+              <label class="form-label small fw-semibold text-dark mb-1">Cliente del Directorio *</label>
+              <select
+                class="form-select form-select-sm"
+                [ngModel]="selectedCustomerId()"
+                (ngModelChange)="selectedCustomerId.set($event)"
+              >
+                <option value="">— Selecciona un cliente —</option>
+                @for (c of customersList(); track c.id) {
+                  <option [value]="c.id" [disabled]="!!c.credit_blocked">
+                    {{ c.full_name }} {{ c.id_number ? "(" + c.id_number + ")" : "" }} · Saldo: ${{ c.current_balance }} / Límite: ${{ c.credit_limit }} {{ c.credit_blocked ? " [BLOQUEADO]" : "" }}
+                  </option>
+                }
+              </select>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label small text-secondary mb-1">Cuotas (Máx. 4)</label>
+                <select
+                  class="form-select form-select-sm"
+                  [ngModel]="creditInstallments()"
+                  (ngModelChange)="creditInstallments.set(+$event || 1)"
+                >
+                  <option [value]="1">1 cuota</option>
+                  <option [value]="2">2 cuotas</option>
+                  <option [value]="3">3 cuotas</option>
+                  <option [value]="4">4 cuotas</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label small text-secondary mb-1">Vencimiento</label>
+                <input
+                  type="date"
+                  class="form-control form-control-sm"
+                  [ngModel]="creditDueDate()"
+                  (ngModelChange)="creditDueDate.set($event)"
+                />
+              </div>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label small text-secondary mb-1">Abono Inicial (USD)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  class="form-control form-control-sm"
+                  [ngModel]="initialPaymentAmount()"
+                  (ngModelChange)="initialPaymentAmount.set(+$event || 0)"
+                />
+              </div>
+              <div class="col-6">
+                <label class="form-label small text-secondary mb-1">Forma del Abono</label>
+                <select
+                  class="form-select form-select-sm"
+                  [ngModel]="initialPaymentMethod()"
+                  (ngModelChange)="initialPaymentMethod.set($event)"
+                >
+                  <option value="pos_cash_usd">Efectivo ($)</option>
+                  <option value="pos_pago_movil">Pago Móvil</option>
+                  <option value="pos_debit_card">Punto / Biopago</option>
+                  <option value="pos_cash_ves">Efectivo (Bs.)</option>
+                  <option value="pos_zelle">Zelle</option>
+                  <option value="pos_binance">Binance Pay</option>
+                </select>
+              </div>
+            </div>
+
+            @if (effectiveInitialUsd() > 0 && (initialPaymentMethod() === 'pos_pago_movil' || initialPaymentMethod() === 'pos_debit_card' || initialPaymentMethod() === 'pos_zelle' || initialPaymentMethod() === 'pos_binance')) {
+              <div>
+                <label class="form-label small fw-semibold text-secondary mb-1">Nro. Referencia / Registro del Abono *</label>
+                <input
+                  type="text"
+                  class="form-control form-control-sm"
+                  placeholder="Ej: 123456 / Lote / ID de transacción"
+                  [ngModel]="paymentReference()"
+                  (ngModelChange)="paymentReference.set($event)"
+                />
+              </div>
+            }
+
+            <div class="d-flex justify-content-between align-items-center pt-1 border-top small">
+              <span class="text-secondary">Saldo a financiar a crédito:</span>
+              <strong class="text-primary">${{ financedCreditUsd() | number:'1.2-2' }}</strong>
+            </div>
+          </div>
         } @else {
           <div class="mb-3">
-            <label class="form-label small text-secondary mb-1">Nro. Referencia / Lote (Opcional)</label>
+            <label class="form-label small fw-semibold text-secondary mb-1">Nro. Referencia / Registro / Lote *</label>
             <input
               type="text"
               class="form-control form-control-sm"

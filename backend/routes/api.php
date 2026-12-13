@@ -155,6 +155,14 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
         // Punto de Venta Rápido de Mostrador (POS Presencial)
         Route::post('admin/pos/orders', [\App\Http\Controllers\Api\V1\PosOrderController::class, 'store'])
             ->name('admin.pos.orders.store');
+        Route::get('admin/pos/sessions/current', [\App\Http\Controllers\Api\V1\PosSessionController::class, 'current'])
+            ->name('admin.pos.sessions.current');
+        Route::get('admin/pos/sessions/history', [\App\Http\Controllers\Api\V1\PosSessionController::class, 'history'])
+            ->name('admin.pos.sessions.history');
+        Route::post('admin/pos/sessions/open', [\App\Http\Controllers\Api\V1\PosSessionController::class, 'open'])
+            ->name('admin.pos.sessions.open');
+        Route::post('admin/pos/sessions/{id}/close', [\App\Http\Controllers\Api\V1\PosSessionController::class, 'close'])
+            ->name('admin.pos.sessions.close');
 
         // Directorio de Clientes y Cuentas por Cobrar (Fiado / Crédito)
         Route::prefix('admin/customers')->group(function () {

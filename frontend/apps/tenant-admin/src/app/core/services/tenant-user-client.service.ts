@@ -10,6 +10,7 @@ export interface TenantTeamMemberDTO {
   email: string;
   role: TenantTeamRole;
   is_active: boolean;
+  can_operate_pos?: boolean;
   created_at?: string | null;
   updated_at?: string | null;
 }
@@ -26,6 +27,7 @@ export interface UpdateTenantTeamMemberPayload {
   email: string;
   role: TenantTeamRole;
   password?: string;
+  can_operate_pos?: boolean;
 }
 
 export interface ApiTeamResponse<T> {

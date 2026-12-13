@@ -48,6 +48,7 @@ class UpdateTenantUserRequest extends FormRequest
             ],
             'role' => ['required', 'string', Rule::in(['owner', 'manager', 'staff'])],
             'password' => ['nullable', 'string', 'min:8', 'max:100'],
+            'can_operate_pos' => ['nullable', 'boolean'],
         ];
     }
 }

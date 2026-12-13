@@ -18,5 +18,6 @@ export interface UserSessionState {
   email: string;
   isAuthenticated: boolean;
   mustChangePassword: boolean;
+  canOperatePos?: boolean;
   passwordChangedAt: string | null;
 }

@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Redis;
 
 uses(Tests\TestCase::class);
 
-it('hereda la cuota de Créditos IA desde el plan de suscripción (Demo 30 / Básico 50) y permite override/reset en SuperAdmin', function () {
+it('hereda la cuota de Créditos IA desde el plan de suscripción (Demo 20 / Emprendedor 50) y permite override/reset en SuperAdmin', function () {
     $tenant = DB::table('tenancy.tenants')->first();
     if (!$tenant) {
         $this->markTestSkipped('No hay tenant activo en la base de datos de prueba.');
@@ -21,7 +21,7 @@ it('hereda la cuota de Créditos IA desde el plan de suscripción (Demo 30 / Bá
 
     $demoPlan = DB::table('tenancy.plans')->where('level', 0)->first();
     expect($demoPlan)->not->toBeNull()
-        ->and((int) $demoPlan->ai_monthly_credits)->toBe(30);
+        ->and((int) $demoPlan->ai_monthly_credits)->toBe(20);
 
     $basicPlan = DB::table('tenancy.plans')->where('level', 1)->first();
     expect($basicPlan)->not->toBeNull()

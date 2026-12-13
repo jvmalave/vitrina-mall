@@ -2,7 +2,21 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
+export interface PurchasingPolicy {
+  plan_level: number;
+  plan_name: string;
+  enabled: boolean;
+  max_suppliers: number | null;
+  current_suppliers: number;
+  max_monthly_orders: number | null;
+  current_monthly_orders: number;
+  can_use_ledger: boolean;
+  can_notify_email: boolean;
+  tier_label: string;
+}
+
 export interface PurchasingOverview {
+  policy?: PurchasingPolicy;
   active_suppliers: number;
   open_orders: number;
   monthly_purchases_usd: string;

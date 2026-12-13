@@ -25,7 +25,7 @@
         class="brand-container"
         (click)="closeMobileDrawer()"
         data-testid="brand-logo-link"
-        [title]="isSidebarCollapsed() ? 'MallComunidades · SuperAdmin' : ''"
+        [title]="isSidebarCollapsed() ? 'Vitrina Mall · SuperAdmin' : ''"
       >
         <svg
           width="32"
@@ -58,8 +58,8 @@
 
         @if (!isSidebarCollapsed()) {
           <div class="brand-text-block">
-            <span class="brand-title">MallComunidades</span>
-            <span class="brand-descriptor">GOBERNANZA SAAS &amp; WORM</span>
+            <span class="brand-title">Vitrina Mall</span>
+            <span class="brand-descriptor">GOBERNANZA &amp; ADMINISTRACIÓN</span>
           </div>
         }
       </a>
@@ -87,7 +87,7 @@
         class="sa-nav-item"
         (click)="closeMobileDrawer()"
         data-testid="nav-link-dashboard"
-        [title]="isSidebarCollapsed() ? 'Dashboard Ejecutivo (MRR/GMV)' : ''"
+        [title]="isSidebarCollapsed() ? 'Dashboard Ejecutivo ' : ''"
       >
         <span class="sa-nav-icon" aria-hidden="true">📊</span>
         @if (!isSidebarCollapsed()) {
@@ -224,12 +224,12 @@
         </button>
 
         <span class="text-secondary small fw-medium d-none d-sm-inline">
-          Consola Central de Gobernanza Multi-Tenant
+          Consola Central de Gobernanza Vitrina Mall
         </span>
       </div>
 
       <div class="d-flex align-items-center gap-2">
-        <span class="sa-badge badge-worm">Sprint 7 · Bi-Nivel</span>
+        <!-- <span class="sa-badge badge-worm">Sprint 7 · Bi-Nivel</span> -->
         <span class="hash-pill d-none d-md-inline-block">GMT-4 Caracas / Core UTC</span>
       </div>
     </header>
@@ -241,11 +241,12 @@
     <footer class="sa-footer">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span>
-          <strong>Vitrina Mall (Mall Digital)</strong> · Arquitectura Multi-Tenant Bi-Nivel
-          (<code>tenancy.communities</code> → <code>tenant_uuid</code>)
+          <strong>Vitrina Mall - Derechos Reservados </strong> · 
+          <!-- (<code>tenancy.communities</code> → <code>tenant_uuid</code>) -->
         </span>
         <span>
-          Política Forense Activa: <code>audit.trail_logs</code> (WORM SQLSTATE 42501 + HMAC-SHA256)
+          Política Forense Activa: (WORM SQLSTATE 42501 + HMAC-SHA256)
+          <!-- <code>audit.trail_logs</code>  -->
         </span>
       </div>
     </footer>

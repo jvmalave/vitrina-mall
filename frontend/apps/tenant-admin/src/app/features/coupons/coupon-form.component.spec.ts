@@ -3,7 +3,9 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { vi, describe, beforeEach, afterEach, it, expect } from 'vitest';
+import { signal } from '@angular/core';
 import { CouponFormComponent } from './coupon-form.component';
+import { TenantSettingsClientService } from '../../core/services/tenant-settings-client.service';
 import { CouponAdminService } from '../../core/services/coupon-admin.service';
 import { NotificationService } from '@vitrina-mall/ui-notifications';
 import { CouponApiResponse } from '../../core/models/coupon.model';
@@ -35,6 +37,7 @@ describe('CouponFormComponent (US-E07-01 / US-E07-01.B)', () => {
     await TestBed.configureTestingModule({
       imports: [CouponFormComponent, ReactiveFormsModule, HttpClientTestingModule],
       providers: [
+        { provide: TenantSettingsClientService, useValue: { settingsState: signal(null), ensureTaxRatesLoaded: vi.fn() } },
         { provide: CouponAdminService, useValue: mockCouponAdminService },
         { provide: NotificationService, useValue: mockNotificationService },
       ],

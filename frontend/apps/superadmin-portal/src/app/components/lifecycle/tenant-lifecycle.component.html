@@ -2,11 +2,10 @@
   <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
       <h2 class="h4 mb-1 brand-heading">
-        Control de Ciclo de Vida y Suscripciones SaaS (CU-E02-02)
+        Control de Ciclo de Vida y Suscripciones
       </h2>
       <p class="text-secondary mb-0 small">
-        Gobierno perimetral de acceso en Redis (<code>tenant_domain:host</code> · RN-E02-02.1)
-        y preservación íntegra del esquema físico <code>tenant_uuid</code> ante suspensiones por mora (RN-E02-02.2).
+        Gobierno perimetral de acceso y preservación íntegra del esquema físico ante suspensiones por mora.
       </p>
     </div>
 
@@ -64,7 +63,7 @@
 
       <div class="col-12 col-sm-6 col-md-3">
         <label for="filter-status" class="form-label small fw-medium mb-1">
-          Estado Operativo del Tenant
+          Estado Operativo del Inquilino Comercial
         </label>
         <select
           id="filter-status"
@@ -284,8 +283,8 @@
                 >
                   <option [value]="1">1 Mes</option>
                   <option [value]="3">3 Meses (Trimestral)</option>
-                  <option [value]="6">6 Meses (Semestral)</option>
-                  <option [value]="12">12 Meses (Anual)</option>
+                  <option [value]="6">6 Meses (Semestral -10%)</option>
+                  <option [value]="12">12 Meses (Anual -20%)</option>
                 </select>
               </div>
 
@@ -297,10 +296,12 @@
                   (ngModelChange)="paymentMethod.set($event)"
                   name="payment_method"
                 >
-                  <option value="Transferencia Bancaria / Pago Móvil">Transferencia Bancaria / Pago Móvil</option>
-                  <option value="Zelle / Transferencia USD">Zelle / Transferencia USD</option>
-                  <option value="PayPal Corporativo">PayPal Corporativo</option>
-                  <option value="Efectivo Taquilla Administración">Efectivo Taquilla Administración</option>
+                  <option value="Pago Móvil">Pago Móvil</option>
+                  <option value="Transferencia Bancaria">Transferencia Bancaria</option>
+                  <option value="Efectivo (USD / Bs)">Efectivo (USD / Bs)</option>
+                  <option value="Zelle / Divisas">Zelle / Divisas</option>
+                  <option value="Binance Pay">Binance Pay (USDT/USDC)</option>
+                  <option value="Activación Demo (Sin costo)">Activación Demo (Sin costo - 30 días)</option>
                 </select>
               </div>
 

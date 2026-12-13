@@ -4,8 +4,28 @@
     <p class="page-subtitle">Configure ofertas temporales en lote con cronómetro sincronizado en tiempo real.</p>
   </header>
 
+  @if (isFlashBlocked()) {
+    <div class="alert alert-warning d-flex align-items-center justify-content-between gap-3 rounded-3 border-warning mb-3" role="alert">
+      <div>
+        <strong>🔒 Módulo no incluido en {{ currentPlanName() }}</strong>
+        <div class="small">Las Ventas Flash están disponibles a partir del <strong>Plan Crecimiento (Nivel 2)</strong> con campañas ilimitadas y posicionamiento en el Mall.</div>
+      </div>
+      <span class="badge bg-warning text-dark">Desde Plan Crecimiento</span>
+    </div>
+  } @else if (flashSalesMode() === 'basic') {
+    <div class="alert d-flex align-items-center justify-content-between gap-2 rounded-3 mb-3" [ngClass]="isFlashLimitReached() ? 'alert-warning border-warning' : 'alert-info border-info'">
+      <div class="small">
+        <strong>⚡ Cupo de Ventas Flash ({{ currentPlanName() }}):</strong>
+        Hasta {{ maxFlashSales() }} campaña(s) activa(s) ({{ maxFlashSales() === 1 ? "máx. 3 variantes · hasta 48 h" : "sin límite de variantes · hasta 7 días" }}) · Visible solo en tu tienda.
+      </div>
+      <span class="badge" [ngClass]="isFlashLimitReached() ? 'bg-warning text-dark' : 'bg-primary'">
+        {{ flashSales().length }} / {{ maxFlashSales() }}
+      </span>
+    </div>
+  }
+
   <!-- Tarjeta Formulario de Configuración -->
-  <section class="card form-card">
+  <section class="card form-card" [style.opacity]="isFlashBlocked() ? '0.55' : '1'" [style.pointer-events]="isFlashBlocked() ? 'none' : 'auto'">
     <h2 class="card-title">Nueva Oferta Flash</h2>
 
     <form [formGroup]="form" (ngSubmit)="onSubmit()" class="flash-form">

@@ -15,6 +15,7 @@ export interface LoginResponse {
     email: string;
     role: UserRole;
     is_active: boolean;
+    can_operate_pos?: boolean;
     must_change_password?: boolean;
     password_changed_at?: string | null;
   };
@@ -53,6 +54,7 @@ interface StoredUserMeta {
   email: string;
   mustChangePassword: boolean;
   passwordChangedAt: string | null;
+  canOperatePos?: boolean;
 }
 
 @Injectable({
@@ -74,6 +76,10 @@ export class AuthClientService {
   readonly currentUserEmail = computed(() => this.sessionStateSignal().email);
   readonly mustChangePassword = computed(() => this.sessionStateSignal().mustChangePassword);
   readonly passwordChangedAt = computed(() => this.sessionStateSignal().passwordChangedAt);
+  readonly canOperatePos = computed(() => {
+    const s = this.sessionStateSignal();
+    return s.role === "owner" || s.role === "manager" || !!s.canOperatePos;
+  });
 
   login(credentials: { email: string; password: string }): Observable<LoginResponse> {
     return this.http.post<LoginResponse>(this.loginEndpoint, credentials).pipe(
@@ -86,6 +92,7 @@ export class AuthClientService {
           email: response.user?.email || credentials.email,
           mustChangePassword: mustChange,
           passwordChangedAt: response.user?.password_changed_at ?? null,
+          canOperatePos: Boolean(response.user?.can_operate_pos ?? false),
         });
         this.setToken(response.access_token);
       })
@@ -154,6 +161,7 @@ export class AuthClientService {
         email: meta?.email || current.email,
         mustChangePassword: true,
         passwordChangedAt: meta?.passwordChangedAt ?? current.passwordChangedAt,
+        canOperatePos: meta?.canOperatePos ?? current.canOperatePos,
       });
       this.sessionStateSignal.update((state) => ({
         ...state,
@@ -302,6 +310,7 @@ export class AuthClientService {
       isAuthenticated: true,
       mustChangePassword: Boolean(meta?.mustChangePassword ?? false),
       passwordChangedAt: meta?.passwordChangedAt ?? null,
+      canOperatePos: Boolean(meta?.canOperatePos),
     };
   }
 }

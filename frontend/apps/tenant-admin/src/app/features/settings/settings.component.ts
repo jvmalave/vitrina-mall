@@ -117,9 +117,58 @@ export class SettingsComponent implements OnInit {
   readonly mercadopagoPublicKey = signal<string>('');
   readonly mercadopagoAccessToken = signal<string>('');
 
+  readonly cashUsdEnabled = signal<boolean>(true);
+  readonly cashUsdInstructions = signal<string>('Pago contra entrega en efectivo (billetes USD en buen estado).');
+
+  readonly zelleEnabled = signal<boolean>(false);
+  readonly zelleEmail = signal<string>('');
+  readonly zelleHolderName = signal<string>('');
+
+  readonly binanceEnabled = signal<boolean>(false);
+  readonly binancePayId = signal<string>('');
+  readonly binanceEmail = signal<string>('');
+
   readonly paypalEnabled = signal<boolean>(false);
   readonly paypalClientId = signal<string>('');
   readonly paypalSecretKey = signal<string>('');
+
+  readonly allowsZelle = computed<boolean>(() => {
+    const f = this.planInfo().features?.store_payment_methods;
+    return f ? !!f.zelle : this.planInfo().level >= 1;
+  });
+
+  readonly allowsBinance = computed<boolean>(() => {
+    const f = this.planInfo().features?.store_payment_methods;
+    return f ? !!f.binance : this.planInfo().level >= 3;
+  });
+
+  readonly allowsPaypal = computed<boolean>(() => {
+    const f = this.planInfo().features?.store_payment_methods;
+    return f ? !!f.paypal : this.planInfo().level >= 3;
+  });
+
+  readonly hasAssistedPagoMovil = computed<boolean>(() => {
+    const f = this.planInfo().features?.store_payment_methods;
+    return f ? !!f.pago_movil_assisted : this.planInfo().level >= 2;
+  });
+
+  readonly maxCollaborators = computed<number>(() => {
+    const fromFeatures = this.planInfo().features?.team?.max_collaborators;
+    if (typeof fromFeatures === "number" && fromFeatures > 0) return fromFeatures;
+    const lvl = this.planInfo().level ?? 1;
+    if (lvl === 0) return 1;
+    if (lvl === 1) return 2;
+    if (lvl === 2) return 5;
+    return 10;
+  });
+
+  readonly activeTeamCount = computed<number>(() => {
+    return this.teamService.teamMembersSignal().filter((m) => m.is_active !== false && m.role !== 'owner').length;
+  });
+
+  readonly isTeamLimitReached = computed<boolean>(() => {
+    return this.activeTeamCount() >= this.maxCollaborators();
+  });
 
   // 5. Gestión de Equipo y Roles de la Tienda (owner, manager, staff)
   readonly newMemberName = signal<string>('');
@@ -415,6 +464,26 @@ export class SettingsComponent implements OnInit {
       this.pagoMovilIdNumber.set(pm.id_number || '');
     }
 
+    const cash = data.payment_methods?.cash_usd;
+    if (cash) {
+      this.cashUsdEnabled.set(cash.enabled ?? true);
+      this.cashUsdInstructions.set(cash.instructions || 'Pago contra entrega en efectivo (billetes USD en buen estado).');
+    }
+
+    const zelle = data.payment_methods?.zelle;
+    if (zelle) {
+      this.zelleEnabled.set(this.allowsZelle() ? !!zelle.enabled : false);
+      this.zelleEmail.set(zelle.email || '');
+      this.zelleHolderName.set(zelle.holder_name || '');
+    }
+
+    const binance = data.payment_methods?.binance;
+    if (binance) {
+      this.binanceEnabled.set(this.allowsBinance() ? !!binance.enabled : false);
+      this.binancePayId.set(binance.pay_id || '');
+      this.binanceEmail.set(binance.email || '');
+    }
+
     const gw = data.payment_methods?.gateways;
     if (gw) {
       this.stripeEnabled.set(this.allowsPaymentGateways() ? !!gw.stripe?.enabled : false);
@@ -471,6 +540,20 @@ export class SettingsComponent implements OnInit {
           bank_name: bankNameClean,
           phone_number: this.pagoMovilPhone().trim(),
           id_number: this.pagoMovilIdNumber().trim().toUpperCase(),
+        },
+        cash_usd: {
+          enabled: this.cashUsdEnabled(),
+          instructions: this.cashUsdInstructions().trim(),
+        },
+        zelle: {
+          enabled: this.allowsZelle() ? this.zelleEnabled() : false,
+          email: this.allowsZelle() ? this.zelleEmail().trim().toLowerCase() : '',
+          holder_name: this.allowsZelle() ? this.zelleHolderName().trim() : '',
+        },
+        binance: {
+          enabled: this.allowsBinance() ? this.binanceEnabled() : false,
+          pay_id: this.allowsBinance() ? this.binancePayId().trim() : '',
+          email: this.allowsBinance() ? this.binanceEmail().trim().toLowerCase() : '',
         },
         gateways: {
           stripe: {
@@ -537,5 +620,34 @@ export class SettingsComponent implements OnInit {
     } else if (typeof svc.error === 'function') {
       svc.error('Error', message);
     }
+  }
+
+  onToggleMemberPosPermission(member: TenantTeamMemberDTO, event: Event): void {
+    const checked = (event.target as HTMLInputElement)?.checked ?? false;
+    this.teamService.updateTeamMember(member.id, {
+      name: member.name,
+      email: member.email,
+      role: member.role,
+      can_operate_pos: checked,
+    }).subscribe({
+      next: () => {
+        Swal.fire({
+          toast: true,
+          position: "top-end",
+          icon: "success",
+          title: checked ? "Permiso de Caja POS activado" : "Permiso de Caja POS revocado",
+          showConfirmButton: false,
+          timer: 1800,
+        });
+      },
+      error: (err) => {
+        Swal.fire({
+          icon: "error",
+          title: "No se pudo actualizar el permiso",
+          text: err?.error?.message || "Intenta nuevamente.",
+        });
+        this.teamService.loadTeamMembers().subscribe();
+      },
+    });
   }
 }

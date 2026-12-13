@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Services\Commerce\CustomerAccountService;
+use App\Services\Tenant\PlanFeatureGuardService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -44,6 +45,10 @@ class CustomerAdminController extends Controller
             'notes'                 => ['nullable', 'string', 'max:500'],
         ]);
 
+        if ((float) ($validated['credit_limit'] ?? 0) > 0) {
+            app(PlanFeatureGuardService::class)->assertCanUseCustomerCredit();
+        }
+
         $customer = $this->customerService->upsertCustomer($validated);
 
         return response()->json([
@@ -66,6 +71,10 @@ class CustomerAdminController extends Controller
             'credit_blocked_reason' => ['nullable', 'string', 'max:255'],
             'notes'                 => ['nullable', 'string', 'max:500'],
         ]);
+
+        if ((float) ($validated['credit_limit'] ?? 0) > 0) {
+            app(PlanFeatureGuardService::class)->assertCanUseCustomerCredit();
+        }
 
         $customer = $this->customerService->upsertCustomer($validated, $id);
 

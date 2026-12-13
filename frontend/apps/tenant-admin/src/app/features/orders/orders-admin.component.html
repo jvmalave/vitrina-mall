@@ -52,7 +52,17 @@
               </td>
               <td>
                 <span class="badge rounded-pill bg-light text-dark border px-2 py-1">
-                  {{ order.payment_method === 'pago_movil' ? 'Pago Móvil' : 'Stripe (Pro)' }}
+                  {{
+                    order.payment_method === 'pago_movil' ? 'Pago Móvil' :
+                    order.payment_method === 'pos_cash_usd' ? 'POS · Efectivo ($)' :
+                    order.payment_method === 'pos_cash_ves' ? 'POS · Efectivo (Bs.)' :
+                    order.payment_method === 'pos_pago_movil' ? 'POS · Pago Móvil' :
+                    order.payment_method === 'pos_debit_card' ? 'POS · Punto / Biopago' :
+                    order.payment_method === 'pos_zelle' ? 'POS · Zelle' :
+                    order.payment_method === 'pos_binance' ? 'POS · Binance Pay' :
+                    order.payment_method === 'pos_credit' ? 'POS · Crédito / Fiado' :
+                    'Stripe (Pro)'
+                  }}
                 </span>
               </td>
               <td>
@@ -75,7 +85,7 @@
                     }
                   </div>
                 } @else {
-                  <span class="text-muted small">Automatizado vía Pasarela</span>
+                  <span class="text-muted small">{{ order.payment_method?.startsWith('pos_') ? 'Venta presencial en Mostrador (POS)' : 'Automatizado vía Pasarela' }}</span>
                 }
               </td>
               <td class="fw-bold font-monospace text-dark">${{ order.grand_total }}</td>

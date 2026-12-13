@@ -33,7 +33,7 @@ class TenantTeamManagementService
             ->whereNull('deleted_at')
             ->orderByRaw("CASE role WHEN 'owner' THEN 1 WHEN 'manager' THEN 2 WHEN 'staff' THEN 3 ELSE 4 END")
             ->orderBy('created_at')
-            ->get(['id', 'name', 'email', 'role', 'is_active', 'created_at', 'updated_at']);
+            ->get(['id', 'name', 'email', 'role', 'is_active', 'can_operate_pos', 'created_at', 'updated_at']);
 
         return $rows->map(fn (object $u): array => [
             'id' => (string) $u->id,
@@ -41,6 +41,7 @@ class TenantTeamManagementService
             'email' => (string) $u->email,
             'role' => (string) $u->role,
             'is_active' => (bool) ($u->is_active ?? true),
+            'can_operate_pos' => in_array((string) $u->role, ['owner', 'manager'], true) ? true : (bool) ($u->can_operate_pos ?? false),
             'created_at' => $u->created_at ? (string) $u->created_at : null,
             'updated_at' => $u->updated_at ? (string) $u->updated_at : null,
         ])->toArray();
@@ -74,6 +75,7 @@ class TenantTeamManagementService
                 'password' => Hash::make((string) $data['password']),
                 'role' => $targetRole,
                 'is_active' => true,
+                'can_operate_pos' => in_array($targetRole, ['owner', 'manager'], true) ? true : (bool) ($data['can_operate_pos'] ?? false),
                 'must_change_password' => true,
                 'password_changed_at' => null,
                 'created_at' => $nowUtc,
@@ -91,6 +93,7 @@ class TenantTeamManagementService
                     'email' => (string) $data['email'],
                     'role' => $targetRole,
                     'is_active' => true,
+                'can_operate_pos' => in_array($targetRole, ['owner', 'manager'], true) ? true : (bool) ($data['can_operate_pos'] ?? false),
                 'must_change_password' => true,
                 'password_changed_at' => null,
                 ],
@@ -105,6 +108,7 @@ class TenantTeamManagementService
             'email' => (string) $data['email'],
             'role' => $targetRole,
             'is_active' => true,
+                'can_operate_pos' => in_array($targetRole, ['owner', 'manager'], true) ? true : (bool) ($data['can_operate_pos'] ?? false),
                 'must_change_password' => true,
                 'password_changed_at' => null,
             'created_at' => $nowUtc,
@@ -141,6 +145,7 @@ class TenantTeamManagementService
             throw new RuntimeException('Solo un propietario (owner) puede modificar o promover cuentas con rol owner.');
         }
 
+
         if ($existing->role === 'owner' && $newRole !== 'owner') {
             $ownersCount = (int) DB::table('users')
                 ->where('role', 'owner')
@@ -158,6 +163,7 @@ class TenantTeamManagementService
             'name' => (string) $data['name'],
             'email' => (string) $data['email'],
             'role' => $newRole,
+            'can_operate_pos' => in_array($newRole, ['owner', 'manager'], true) ? true : (bool) ($data['can_operate_pos'] ?? $existing->can_operate_pos ?? false),
             'updated_at' => $nowUtc,
         ];
 
@@ -198,6 +204,7 @@ class TenantTeamManagementService
             'email' => $updatePayload['email'],
             'role' => $updatePayload['role'],
             'is_active' => (bool) ($existing->is_active ?? true),
+            'can_operate_pos' => (bool) $updatePayload['can_operate_pos'],
             'created_at' => $existing->created_at ? (string) $existing->created_at : null,
             'updated_at' => $nowUtc,
         ];
@@ -236,6 +243,10 @@ class TenantTeamManagementService
 
         $currentActive = (bool) ($existing->is_active ?? true);
         $nextActive = ! $currentActive;
+
+        if ($nextActive) {
+            app(\App\Services\Tenant\PlanFeatureGuardService::class)->assertCanAddCollaborator((string) $existing->role);
+        }
 
         if ($existing->role === 'owner' && ! $nextActive) {
             $ownersCount = (int) DB::table('users')
@@ -276,6 +287,7 @@ class TenantTeamManagementService
             'email' => (string) $existing->email,
             'role' => (string) $existing->role,
             'is_active' => $nextActive,
+            'can_operate_pos' => in_array((string) $existing->role, ['owner', 'manager'], true) ? true : (bool) ($existing->can_operate_pos ?? false),
             'created_at' => $existing->created_at ? (string) $existing->created_at : null,
             'updated_at' => $nowUtc,
         ];

@@ -1,10 +1,11 @@
 <section class="container-fluid py-3" data-testid="saas-dashboard-view">
   <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
-      <h2 class="h4 mb-1 brand-heading">Dashboard Ejecutivo Global SaaS</h2>
+      <h2 class="h4 mb-1 brand-heading">Dashboard Ejecutivo Global</h2>
       <p class="text-secondary mb-0 small">
-        Métricas financieras consolidadas sobre <code>tenancy.subscriptions</code> y
-        <code>tenancy.global_sales_projections</code> (Caché Redis TTL 300s · RN-E02-03.1).
+        Métricas financieras consolidadas sobre Suscripciones, Ingresos y Volumen Transaccional (GMV) de la plataforma.
+        <!-- <code>tenancy.subscriptions</code> y
+        <code>tenancy.global_sales_projections</code> (Caché Redis TTL 300s · RN-E02-03.1). -->
       </p>
     </div>
 
@@ -53,8 +54,8 @@
       <div class="col-12 col-sm-6 col-xl-3">
         <div class="sa-card h-100">
           <div class="d-flex justify-content-between align-items-start mb-2">
-            <span class="kpi-label">MRR (Ingreso Mensual)</span>
-            <span class="sa-badge badge-active">RN-E02-03.2</span>
+            <span class="kpi-label">Ingreso Mensual (MRR)</span>
+            <!-- <span class="sa-badge badge-active">RN-E02-03.2</span> -->
           </div>
           <div class="kpi-value mb-1" data-testid="kpi-mrr-value">
             USD ${{ formatMoney(kpi.mrr) }}
@@ -68,7 +69,7 @@
       <div class="col-12 col-sm-6 col-xl-3">
         <div class="sa-card h-100">
           <div class="d-flex justify-content-between align-items-start mb-2">
-            <span class="kpi-label">ARR (Proyección Anual)</span>
+            <span class="kpi-label">PROYECCIÓN ANUAL (ARR)</span>
             <span class="badge bg-light text-dark border">MRR × 12</span>
           </div>
           <div class="kpi-value mb-1" data-testid="kpi-arr-value">
@@ -83,7 +84,7 @@
       <div class="col-12 col-sm-6 col-xl-3">
         <div class="sa-card h-100">
           <div class="d-flex justify-content-between align-items-start mb-2">
-            <span class="kpi-label">Churn Rate Mensual</span>
+            <span class="kpi-label">TASA DE SUSPENCIONES MENSUAL (ChRM)</span>
             <span
               class="sa-badge"
               [ngClass]="toNumber(kpi.churn_rate) > 5 ? 'badge-suspended' : 'badge-active'"
@@ -112,7 +113,8 @@
             USD ${{ formatMoney(kpi.gmv) }}
           </div>
           <div class="small text-secondary">
-            Volumen transaccional bruto proyectado desde eventos <code>OrderPaidEvent</code>.
+            Volumen transaccional bruto proyectado 
+            <!-- desde eventos <code>OrderPaidEvent</code>. -->
           </div>
         </div>
       </div>
@@ -151,7 +153,8 @@
         <div class="sa-card h-100">
           <div class="d-flex justify-content-between align-items-center mb-3">
             <h3 class="h6 fw-semibold mb-0">
-              Rendimiento Bi-Nivel por Comunidad Territorial (<code>tenancy.communities</code>)
+              Rendimiento por Comunidad Territorial 
+              <!-- (<code>tenancy.communities</code>) -->
             </h3>
             <span class="text-secondary small">
               Total Comunidades: <strong>{{ kpi.community_breakdown.length }}</strong>

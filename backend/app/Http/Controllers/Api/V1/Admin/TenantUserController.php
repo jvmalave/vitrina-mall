@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreTenantUserRequest;
 use App\Http\Requests\Admin\UpdateTenantUserRequest;
 use App\Services\Admin\TenantTeamManagementService;
+use App\Services\Tenant\PlanFeatureGuardService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
@@ -42,6 +43,7 @@ class TenantUserController extends Controller
     public function store(StoreTenantUserRequest $request): JsonResponse
     {
         try {
+            app(PlanFeatureGuardService::class)->assertCanAddCollaborator((string) ($request->input('role', 'staff')));
             $member = $this->teamService->createTeamMember(
                 data: $request->validated(),
                 actorRole: $this->resolveActorRole($request),

@@ -496,54 +496,101 @@
               Las ventas se procesan mediante <strong>Pago Móvil</strong> con verificación de comprobante. Para activar cobros automatizados con <strong>Stripe, Mercado Pago o PayPal</strong>, solicita la actualización a <strong>Plan Pro</strong> o <strong>Enterprise</strong>.
             </div>
 
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div>
+                <h3 class="h6 fw-bold text-dark mb-1">Medios de Cobro Alternativos y Divisas (Venezuela)</h3>
+                <p class="text-secondary small mb-0">
+                  Configura los canales de pago directos disponibles para tus clientes según tu plan activo (<strong>{{ planInfo().name }}</strong>).
+                </p>
+              </div>
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                {{ hasAssistedPagoMovil() ? '⚡ Pago Móvil con Verificación Asistida' : '📱 Pago Móvil Manual' }}
+              </span>
+            </div>
+
             <div class="row g-3">
-              <div class="col-12 col-lg-4">
-                <div class="gateway-box border rounded-3 p-3 h-100" [class.gateway-locked]="!allowsPaymentGateways()">
-                  <div class="d-flex justify-content-between align-items-center mb-3">
-                    <span class="fw-bold text-dark">💳 Stripe</span>
+              <!-- Efectivo USD (Todos los planes) -->
+              <div class="col-12 col-md-6">
+                <div class="gateway-box border rounded-3 p-3 h-100">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div>
+                      <span class="fw-bold text-dark">💵 Efectivo en USD</span>
+                      <span class="badge bg-success-subtle text-success ms-2">Incluido</span>
+                    </div>
                     <div class="form-check form-switch m-0">
-                      <input class="form-check-input" type="checkbox" [disabled]="!allowsPaymentGateways()" [ngModel]="stripeEnabled()" (ngModelChange)="stripeEnabled.set($event)" />
+                      <input class="form-check-input" type="checkbox" [ngModel]="cashUsdEnabled()" (ngModelChange)="cashUsdEnabled.set($event)" />
+                    </div>
+                  </div>
+                  <p class="text-secondary small mb-2">Pago contra entrega o retiro en punto comunitario.</p>
+                  <input type="text" class="form-control form-control-sm" [disabled]="!cashUsdEnabled()" [ngModel]="cashUsdInstructions()" (ngModelChange)="cashUsdInstructions.set($event)" placeholder="Ej. Billetes en buen estado, indicar si requiere vuelto..." />
+                </div>
+              </div>
+
+              <!-- Zelle (Desde Plan Emprendedor - Nivel 1) -->
+              <div class="col-12 col-md-6">
+                <div class="gateway-box border rounded-3 p-3 h-100" [class.gateway-locked]="!allowsZelle()">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div>
+                      <span class="fw-bold text-dark">🏦 Zelle (USD)</span>
+                      <span class="badge ms-2" [ngClass]="allowsZelle() ? 'bg-primary-subtle text-primary' : 'bg-warning-subtle text-dark'">
+                        {{ allowsZelle() ? 'Disponible' : '🔒 Desde Plan Emprendedor' }}
+                      </span>
+                    </div>
+                    <div class="form-check form-switch m-0">
+                      <input class="form-check-input" type="checkbox" [disabled]="!allowsZelle()" [ngModel]="zelleEnabled()" (ngModelChange)="zelleEnabled.set($event)" />
                     </div>
                   </div>
                   <div class="mb-2">
-                    <input type="text" class="form-control form-control-sm font-monospace" [disabled]="!allowsPaymentGateways() || !stripeEnabled()" [ngModel]="stripePublicKey()" (ngModelChange)="stripePublicKey.set($event)" placeholder="pk_live_... / pk_test_..." />
+                    <input type="email" class="form-control form-control-sm" [disabled]="!allowsZelle() || !zelleEnabled()" [ngModel]="zelleEmail()" (ngModelChange)="zelleEmail.set($event)" placeholder="Correo Zelle (ej. pagos@tienda.com)" />
                   </div>
                   <div>
-                    <input type="password" class="form-control form-control-sm font-monospace" [disabled]="!allowsPaymentGateways() || !stripeEnabled()" [ngModel]="stripeSecretKey()" (ngModelChange)="stripeSecretKey.set($event)" placeholder="sk_live_... / sk_test_..." />
+                    <input type="text" class="form-control form-control-sm" [disabled]="!allowsZelle() || !zelleEnabled()" [ngModel]="zelleHolderName()" (ngModelChange)="zelleHolderName.set($event)" placeholder="Nombre del titular de la cuenta" />
                   </div>
                 </div>
               </div>
 
-              <div class="col-12 col-lg-4">
-                <div class="gateway-box border rounded-3 p-3 h-100" [class.gateway-locked]="!allowsPaymentGateways()">
-                  <div class="d-flex justify-content-between align-items-center mb-3">
-                    <span class="fw-bold text-dark">🤝 Mercado Pago</span>
+              <!-- Binance Pay (Plan Consolidado - Nivel 3) -->
+              <div class="col-12 col-md-6">
+                <div class="gateway-box border rounded-3 p-3 h-100" [class.gateway-locked]="!allowsBinance()">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div>
+                      <span class="fw-bold text-dark">🟡 Binance Pay (USDT/USDC)</span>
+                      <span class="badge ms-2" [ngClass]="allowsBinance() ? 'bg-primary-subtle text-primary' : 'bg-warning-subtle text-dark'">
+                        {{ allowsBinance() ? 'Disponible' : '🔒 Plan Consolidado' }}
+                      </span>
+                    </div>
                     <div class="form-check form-switch m-0">
-                      <input class="form-check-input" type="checkbox" [disabled]="!allowsPaymentGateways()" [ngModel]="mercadopagoEnabled()" (ngModelChange)="mercadopagoEnabled.set($event)" />
+                      <input class="form-check-input" type="checkbox" [disabled]="!allowsBinance()" [ngModel]="binanceEnabled()" (ngModelChange)="binanceEnabled.set($event)" />
                     </div>
                   </div>
                   <div class="mb-2">
-                    <input type="text" class="form-control form-control-sm font-monospace" [disabled]="!allowsPaymentGateways() || !mercadopagoEnabled()" [ngModel]="mercadopagoPublicKey()" (ngModelChange)="mercadopagoPublicKey.set($event)" placeholder="APP_USR-public-key..." />
+                    <input type="text" class="form-control form-control-sm font-monospace" [disabled]="!allowsBinance() || !binanceEnabled()" [ngModel]="binancePayId()" (ngModelChange)="binancePayId.set($event)" placeholder="Binance Pay ID (ej. 284910394)" />
                   </div>
                   <div>
-                    <input type="password" class="form-control form-control-sm font-monospace" [disabled]="!allowsPaymentGateways() || !mercadopagoEnabled()" [ngModel]="mercadopagoAccessToken()" (ngModelChange)="mercadopagoAccessToken.set($event)" placeholder="APP_USR-access-token..." />
+                    <input type="email" class="form-control form-control-sm" [disabled]="!allowsBinance() || !binanceEnabled()" [ngModel]="binanceEmail()" (ngModelChange)="binanceEmail.set($event)" placeholder="Correo asociado a Binance (opcional)" />
                   </div>
                 </div>
               </div>
 
-              <div class="col-12 col-lg-4">
-                <div class="gateway-box border rounded-3 p-3 h-100" [class.gateway-locked]="!allowsPaymentGateways()">
-                  <div class="d-flex justify-content-between align-items-center mb-3">
-                    <span class="fw-bold text-dark">🌐 PayPal Commerce</span>
+              <!-- PayPal (Plan Consolidado - Nivel 3) -->
+              <div class="col-12 col-md-6">
+                <div class="gateway-box border rounded-3 p-3 h-100" [class.gateway-locked]="!allowsPaypal()">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div>
+                      <span class="fw-bold text-dark">🌐 PayPal</span>
+                      <span class="badge ms-2" [ngClass]="allowsPaypal() ? 'bg-primary-subtle text-primary' : 'bg-warning-subtle text-dark'">
+                        {{ allowsPaypal() ? 'Disponible' : '🔒 Plan Consolidado' }}
+                      </span>
+                    </div>
                     <div class="form-check form-switch m-0">
-                      <input class="form-check-input" type="checkbox" [disabled]="!allowsPaymentGateways()" [ngModel]="paypalEnabled()" (ngModelChange)="paypalEnabled.set($event)" />
+                      <input class="form-check-input" type="checkbox" [disabled]="!allowsPaypal()" [ngModel]="paypalEnabled()" (ngModelChange)="paypalEnabled.set($event)" />
                     </div>
                   </div>
                   <div class="mb-2">
-                    <input type="text" class="form-control form-control-sm font-monospace" [disabled]="!allowsPaymentGateways() || !paypalEnabled()" [ngModel]="paypalClientId()" (ngModelChange)="paypalClientId.set($event)" placeholder="PayPal Client ID..." />
+                    <input type="text" class="form-control form-control-sm font-monospace" [disabled]="!allowsPaypal() || !paypalEnabled()" [ngModel]="paypalClientId()" (ngModelChange)="paypalClientId.set($event)" placeholder="PayPal Client ID..." />
                   </div>
                   <div>
-                    <input type="password" class="form-control form-control-sm font-monospace" [disabled]="!allowsPaymentGateways() || !paypalEnabled()" [ngModel]="paypalSecretKey()" (ngModelChange)="paypalSecretKey.set($event)" placeholder="PayPal Secret Key..." />
+                    <input type="password" class="form-control form-control-sm font-monospace" [disabled]="!allowsPaypal() || !paypalEnabled()" [ngModel]="paypalSecretKey()" (ngModelChange)="paypalSecretKey.set($event)" placeholder="PayPal Secret Key..." />
                   </div>
                 </div>
               </div>
@@ -563,8 +610,8 @@
                   Administra los colaboradores internos de tu tienda bajo el Principio de Menor Privilegio (<code>RN-E05-01.1</code>).
                 </p>
               </div>
-              <span class="badge bg-light text-dark border">
-                {{ teamService.teamMembersSignal().length }} miembros
+              <span class="badge border" [ngClass]="isTeamLimitReached() ? 'bg-warning-subtle text-dark border-warning' : 'bg-light text-dark'">
+                {{ activeTeamCount() }} / {{ maxCollaborators() }} colaboradores activos ({{ planInfo().name }})
               </span>
             </div>
 
@@ -630,6 +677,7 @@
                     <th>Colaborador</th>
                     <th>Rol</th>
                     <th>Estado</th>
+                    <th>Caja POS</th>
                     <th class="text-end">Acciones</th>
                   </tr>
                 </thead>
@@ -649,13 +697,34 @@
                         >
                           <option value="staff">Staff</option>
                           <option value="manager">Manager</option>
+                          @if (isCurrentUserOwner() || member.role === 'owner') {
                           <option value="owner">Owner</option>
+                        }
                         </select>
                       </td>
                       <td>
                         <span class="badge" [ngClass]="member.is_active ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'">
                           {{ member.is_active ? 'Activo' : 'Inactivo' }}
                         </span>
+                      </td>
+                                            <td>
+                        @if (member.role === 'owner' || member.role === 'manager') {
+                          <span class="badge bg-success-subtle text-success border border-success-subtle">Incluido</span>
+                        } @else {
+                          <div class="form-check form-switch mb-0">
+                            <input
+                              class="form-check-input"
+                              type="checkbox"
+                              role="switch"
+                              [id]="'pos-perm-' + member.id"
+                              [checked]="!!member.can_operate_pos"
+                              (change)="onToggleMemberPosPermission(member, $event)"
+                            />
+                            <label class="form-check-label small text-secondary" [for]="'pos-perm-' + member.id">
+                              {{ member.can_operate_pos ? "Habilitado" : "Bloqueado" }}
+                            </label>
+                          </div>
+                        }
                       </td>
                       <td class="text-end">
                         <div class="d-inline-flex gap-1">

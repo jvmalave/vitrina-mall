@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { signal } from '@angular/core';
 import { FlashSalesComponent } from './flash-sales.component';
+import { TenantSettingsClientService } from '../../core/services/tenant-settings-client.service';
 import { FlashSaleAdminService } from '../../core/services/flash-sale-admin.service';
 import { NotificationService } from '@vitrina-mall/ui-notifications';
 import { of } from 'rxjs';
@@ -30,6 +32,7 @@ describe('FlashSalesComponent', () => {
     await TestBed.configureTestingModule({
       imports: [FlashSalesComponent],
       providers: [
+        { provide: TenantSettingsClientService, useValue: { settingsState: signal(null), ensureTaxRatesLoaded: vi.fn() } },
         { provide: FlashSaleAdminService, useValue: mockFlashService },
         { provide: NotificationService, useValue: mockNotifier },
       ],

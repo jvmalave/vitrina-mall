@@ -132,6 +132,7 @@ class AuthController extends Controller
                 'email'                => $user->email,
                 'role'                 => $userRole,
                 'is_active'            => (bool) ($user->is_active ?? true),
+                'can_operate_pos'      => in_array($userRole, ['owner', 'manager'], true) ? true : (bool) ($user->can_operate_pos ?? false),
                 'must_change_password' => $mustChangePassword,
                 'password_changed_at'  => $user->password_changed_at?->toIso8601String(),
             ],
