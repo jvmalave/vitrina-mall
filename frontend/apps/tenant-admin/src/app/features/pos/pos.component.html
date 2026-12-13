@@ -125,98 +125,292 @@
     </div>
   }
 
-  <div class="row g-3 align-items-start">
-    <!-- Columna Izquierda: Buscador, Filtro Flash y Tarjetas Rápidas -->
-    <div class="col-12 col-lg-7">
-      <div class="card border-0 shadow-sm rounded-4 p-3 surface-card">
-        <div class="d-flex flex-wrap gap-2 mb-3">
-          <div class="input-group flex-grow-1" style="min-width: 220px;">
-            <span class="input-group-text bg-white border-end-0">🔍</span>
-            <input
-              type="text"
-              class="form-control border-start-0 ps-0"
-              placeholder="Buscar artículo por SKU, nombre, color o talla..."
-              [ngModel]="searchTerm()"
-              (ngModelChange)="searchTerm.set($event)"
-            />
-            @if (searchTerm()) {
-              <button type="button" class="btn btn-outline-secondary" (click)="searchTerm.set('')">✕</button>
-            }
-          </div>
+  <!-- Catálogo a Ancho Completo agrupado por Producto Maestro -->
+  <div class="card border-0 shadow-sm rounded-4 p-3 surface-card mb-5">
+    <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+      <div class="input-group flex-grow-1" style="min-width: 240px;">
+        <span class="input-group-text bg-white border-end-0">🔍</span>
+        <input
+          type="text"
+          class="form-control border-start-0 ps-0"
+          placeholder="Buscar por nombre, categoría, talla o escanear SKU + Enter..."
+          [ngModel]="searchTerm()"
+          (ngModelChange)="onSearchTermChange($event)"
+          (keydown.enter)="onSearchEnter()"
+        />
+        @if (searchTerm()) {
+          <button type="button" class="btn btn-outline-secondary" (click)="onSearchTermChange('')">✕</button>
+        }
+      </div>
 
-          @if (activeFlashCount() > 0) {
+      @if (activeFlashCount() > 0) {
+        <button
+          type="button"
+          class="btn btn-sm px-3 fw-semibold rounded-3"
+          [ngClass]="flashOnly() ? 'btn-warning text-dark' : 'btn-outline-warning text-dark'"
+          (click)="toggleFlashOnly()"
+        >
+          ⚡ Solo Ofertas Flash ({{ activeFlashCount() }})
+        </button>
+      }
+    </div>
+
+    <!-- Barra horizontal de Categorías -->
+    @if (availableCategories().length > 1) {
+      <div class="pos-category-pills d-flex flex-nowrap gap-2 overflow-auto pb-2 mb-3">
+        <button
+          type="button"
+          class="btn btn-sm rounded-pill flex-shrink-0"
+          [ngClass]="selectedCategory() === 'all' ? 'btn-dark' : 'btn-outline-secondary'"
+          (click)="selectCategory('all')"
+        >
+          Todas ({{ groupedProducts().length }})
+        </button>
+        @for (cat of availableCategories(); track cat) {
+          <button
+            type="button"
+            class="btn btn-sm rounded-pill flex-shrink-0"
+            [ngClass]="selectedCategory() === cat ? 'btn-dark' : 'btn-outline-secondary'"
+            (click)="selectCategory(cat)"
+          >
+            {{ cat }}
+          </button>
+        }
+      </div>
+    }
+
+    @if (isLoadingCatalog()) {
+      <div class="text-center py-5 text-secondary">Cargando catálogo de productos...</div>
+    } @else if (groupedProducts().length === 0) {
+      <div class="text-center py-5 text-secondary">
+        No se encontraron productos que coincidan con el filtro aplicado.
+      </div>
+    } @else {
+      <div class="pos-products-grid">
+        @for (group of paginatedProducts(); track group.product_id) {
+          <button
+            type="button"
+            class="pos-product-tile"
+            [class.out-of-stock]="group.total_stock <= 0"
+            [class.flash-promo-tile]="group.has_flash && group.total_stock > 0"
+            [class.in-ticket-tile]="group.in_ticket_qty > 0"
+            [disabled]="group.total_stock <= 0"
+            (click)="handleProductTileClick(group)"
+          >
+            <div class="d-flex justify-content-between align-items-start w-100 mb-1 gap-1">
+              <span class="badge bg-light text-secondary border text-truncate" style="max-width: 60%; font-size: 0.7rem;">
+                {{ group.category_name }}
+              </span>
+              <span
+                class="badge rounded-pill flex-shrink-0"
+                [ngClass]="group.total_stock <= 0 ? 'bg-danger-subtle text-danger' : (group.total_stock <= 5 ? 'bg-warning-subtle text-warning-emphasis' : 'bg-success-subtle text-success')"
+              >
+                {{ group.total_stock <= 0 ? 'Agotado' : 'Stock: ' + group.total_stock }}
+              </span>
+            </div>
+
+            <div class="d-flex flex-wrap gap-1 mb-1">
+              @if (group.has_flash) {
+                <span class="badge bg-warning text-dark" style="font-size: 0.68rem;">⚡ OFERTA FLASH</span>
+              }
+              @if (group.in_ticket_qty > 0) {
+                <span class="badge bg-primary text-white" style="font-size: 0.68rem;">
+                  En ticket: {{ group.in_ticket_qty }}
+                </span>
+              }
+            </div>
+
+            <div class="fw-bold text-dark text-start w-100 mb-1" style="line-height: 1.25;">
+              {{ group.product_name }}
+            </div>
+
+            <div class="small text-secondary text-start mb-2">
+              @if (group.variants.length === 1) {
+                {{ group.variants[0].combination || 'Presentación Única' }}
+              } @else {
+                <span class="text-primary fw-medium">{{ group.variants.length }} variantes · Toca para elegir</span>
+              }
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center w-100 mt-auto pt-2 border-top">
+              <div class="d-flex align-items-baseline gap-1">
+                @if (group.min_price === group.max_price) {
+                  <span class="fw-bolder" [ngClass]="group.has_flash ? 'text-danger' : 'text-dark'">
+                    ${{ group.min_price | number:'1.2-2' }}
+                  </span>
+                } @else {
+                  <span class="fw-bolder text-dark">
+                    ${{ group.min_price | number:'1.2-2' }} – ${{ group.max_price | number:'1.2-2' }}
+                  </span>
+                }
+              </div>
+              @if (bcvRate() > 0) {
+                <span class="small text-muted">Bs. {{ (group.min_price * bcvRate()) | number:'1.2-2' }}</span>
+              }
+            </div>
+          </button>
+        }
+      </div>
+
+      <!-- Paginación compacta para catálogos grandes -->
+      @if (totalCatalogPages() > 1) {
+        <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+          <span class="small text-secondary">
+            Mostrando página {{ catalogPage() }} de {{ totalCatalogPages() }} ({{ groupedProducts().length }} productos)
+          </span>
+          <div class="btn-group btn-group-sm">
             <button
               type="button"
-              class="btn btn-sm px-3 fw-semibold rounded-3"
-              [ngClass]="flashOnly() ? 'btn-warning text-dark' : 'btn-outline-warning text-dark'"
-              (click)="flashOnly.set(!flashOnly())"
+              class="btn btn-outline-secondary"
+              [disabled]="catalogPage() <= 1"
+              (click)="setCatalogPage(catalogPage() - 1)"
             >
-              ⚡ Solo Ofertas Flash ({{ activeFlashCount() }})
+              ← Anterior
             </button>
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              [disabled]="catalogPage() >= totalCatalogPages()"
+              (click)="setCatalogPage(catalogPage() + 1)"
+            >
+              Siguiente →
+            </button>
+          </div>
+        </div>
+      }
+    }
+  </div>
+
+  <!-- Barra Flotante Inferior Persistente (Sticky Checkout Bar) -->
+  @if (ticketLines().length > 0) {
+    <div class="pos-sticky-checkout-bar shadow-lg">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 w-100">
+        <div class="d-flex align-items-center gap-3">
+          <span class="badge bg-primary rounded-pill px-3 py-2 fs-6">
+            🧾 {{ totalTicketUnits() }} {{ totalTicketUnits() === 1 ? 'artículo' : 'artículos' }}
+          </span>
+          <div>
+            <div class="fw-bolder fs-5 text-dark lh-1">
+              Total: ${{ totalUsd() | number:'1.2-2' }}
+            </div>
+            @if (bcvRate() > 0) {
+              <div class="small text-secondary">
+                Equiv. BCV: Bs. {{ (totalUsd() * bcvRate()) | number:'1.2-2' }}
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <button
+            type="button"
+            class="btn btn-outline-danger btn-sm px-3"
+            (click)="ticketLines.set([])"
+          >
+            Vaciar
+          </button>
+          <button
+            type="button"
+            class="btn btn-success fw-bold px-4 py-2 shadow-sm"
+            (click)="openCheckoutModal()"
+          >
+            Ver Ticket y Cobrar →
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal Táctil de Selección Rápida de Variantes -->
+  @if (activeVariantModalProduct(); as prod) {
+    <div class="pos-modal-backdrop" (click)="closeVariantModal()">
+      <div class="pos-variant-modal card border-0 shadow-lg rounded-4 p-4" (click)="$event.stopPropagation()">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div>
+            <span class="badge bg-light text-secondary border mb-1">{{ prod.category_name }}</span>
+            <h3 class="h5 fw-bold mb-0">{{ prod.product_name }}</h3>
+            <p class="small text-secondary mb-0">Selecciona la presentación, color o talla para añadir al ticket.</p>
+          </div>
+          <button type="button" class="btn-close" (click)="closeVariantModal()"></button>
+        </div>
+
+        <div class="pos-variants-list">
+          @for (v of prod.variants; track v.id) {
+            <div
+              class="d-flex justify-content-between align-items-center p-2 mb-2 rounded-3 border"
+              [class.bg-light]="v.stock <= 0"
+              [class.border-warning]="v.is_flash_active && v.stock > 0"
+            >
+              <div class="me-2">
+                <div class="fw-semibold text-dark">
+                  {{ v.combination || 'Presentación Única' }}
+                  @if (v.is_flash_active) {
+                    <span class="badge bg-warning text-dark ms-1" style="font-size: 0.65rem;">⚡ FLASH</span>
+                  }
+                </div>
+                <div class="small text-muted font-monospace">
+                  {{ v.sku }} · Stock: <strong [class.text-danger]="v.stock <= 0">{{ v.stock }}</strong>
+                </div>
+              </div>
+
+              <div class="d-flex align-items-center gap-3 flex-shrink-0">
+                <div class="text-end">
+                  <div class="fw-bold" [ngClass]="v.is_flash_active ? 'text-danger' : 'text-dark'">
+                    ${{ getUnitEffectivePrice(v) | number:'1.2-2' }}
+                  </div>
+                  @if (bcvRate() > 0) {
+                    <div class="small text-muted">Bs. {{ (getUnitEffectivePrice(v) * bcvRate()) | number:'1.2-2' }}</div>
+                  }
+                </div>
+
+                <button
+                  type="button"
+                  class="btn btn-sm fw-semibold"
+                  [ngClass]="getVariantQtyInTicket(v.id) > 0 ? 'btn-primary' : 'btn-outline-primary'"
+                  [disabled]="v.stock <= 0"
+                  (click)="addVariantToTicket(v)"
+                >
+                  @if (getVariantQtyInTicket(v.id) > 0) {
+                    + Agregar ({{ getVariantQtyInTicket(v.id) }})
+                  } @else {
+                    + Agregar
+                  }
+                </button>
+              </div>
+            </div>
           }
         </div>
 
-        @if (isLoadingCatalog()) {
-          <div class="text-center py-5 text-secondary">Cargando catálogo de variantes...</div>
-        } @else if (filteredVariants().length === 0) {
-          <div class="text-center py-5 text-secondary">
-            No se encontraron artículos que coincidan con el filtro aplicado.
-          </div>
-        } @else {
-          <div class="pos-products-grid">
-            @for (item of filteredVariants(); track item.id) {
-              <button
-                type="button"
-                class="pos-product-tile"
-                [class.out-of-stock]="item.stock <= 0"
-                [class.flash-promo-tile]="item.is_flash_active && item.stock > 0"
-                [disabled]="item.stock <= 0"
-                (click)="addVariantToTicket(item)"
-              >
-                <div class="d-flex justify-content-between align-items-start w-100 mb-1 gap-1">
-                  <span class="font-monospace small text-muted text-truncate">{{ item.sku }}</span>
-                  <span
-                    class="badge rounded-pill flex-shrink-0"
-                    [ngClass]="item.stock <= 0 ? 'bg-danger-subtle text-danger' : (item.stock <= 5 ? 'bg-warning-subtle text-warning-emphasis' : 'bg-success-subtle text-success')"
-                  >
-                    {{ item.stock <= 0 ? 'Agotado' : 'Stock: ' + item.stock }}
-                  </span>
-                </div>
-
-                @if (item.is_flash_active) {
-                  <span class="badge bg-warning text-dark mb-1" style="font-size: 0.68rem;">
-                    ⚡ OFERTA FLASH ACTIVA
-                  </span>
-                }
-
-                <div class="fw-bold text-dark text-start text-truncate w-100">{{ item.product_name }}</div>
-                <div class="small text-secondary text-start mb-2">{{ item.combination || 'Presentación Única' }}</div>
-
-                <div class="d-flex justify-content-between align-items-center w-100 mt-auto pt-1 border-top">
-                  <div class="d-flex align-items-baseline gap-1">
-                    @if (item.is_flash_active) {
-                      <span class="fw-bolder text-danger">${{ getUnitEffectivePrice(item) | number:'1.2-2' }}</span>
-                      <span class="small text-muted text-decoration-line-through">${{ item.price | number:'1.2-2' }}</span>
-                    } @else {
-                      <span class="fw-bolder text-dark">${{ item.price | number:'1.2-2' }}</span>
-                    }
-                  </div>
-                  @if (bcvRate() > 0) {
-                    <span class="small text-muted">Bs. {{ (getUnitEffectivePrice(item) * bcvRate()) | number:'1.2-2' }}</span>
-                  }
-                </div>
-              </button>
-            }
-          </div>
-        }
+        <div class="d-flex justify-content-end gap-2 mt-3 pt-2 border-top">
+          <button type="button" class="btn btn-outline-secondary btn-sm px-3" (click)="closeVariantModal()">
+            Seguir viendo catálogo
+          </button>
+          @if (ticketLines().length > 0) {
+            <button
+              type="button"
+              class="btn btn-success btn-sm fw-semibold px-3"
+              (click)="closeVariantModal(); openCheckoutModal()"
+            >
+              Ir a Cobrar (${{ totalUsd() | number:'1.2-2' }})
+            </button>
+          }
+        </div>
       </div>
     </div>
+  }
 
+  <!-- Drawer / Modal de Cobro (Ticket de Mostrador bajo demanda) -->
+  @if (isCheckoutModalOpen()) {
+    <div class="pos-modal-backdrop pos-drawer-backdrop" (click)="closeCheckoutModal()">
+      <div class="pos-checkout-drawer" (click)="$event.stopPropagation()">
     <!-- Columna Derecha: Ticket Actual y Cobro Presencial -->
-    <div class="col-12 col-lg-5">
+    <div class="w-100">
       <div class="card border-0 shadow-sm rounded-4 p-3 surface-card sticky-ticket">
         <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom">
-          <h2 class="h6 fw-bold mb-0">🧾 Ticket de Mostrador ({{ ticketLines().length }})</h2>
+          <div class="d-flex justify-content-between align-items-center w-100">
+            <h2 class="h6 fw-bold mb-0">🧾 Ticket de Mostrador ({{ ticketLines().length }})</h2>
+            <button type="button" class="btn-close" aria-label="Cerrar" (click)="closeCheckoutModal()"></button>
+          </div>
           @if (ticketLines().length > 0) {
             <button type="button" class="btn btn-sm btn-link text-danger text-decoration-none p-0" (click)="clearTicket()">
               Limpiar
@@ -577,5 +771,8 @@
         </button>
       </div>
     </div>
-  </div>
+      </div>
+    </div>
+  }
 </div>
+

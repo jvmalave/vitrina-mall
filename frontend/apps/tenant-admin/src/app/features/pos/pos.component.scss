@@ -137,3 +137,70 @@
   border-color: #f59e0b;
   background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
 }
+
+
+/* Renovación UX POS: Catálogo ancho completo + Sticky Bar + Modales */
+.pos-products-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.85rem;
+}
+
+.pos-product-tile.in-ticket-tile {
+  border-color: #0d6efd !important;
+  box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.14);
+}
+
+.pos-sticky-checkout-bar {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(940px, calc(100% - 2rem));
+  background: #ffffff;
+  border: 1px solid #dee2e6;
+  border-radius: 1rem;
+  padding: 0.85rem 1.25rem;
+  z-index: 1040;
+}
+
+.pos-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 1055;
+}
+
+.pos-drawer-backdrop {
+  justify-content: flex-end;
+  padding: 0;
+}
+
+.pos-variant-modal {
+  width: 100%;
+  max-width: 580px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.pos-variants-list {
+  overflow-y: auto;
+  max-height: 52vh;
+  padding-right: 0.25rem;
+}
+
+.pos-checkout-drawer {
+  width: 100%;
+  max-width: 480px;
+  height: 100vh;
+  overflow-y: auto;
+  background: #f8fafc;
+  padding: 1rem;
+  box-shadow: -8px 0 28px rgba(15, 23, 42, 0.18);
+}

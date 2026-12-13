@@ -6,11 +6,26 @@
         <div>
           <h1 class="h3 fw-bold text-primary mb-1">Catálogo de Productos</h1>
           <p class="text-secondary small mb-0">Administra los productos maestros, existencias consolidadas y matrices de variantes.</p>
+          <div *ngIf="catalogPolicy() as pol" class="mt-2 d-flex flex-wrap align-items-center gap-2">
+            <span
+              class="badge rounded-pill px-3 py-2"
+              [ngClass]="{
+                'bg-primary-subtle text-primary border border-primary-subtle': !pol.is_warning && !pol.is_reached,
+                'bg-warning-subtle text-warning-emphasis border border-warning-subtle': pol.is_warning,
+                'bg-danger-subtle text-danger border border-danger-subtle': pol.is_reached
+              }"
+            >
+              {{ pol.plan_name }} · Productos: {{ pol.current_products }} / {{ pol.max_products }} ({{ pol.usage_percent }}%)
+              <ng-container *ngIf="pol.is_reached"> · Límite alcanzado</ng-container>
+            </span>
+          </div>
         </div>
         <div>
           <button
             type="button"
-            class="btn btn-primary d-inline-flex align-items-center gap-2 px-3 fw-semibold shadow-sm"
+            class="btn d-inline-flex align-items-center gap-2 px-3 fw-semibold shadow-sm"
+            [ngClass]="catalogPolicy()?.is_reached ? 'btn-outline-danger' : 'btn-primary'"
+            [title]="catalogPolicy()?.is_reached ? 'Has alcanzado el límite de productos de tu plan actual' : 'Crear nuevo producto'"
             (click)="navigateToCreate()"
           >
             <span>+</span> Nuevo Producto
