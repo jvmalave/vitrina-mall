@@ -478,4 +478,41 @@ final class PlanFeatureGuardService
             ]);
         }
     }
+
+    /**
+     * Política de cuota de catálogo de productos según el plan activo.
+     *
+     * @return array<string, mixed>
+     */
+    public function getProductCatalogPolicy(): array
+    {
+        $plan = $this->resolveCurrentPlan();
+        $level = (int) ($plan['level'] ?? 0);
+        $planName = (string) ($plan['name'] ?? 'Plan Demo');
+        $max = (int) ($plan['max_products'] ?? $this->defaultMaxProducts($level));
+
+        $current = 0;
+        if (Schema::hasTable('products')) {
+            $q = DB::table('products');
+            if (Schema::hasColumn('products', 'deleted_at')) {
+                $q->whereNull('deleted_at');
+            }
+            $current = (int) $q->count();
+        }
+
+        $usagePercent = $max > 0 ? (int) min(100, round(($current / $max) * 100)) : 0;
+        $isReached = $max > 0 && $current >= $max;
+        $isWarning = ! $isReached && $usagePercent >= 85;
+
+        return [
+            'plan_level' => $level,
+            'plan_name' => $planName,
+            'current_products' => $current,
+            'max_products' => $max,
+            'usage_percent' => $usagePercent,
+            'can_create' => ! $isReached,
+            'is_warning' => $isWarning,
+            'is_reached' => $isReached,
+        ];
+    }
 }

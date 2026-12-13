@@ -42,6 +42,18 @@ export interface PosSessionState {
   recent_closed: PosSessionItem[];
 }
 
+export interface PosProductGroup {
+  product_id: string;
+  product_name: string;
+  category_name: string;
+  variants: InventoryVariantItem[];
+  total_stock: number;
+  min_price: number;
+  max_price: number;
+  has_flash: boolean;
+  in_ticket_qty: number;
+}
+
 export interface PosTicketLine {
   variant: InventoryVariantItem;
   quantity: number;
@@ -75,6 +87,11 @@ export class PosComponent implements OnInit {
   readonly catalogVariants = signal<InventoryVariantItem[]>([]);
   readonly searchTerm = signal<string>('');
   readonly flashOnly = signal<boolean>(false);
+  readonly selectedCategory = signal<string>('all');
+  readonly catalogPage = signal<number>(1);
+  readonly catalogPageSize = 12;
+  readonly activeVariantModalProduct = signal<PosProductGroup | null>(null);
+  readonly isCheckoutModalOpen = signal<boolean>(false);
   readonly isLoadingCatalog = signal<boolean>(true);
   readonly isSubmitting = signal<boolean>(false);
 
@@ -174,6 +191,78 @@ export class PosComponent implements OnInit {
   readonly customerName = signal<string>('');
   readonly customerPhone = signal<string>('');
   readonly customerEmail = signal<string>('');
+
+
+  readonly availableCategories = computed<string[]>(() => {
+    const set = new Set<string>();
+    for (const v of this.catalogVariants()) {
+      const cat = (v.category_name || 'Sin categoría').trim();
+      if (cat) set.add(cat);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  });
+
+  readonly groupedProducts = computed<PosProductGroup[]>(() => {
+    const selectedCat = this.selectedCategory();
+    const ticketQtyByVariant = new Map<number, number>();
+    for (const line of this.ticketLines()) {
+      ticketQtyByVariant.set(line.variant.id, line.quantity);
+    }
+
+    const map = new Map<string, PosProductGroup>();
+    for (const v of this.filteredVariants()) {
+      const cat = (v.category_name || 'Sin categoría').trim();
+      if (selectedCat !== 'all' && cat !== selectedCat) {
+        continue;
+      }
+
+      const key = String(v.product_id || v.product_name);
+      const unitPrice = this.getUnitEffectivePrice(v);
+      const inTicket = ticketQtyByVariant.get(v.id) ?? 0;
+
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, {
+          product_id: key,
+          product_name: v.product_name,
+          category_name: cat,
+          variants: [v],
+          total_stock: Math.max(0, Number(v.stock || 0)),
+          min_price: unitPrice,
+          max_price: unitPrice,
+          has_flash: Boolean(v.is_flash_active && v.stock > 0),
+          in_ticket_qty: inTicket,
+        });
+      } else {
+        existing.variants.push(v);
+        existing.total_stock += Math.max(0, Number(v.stock || 0));
+        existing.min_price = Math.min(existing.min_price, unitPrice);
+        existing.max_price = Math.max(existing.max_price, unitPrice);
+        if (v.is_flash_active && v.stock > 0) existing.has_flash = true;
+        existing.in_ticket_qty += inTicket;
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.total_stock > 0 && b.total_stock <= 0) return -1;
+      if (a.total_stock <= 0 && b.total_stock > 0) return 1;
+      return a.product_name.localeCompare(b.product_name);
+    });
+  });
+
+  readonly totalCatalogPages = computed<number>(() => {
+    return Math.max(1, Math.ceil(this.groupedProducts().length / this.catalogPageSize));
+  });
+
+  readonly paginatedProducts = computed<PosProductGroup[]>(() => {
+    const safePage = Math.min(this.catalogPage(), this.totalCatalogPages());
+    const start = (safePage - 1) * this.catalogPageSize;
+    return this.groupedProducts().slice(start, start + this.catalogPageSize);
+  });
+
+  readonly totalTicketUnits = computed<number>(() => {
+    return this.ticketLines().reduce((acc, line) => acc + line.quantity, 0);
+  });
 
   readonly activeFlashCount = computed<number>(() => {
     return this.catalogVariants().filter((v) => Boolean(v.is_flash_active)).length;
@@ -307,6 +396,65 @@ export class PosComponent implements OnInit {
     this.loadCustomersDirectory();
   }
 
+
+  onSearchTermChange(value: string): void {
+    this.searchTerm.set(value);
+    this.catalogPage.set(1);
+  }
+
+  selectCategory(cat: string): void {
+    this.selectedCategory.set(cat);
+    this.catalogPage.set(1);
+  }
+
+  toggleFlashOnly(): void {
+    this.flashOnly.set(!this.flashOnly());
+    this.catalogPage.set(1);
+  }
+
+  setCatalogPage(page: number): void {
+    const clamped = Math.max(1, Math.min(page, this.totalCatalogPages()));
+    this.catalogPage.set(clamped);
+  }
+
+  onSearchEnter(): void {
+    const term = this.searchTerm().trim().toLowerCase();
+    if (!term) return;
+    const exactMatch = this.catalogVariants().find(
+      (v) => v.sku.toLowerCase() === term && v.stock > 0
+    );
+    if (exactMatch) {
+      this.addVariantToTicket(exactMatch);
+      this.searchTerm.set('');
+      this.catalogPage.set(1);
+    }
+  }
+
+  handleProductTileClick(group: PosProductGroup): void {
+    if (group.total_stock <= 0) return;
+    if (group.variants.length === 1) {
+      this.addVariantToTicket(group.variants[0]);
+      return;
+    }
+    this.activeVariantModalProduct.set(group);
+  }
+
+  closeVariantModal(): void {
+    this.activeVariantModalProduct.set(null);
+  }
+
+  getVariantQtyInTicket(variantId: number): number {
+    return this.ticketLines().find((l) => l.variant.id === variantId)?.quantity ?? 0;
+  }
+
+  openCheckoutModal(): void {
+    this.isCheckoutModalOpen.set(true);
+  }
+
+  closeCheckoutModal(): void {
+    this.isCheckoutModalOpen.set(false);
+  }
+
   getUnitEffectivePrice(variant: InventoryVariantItem): number {
     if (variant.is_flash_active && variant.flash_price !== null && variant.flash_price !== undefined) {
       return Number(variant.flash_price);
@@ -419,6 +567,7 @@ export class PosComponent implements OnInit {
 
   clearTicket(): void {
     this.ticketLines.set([]);
+        this.isCheckoutModalOpen.set(false);
     this.discountAmount.set(0);
     this.paymentReference.set('');
     this.cashReceived.set(null);

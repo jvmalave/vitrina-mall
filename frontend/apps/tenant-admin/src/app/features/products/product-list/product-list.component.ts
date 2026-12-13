@@ -10,6 +10,17 @@ import {
   ProductResponseDTO,
 } from '../../../core/models/catalog.model';
 
+interface ProductCatalogPolicy {
+  plan_level: number;
+  plan_name: string;
+  current_products: number;
+  max_products: number;
+  usage_percent: number;
+  can_create: boolean;
+  is_warning: boolean;
+  is_reached: boolean;
+}
+
 @Component({
   selector: 'app-product-list',
   standalone: true,
@@ -29,6 +40,7 @@ export class ProductListComponent implements OnInit {
   readonly lastPage = signal<number>(1);
   readonly totalItems = signal<number>(0);
   readonly perPage = signal<number>(10);
+  readonly catalogPolicy = signal<ProductCatalogPolicy | null>(null);
 
   // Buscador reactivo en cliente
   readonly searchTerm = signal<string>('');
@@ -75,6 +87,7 @@ export class ProductListComponent implements OnInit {
           this.currentPage.set(response.meta.current_page || 1);
           this.lastPage.set(response.meta.last_page || 1);
           this.totalItems.set(response.meta.total || 0);
+          this.catalogPolicy.set(((response as any)?.meta?.policy ?? null) as ProductCatalogPolicy | null);
         }
         this.isLoading.set(false);
       },
@@ -86,6 +99,14 @@ export class ProductListComponent implements OnInit {
   }
 
   navigateToCreate(): void {
+    const pol = this.catalogPolicy();
+    if (pol && !pol.can_create) {
+      this.notificationService.warning(
+        'Límite de catálogo alcanzado',
+        `Has alcanzado el límite de ${pol.max_products} productos incluidos en tu ${pol.plan_name}. Actualiza tu plan para ampliar el catálogo.`
+      );
+      return;
+    }
     this.router.navigate(['/products/create']);
   }
 

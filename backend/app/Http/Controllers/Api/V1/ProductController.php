@@ -39,6 +39,7 @@ class ProductController extends Controller
                 'last_page' => $products->lastPage(),
                 'per_page' => $products->perPage(),
                 'total' => $products->total(),
+                'policy' => app(PlanFeatureGuardService::class)->getProductCatalogPolicy(),
             ],
         ], Response::HTTP_OK);
     }
