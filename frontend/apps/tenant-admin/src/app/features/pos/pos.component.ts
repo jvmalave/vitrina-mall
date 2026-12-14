@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -83,6 +83,7 @@ export class PosComponent implements OnInit {
   private readonly dashboardService = inject(TenantDashboardClientService);
   private readonly settingsService = inject(TenantSettingsClientService);
   private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly catalogVariants = signal<InventoryVariantItem[]>([]);
   readonly searchTerm = signal<string>('');
@@ -391,6 +392,11 @@ export class PosComponent implements OnInit {
     this.loadPosSessions();
     this.loadCatalog();
         this.loadCustomersDirectory();
+    if (typeof window !== 'undefined') {
+      const onFocus = () => this.loadPosSessions();
+      window.addEventListener('focus', onFocus);
+      this.destroyRef.onDestroy(() => window.removeEventListener('focus', onFocus));
+    }
     this.loadBcvRate();
     this.settingsService.getAdminSettings().subscribe({ next: (res) => { if (res?.data?.financial) { this.pricesIncludeTax.set(res.data.financial.prices_include_tax ?? true); } } });
     this.loadCustomersDirectory();
@@ -641,6 +647,9 @@ export class PosComponent implements OnInit {
     this.http.get<{ data: PosSessionState }>("/api/v1/admin/pos/sessions/current", { withCredentials: true }).subscribe({
       next: (res) => {
         this.posSessionState.set(res.data);
+        if (Array.isArray(res.data?.recent_closed)) {
+          this.closureHistory.set(res.data.recent_closed);
+        }
         this.isSessionLoading.set(false);
       },
       error: () => {
@@ -650,26 +659,55 @@ export class PosComponent implements OnInit {
   }
 
   async openPosSession(forceTakeover = false): Promise<void> {
+    const outgoing = forceTakeover ? (this.openPosSessions()[0] ?? null) : null;
+    const outgoingRecon = outgoing ? this.computeSessionCashReconciliation(outgoing) : null;
+    const defaultTakeoverUsd = outgoingRecon ? outgoingRecon.expectedCashUsd : 0;
+    const defaultTakeoverVes = outgoingRecon ? outgoingRecon.expectedCashVes : 0;
+
     const title = forceTakeover ? "Relevar Caja POS Activa" : "Abrir Caja POS";
-    const subtitle = forceTakeover
-      ? '<p class="small text-warning-emphasis mb-2">Se cerrará la sesión abierta por el operador anterior y se iniciará tu turno.</p>'
-      : "";
+    const takeoverSection = forceTakeover && outgoing && outgoingRecon
+      ? `
+        <div class="p-2 rounded bg-warning-subtle border border-warning-subtle mb-3 text-start small">
+          <div class="fw-bold text-warning-emphasis mb-1">🔄 Arqueo de Entrega (Turno Saliente)</div>
+          <div><strong>Operador saliente:</strong> ${outgoing.user_name} (${outgoing.register_label})</div>
+          <div><strong>Ventas del turno:</strong> ${outgoing.sales_count} · <strong>Total Facturado:</strong> $${Number(outgoing.total_sales_usd).toFixed(2)}</div>
+          <div><strong>Efectivo esperado al cierre:</strong> <strong class="text-primary">$${outgoingRecon.expectedCashUsd.toFixed(2)}</strong> · Bs. ${defaultTakeoverVes.toFixed(2)}</div>
+          <div class="row g-2 mt-2">
+            <div class="col-6">
+              <label class="form-label small fw-semibold mb-1">Contado entrega (USD) *</label>
+              <input id="swal-takeover-usd" type="number" min="0" step="0.01" class="form-control form-control-sm" value="${defaultTakeoverUsd.toFixed(2)}">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold mb-1">Contado entrega (Bs.) *</label>
+              <input id="swal-takeover-ves" type="number" min="0" step="0.01" class="form-control form-control-sm" value="${defaultTakeoverVes.toFixed(2)}">
+            </div>
+          </div>
+          <div class="mt-2">
+            <label class="form-label small fw-semibold mb-1">Observaciones del relevo</label>
+            <input id="swal-takeover-notes" type="text" class="form-control form-control-sm" placeholder="Ej: Cambio de turno, caja cuadrada...">
+          </div>
+        </div>
+      `
+      : (forceTakeover
+        ? '<p class="small text-warning-emphasis mb-2">Se cerrará la sesión abierta por el operador anterior y se iniciará tu turno.</p>'
+        : "");
 
     const { value: formValues } = await Swal.fire({
       title,
       html: `
-        ${subtitle}
+        ${takeoverSection}
         <div class="text-start">
+          <div class="fw-bold small text-dark mb-1">${forceTakeover ? "🟢 Apertura de Tu Nuevo Turno" : "Datos de Apertura"}</div>
           <label class="form-label small fw-semibold mb-1">Nombre / Etiqueta de Caja</label>
-          <input id="swal-pos-label" class="form-control form-control-sm mb-2" value="Caja Principal" placeholder="Ej: Caja Principal, Feria...">
+          <input id="swal-pos-label" class="form-control form-control-sm mb-2" value="${outgoing?.register_label || "Caja Principal"}" placeholder="Ej: Caja Principal, Feria...">
           <div class="row g-2">
             <div class="col-6">
               <label class="form-label small fw-semibold mb-1">Fondo Inicial (USD)</label>
-              <input id="swal-pos-usd" type="number" min="0" step="0.01" class="form-control form-control-sm" value="0">
+              <input id="swal-pos-usd" type="number" min="0" step="0.01" class="form-control form-control-sm" value="${defaultTakeoverUsd.toFixed(2)}">
             </div>
             <div class="col-6">
               <label class="form-label small fw-semibold mb-1">Fondo Inicial (Bs.)</label>
-              <input id="swal-pos-ves" type="number" min="0" step="0.01" class="form-control form-control-sm" value="0">
+              <input id="swal-pos-ves" type="number" min="0" step="0.01" class="form-control form-control-sm" value="${defaultTakeoverVes.toFixed(2)}">
             </div>
           </div>
           <div class="mt-2 pt-2 border-top">
@@ -679,7 +717,7 @@ export class PosComponent implements OnInit {
         </div>
       `,
       showCancelButton: true,
-      confirmButtonText: forceTakeover ? "Confirmar Relevo" : "Abrir Caja",
+      confirmButtonText: forceTakeover ? "Confirmar Relevo y Arqueo" : "Abrir Caja",
       cancelButtonText: "Cancelar",
       confirmButtonColor: "#111827",
       preConfirm: () => {
@@ -691,7 +729,19 @@ export class PosComponent implements OnInit {
           Swal.showValidationMessage("Debes ingresar tu contraseña para autorizar la apertura de caja.");
           return false;
         }
-        return { register_label: label, opening_cash_usd: usd, opening_cash_ves: ves, force_takeover: forceTakeover, operator_password: password };
+        const payload: Record<string, unknown> = {
+          register_label: label,
+          opening_cash_usd: usd,
+          opening_cash_ves: ves,
+          force_takeover: forceTakeover,
+          operator_password: password,
+        };
+        if (forceTakeover && outgoing) {
+          payload["takeover_closing_cash_usd"] = parseFloat((document.getElementById("swal-takeover-usd") as HTMLInputElement)?.value || "0") || 0;
+          payload["takeover_closing_cash_ves"] = parseFloat((document.getElementById("swal-takeover-ves") as HTMLInputElement)?.value || "0") || 0;
+          payload["takeover_closing_notes"] = (document.getElementById("swal-takeover-notes") as HTMLInputElement)?.value?.trim() || "";
+        }
+        return payload;
       }
     });
 
@@ -712,10 +762,70 @@ export class PosComponent implements OnInit {
     });
   }
 
+  computeSessionCashReconciliation(session: PosSessionItem): {
+    cashSalesUsd: number;
+    expectedCashUsd: number;
+    countedCashUsd: number;
+    diffUsd: number;
+    status: "balanced" | "shortage" | "overage";
+    cashSalesVes: number;
+    expectedCashVes: number;
+    countedCashVes: number;
+    diffVes: number;
+    statusVes: "balanced" | "shortage" | "overage";
+  } {
+    const breakdown = session.payment_breakdown || {};
+    const openingUsd = Number(session.opening_cash_usd || 0);
+    const cashSalesUsd = Number(breakdown["pos_cash_usd"] || 0);
+    const expectedCashUsd = Number((openingUsd + cashSalesUsd).toFixed(2));
+    const countedCashUsd = Number(session.closing_cash_usd ?? 0);
+    const diffUsd = Number((countedCashUsd - expectedCashUsd).toFixed(2));
+    const status = Math.abs(diffUsd) < 0.01 ? "balanced" : (diffUsd < 0 ? "shortage" : "overage");
+
+    const openingVes = Number(session.opening_cash_ves || 0);
+    const cashSalesVesExact = Number(breakdown["pos_cash_ves_amount"] || 0);
+    const cashSalesVesUsd = Number(breakdown["pos_cash_ves"] || 0);
+    const cashSalesVes = cashSalesVesExact > 0
+      ? cashSalesVesExact
+      : (cashSalesVesUsd > 0 && this.bcvRate() > 0 ? Number((cashSalesVesUsd * this.bcvRate()).toFixed(2)) : 0);
+    const expectedCashVes = Number((openingVes + cashSalesVes).toFixed(2));
+    const countedCashVes = Number(session.closing_cash_ves ?? 0);
+    const diffVes = Number((countedCashVes - expectedCashVes).toFixed(2));
+    const statusVes = Math.abs(diffVes) < 0.01 ? "balanced" : (diffVes < 0 ? "shortage" : "overage");
+
+    return {
+      cashSalesUsd,
+      expectedCashUsd,
+      countedCashUsd,
+      diffUsd,
+      status,
+      cashSalesVes,
+      expectedCashVes,
+      countedCashVes,
+      diffVes,
+      statusVes,
+    };
+  }
+
   async closePosSession(session: PosSessionItem): Promise<void> {
-    const breakdownEntries = Object.entries(session.payment_breakdown || {});
+    const labels: Record<string, string> = {
+      pos_cash_usd: "Efectivo ($)",
+      pos_cash_ves: "Efectivo (Bs.)",
+      pos_pago_movil: "Pago Móvil",
+      pos_debit_card: "Punto / Biopago",
+      pos_zelle: "Zelle",
+      pos_binance: "Binance Pay",
+      pos_credit: "Crédito / Fiado",
+    };
+    const recon = this.computeSessionCashReconciliation(session);
+    const breakdownEntries = Object.entries(session.payment_breakdown || {}).filter(([k]) => k !== "pos_cash_ves_amount");
     const breakdownHtml = breakdownEntries.length > 0
-      ? breakdownEntries.map(([k, v]) => `<li><code>${k}</code>: <strong>$${Number(v).toFixed(2)}</strong></li>`).join("")
+      ? breakdownEntries.map(([k, v]) => {
+          if (k === "pos_cash_ves") {
+            return `<li><strong>${labels[k] || k}:</strong> Bs. ${recon.cashSalesVes.toFixed(2)} <span class="text-muted">(${Number(v).toFixed(2)})</span></li>`;
+          }
+          return `<li><strong>${labels[k] || k}:</strong> ${Number(v).toFixed(2)}</li>`;
+        }).join("")
       : '<li class="text-muted">Sin ventas registradas en este turno</li>';
 
     const { value: formValues } = await Swal.fire({
@@ -726,16 +836,17 @@ export class PosComponent implements OnInit {
             <div><strong>Operador:</strong> ${session.user_name}</div>
             <div><strong>Ventas del turno:</strong> ${session.sales_count} · <strong>Total:</strong> $${Number(session.total_sales_usd).toFixed(2)}</div>
             <div><strong>Fondo inicial:</strong> $${Number(session.opening_cash_usd).toFixed(2)} / Bs. ${Number(session.opening_cash_ves).toFixed(2)}</div>
+            <div class="text-primary"><strong>Efectivo esperado al cierre:</strong> ${recon.expectedCashUsd.toFixed(2)} · Bs. ${recon.expectedCashVes.toFixed(2)} <span class="text-muted">(Inicial + Ventas en Efectivo)</span></div>
             <ul class="mb-0 mt-1 ps-3">${breakdownHtml}</ul>
           </div>
           <div class="row g-2 mb-2">
             <div class="col-6">
               <label class="form-label small fw-semibold mb-1">Efectivo contado (USD)</label>
-              <input id="swal-close-usd" type="number" min="0" step="0.01" class="form-control form-control-sm" value="${Number(session.opening_cash_usd).toFixed(2)}">
+              <input id="swal-close-usd" type="number" min="0" step="0.01" class="form-control form-control-sm" value="${recon.expectedCashUsd.toFixed(2)}">
             </div>
             <div class="col-6">
               <label class="form-label small fw-semibold mb-1">Efectivo contado (Bs.)</label>
-              <input id="swal-close-ves" type="number" min="0" step="0.01" class="form-control form-control-sm" value="${Number(session.opening_cash_ves).toFixed(2)}">
+              <input id="swal-close-ves" type="number" min="0" step="0.01" class="form-control form-control-sm" value="${recon.expectedCashVes.toFixed(2)}">
             </div>
           </div>
           <label class="form-label small fw-semibold mb-1">Observaciones de arqueo (Opcional)</label>
@@ -799,9 +910,25 @@ export class PosComponent implements OnInit {
       pos_credit: "Crédito / Fiado",
     };
 
-    const entries = Object.entries(session.payment_breakdown || {});
+    const recon = this.computeSessionCashReconciliation(session);
+    const reconBadgeHtml = recon.status === "balanced"
+      ? '<span class="badge bg-success">Cuadrado ($0.00)</span>'
+      : recon.status === "shortage"
+        ? `<span class="badge bg-danger">Faltante ($${recon.diffUsd.toFixed(2)})</span>`
+        : `<span class="badge bg-warning text-dark">Sobrante (+$${recon.diffUsd.toFixed(2)})</span>`;
+    const reconBadgeVesHtml = recon.statusVes === "balanced"
+      ? '<span class="badge bg-success">Cuadrado (Bs. 0.00)</span>'
+      : recon.statusVes === "shortage"
+        ? `<span class="badge bg-danger">Faltante (Bs. ${recon.diffVes.toFixed(2)})</span>`
+        : `<span class="badge bg-warning text-dark">Sobrante (+Bs. ${recon.diffVes.toFixed(2)})</span>`;
+    const entries = Object.entries(session.payment_breakdown || {}).filter(([k]) => k !== "pos_cash_ves_amount");
     const breakdownHtml = entries.length > 0
-      ? entries.map(([k, v]) => `<li><strong>${labels[k] || k}:</strong> $${Number(v).toFixed(2)}</li>`).join("")
+      ? entries.map(([k, v]) => {
+          if (k === "pos_cash_ves") {
+            return `<li><strong>${labels[k] || k}:</strong> Bs. ${recon.cashSalesVes.toFixed(2)} <span class="text-muted">(${Number(v).toFixed(2)})</span></li>`;
+          }
+          return `<li><strong>${labels[k] || k}:</strong> ${Number(v).toFixed(2)}</li>`;
+        }).join("")
       : '<li class="text-muted">Sin ventas registradas en este turno</li>';
 
     Swal.fire({
@@ -815,7 +942,10 @@ export class PosComponent implements OnInit {
             <hr class="my-2">
             <div><strong>Fondo Inicial:</strong> $${Number(session.opening_cash_usd).toFixed(2)} · Bs. ${Number(session.opening_cash_ves).toFixed(2)}</div>
             <div><strong>Ventas Realizadas:</strong> ${session.sales_count} · <strong>Total Facturado:</strong> $${Number(session.total_sales_usd).toFixed(2)}</div>
-            <div><strong>Efectivo Contado al Cierre:</strong> $${Number(session.closing_cash_usd ?? 0).toFixed(2)} · Bs. ${Number(session.closing_cash_ves ?? 0).toFixed(2)}</div>
+            <div><strong>Efectivo Esperado al Cierre:</strong> ${recon.expectedCashUsd.toFixed(2)} · Bs. ${recon.expectedCashVes.toFixed(2)}</div>
+            <div><strong>Efectivo Contado al Cierre:</strong> ${Number(session.closing_cash_usd ?? 0).toFixed(2)} · Bs. ${Number(session.closing_cash_ves ?? 0).toFixed(2)}</div>
+            <div class="mt-1"><strong>Resultado del Arqueo (USD):</strong> ${reconBadgeHtml}</div>
+            <div class="mt-1"><strong>Resultado del Arqueo (Bs.):</strong> ${reconBadgeVesHtml}</div>
           </div>
           <div class="mb-2">
             <strong>Desglose por Método de Pago:</strong>

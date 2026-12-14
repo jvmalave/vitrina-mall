@@ -142,4 +142,42 @@ describe('PosComponent (Gherkin: Agrupación POS, Barra Flotante y Drawer de Cob
     component.openCheckoutModal();
     expect(component.isCheckoutModalOpen()).toBe(true);
   });
+
+  it('calcula el efectivo esperado al cierre y detecta faltante o caja cuadrada', () => {
+    const baseSession: any = {
+      opening_cash_usd: 50,
+      opening_cash_ves: 3000,
+      closing_cash_usd: 50,
+      closing_cash_ves: 3000,
+      payment_breakdown: { pos_cash_usd: 5 },
+    };
+
+    const shortage = component.computeSessionCashReconciliation(baseSession);
+    expect(shortage.expectedCashUsd).toBe(55);
+    expect(shortage.diffUsd).toBe(-5);
+    expect(shortage.status).toBe('shortage');
+
+    const balanced = component.computeSessionCashReconciliation({ ...baseSession, closing_cash_usd: 55 });
+    expect(balanced.expectedCashUsd).toBe(55);
+    expect(balanced.diffUsd).toBe(0);
+    expect(balanced.status).toBe('balanced');
+  });
+
+  it('concilia efectivo esperado en Bs. sumando fondo inicial y ventas cobradas en Efectivo (Bs.)', () => {
+    const vesSession: any = {
+      opening_cash_usd: 48,
+      opening_cash_ves: 2000,
+      closing_cash_usd: 48,
+      closing_cash_ves: 6684.8,
+      payment_breakdown: { pos_cash_ves: 5, pos_cash_ves_amount: 4684.8 },
+    };
+
+    const recon = component.computeSessionCashReconciliation(vesSession);
+    expect(recon.expectedCashUsd).toBe(48);
+    expect(recon.status).toBe('balanced');
+    expect(recon.cashSalesVes).toBe(4684.8);
+    expect(recon.expectedCashVes).toBe(6684.8);
+    expect(recon.diffVes).toBe(0);
+    expect(recon.statusVes).toBe('balanced');
+  });
 });

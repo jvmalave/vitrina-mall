@@ -90,6 +90,16 @@ class PosOrderController extends Controller
                 $methodKey = (string) ($validated['payment_method'] ?? 'pos_cash_usd');
                 $breakdown[$methodKey] = round((float) ($breakdown[$methodKey] ?? 0) + $orderTotalUsd, 2);
 
+                if ($methodKey === 'pos_cash_ves') {
+                    $rawVes = $result['grand_total_ves'] ?? ($result['order']['grand_total_ves'] ?? 0);
+                    $orderTotalVes = is_numeric($rawVes)
+                        ? (float) $rawVes
+                        : (float) str_replace(',', '', (string) $rawVes);
+                    if ($orderTotalVes > 0) {
+                        $breakdown['pos_cash_ves_amount'] = round((float) ($breakdown['pos_cash_ves_amount'] ?? 0) + $orderTotalVes, 2);
+                    }
+                }
+
                 DB::table('pos_sessions')
                     ->where('id', $openSession->id)
                     ->update([
