@@ -180,4 +180,24 @@ describe('PosComponent (Gherkin: Agrupación POS, Barra Flotante y Drawer de Cob
     expect(recon.diffVes).toBe(0);
     expect(recon.statusVes).toBe('balanced');
   });
+
+  it('permite dividir un pago de $20 en 3 medios ($10 Efectivo $, $5 Pago Móvil y $5 Efectivo Bs.)', () => {
+    component.bcvRate.set(936.96);
+    // Agregar 2 unidades de $10 = $20 total
+    const simple = component.groupedProducts().find((g) => g.product_id === 'prod-2')!.variants[0];
+    component.addVariantToTicket(simple);
+    component.addVariantToTicket(simple);
+
+    component.selectMixedMethod();
+    component.updateSplitLineUsd(0, 10); // $10 Efectivo ($)
+    component.updateSplitLineUsd(1, 5);  // $5 Pago Móvil
+    component.addSplitPaymentLine();     // $5 Efectivo (Bs.) automático por restante
+
+    expect(component.splitPayments().length).toBe(3);
+    expect(component.splitPaidUsd()).toBe(20);
+    expect(component.splitRemainingUsd()).toBe(0);
+    expect(component.isSplitPaymentReady()).toBe(true);
+    expect(component.splitPayments()[2].method).toBe('pos_cash_ves');
+    expect(component.splitPayments()[2].amount_ves).toBe(4684.8);
+  });
 });

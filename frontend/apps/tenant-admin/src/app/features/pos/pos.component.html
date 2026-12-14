@@ -488,43 +488,88 @@
 
         <!-- Método de Cobro Presencial -->
         <div class="mb-3">
-          <label class="form-label small fw-semibold text-secondary mb-1">Método de Cobro en Tienda</label>
+                  <!-- Cupón de Descuento en Mostrador -->
+        <div class="mb-3">
+          <label class="form-label small text-secondary mb-1">🎟️ Cupón de Descuento (Opcional)</label>
+          @if (appliedCouponCode()) {
+            <div class="d-flex justify-content-between align-items-center bg-success-subtle border border-success-subtle rounded-2 px-2 py-1 small">
+              <span><strong>{{ appliedCouponCode() }}</strong> aplicado (-&#36;{{ couponDiscountUsd() | number:'1.2-2' }})</span>
+              <button type="button" class="btn btn-sm btn-link text-danger p-0 text-decoration-none" (click)="removePosCoupon()">Quitar</button>
+            </div>
+          } @else {
+            @if (eligibleCoupons().length > 0) {
+              <select
+                class="form-select form-select-sm mb-2"
+                [ngModel]="''"
+                (ngModelChange)="selectEligibleCoupon($event)"
+              >
+                <option value="">— Seleccionar cupón aplicable ({{ eligibleCoupons().length }}) —</option>
+                @for (c of eligibleCoupons(); track c.code) {
+                  <option [value]="c.code">{{ c.label }}</option>
+                }
+              </select>
+            }
+            <div class="input-group input-group-sm">
+              <input
+                type="text"
+                class="form-control text-uppercase"
+                placeholder="Ej: BIENVENIDO10"
+                [ngModel]="couponCodeInput()"
+                (ngModelChange)="couponCodeInput.set($event)"
+                (keyup.enter)="applyPosCoupon()"
+              />
+              <button
+                type="button"
+                class="btn btn-outline-dark"
+                [disabled]="!couponCodeInput().trim() || isValidatingCoupon()"
+                (click)="applyPosCoupon()"
+              >
+                {{ isValidatingCoupon() ? '...' : 'Aplicar' }}
+              </button>
+            </div>
+            @if (couponError()) {
+              <div class="text-danger small mt-1">{{ couponError() }}</div>
+            }
+          }
+        </div>
+
+<label class="form-label small fw-semibold text-secondary mb-1">Método de Cobro en Tienda</label>
           <div class="pos-methods-grid">
             <button
               type="button"
               class="pos-method-btn"
               [class.active]="paymentMethod() === 'pos_cash_usd'"
-              (click)="paymentMethod.set('pos_cash_usd')"
+              (click)="selectSingleMethod('pos_cash_usd')"
             >💵 Efectivo ($)</button>
             <button
               type="button"
               class="pos-method-btn"
               [class.active]="paymentMethod() === 'pos_pago_movil'"
-              (click)="paymentMethod.set('pos_pago_movil')"
+              (click)="selectSingleMethod('pos_pago_movil')"
             >📲 Pago Móvil</button>
             <button
               type="button"
               class="pos-method-btn"
               [class.active]="paymentMethod() === 'pos_debit_card'"
-              (click)="paymentMethod.set('pos_debit_card')"
+              (click)="selectSingleMethod('pos_debit_card')"
             >💳 Punto / Biopago</button>
             <button
               type="button"
               class="pos-method-btn"
               [class.active]="paymentMethod() === 'pos_cash_ves'"
-              (click)="paymentMethod.set('pos_cash_ves')"
+              (click)="selectSingleMethod('pos_cash_ves')"
             >🇻🇪 Efectivo (Bs.)</button>
             <button
               type="button"
               class="pos-method-btn"
               [class.active]="paymentMethod() === 'pos_zelle'"
-              (click)="paymentMethod.set('pos_zelle')"
+              (click)="selectSingleMethod('pos_zelle')"
             >🏦 Zelle</button>
             <button
               type="button"
               class="pos-method-btn"
               [class.active]="paymentMethod() === 'pos_binance'"
-              (click)="paymentMethod.set('pos_binance')"
+              (click)="selectSingleMethod('pos_binance')"
             >🟡 Binance Pay</button>
             <button
               type="button"
@@ -540,8 +585,175 @@
                 🔒 Venta a Crédito / Fiado (Desde Plan Crecimiento)
               }
             </button>
+            <button
+              type="button"
+              class="pos-method-btn"
+              style="grid-column: 1 / -1;"
+              [class.active]="paymentMethod() === 'pos_mixed'"
+              (click)="selectMixedMethod()"
+            >🔀 Dividir Pago (Mixto / Multipago)</button>
           </div>
         </div>
+
+        <!-- Panel de Pago Mixto (Multipago Bimoneda) -->
+        @if (paymentMethod() === 'pos_mixed') {
+          <div class="bg-light border rounded-3 p-2 mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="small fw-bold text-dark">🔀 Desglose de Pago Mixto</span>
+              <span
+                class="badge"
+                [ngClass]="splitRemainingUsd() <= 0 ? 'bg-success' : 'bg-warning text-dark'"
+              >
+                @if (splitRemainingUsd() > 0) {
+                  Falta: ${{ splitRemainingUsd() | number:'1.2-2' }}
+                  @if (bcvRate() > 0) {
+                    (Bs. {{ (splitRemainingUsd() * bcvRate()) | number:'1.2-2' }})
+                  }
+                } @else {
+                  ✓ Cubierto (${{ splitPaidUsd() | number:'1.2-2' }})
+                }
+              </span>
+            </div>
+
+            @for (line of splitPayments(); track $index) {
+              <div class="bg-white border rounded-2 p-2 mb-2">
+                <div class="d-flex gap-1 align-items-center mb-2">
+                  <select
+                    class="form-select form-select-sm fw-semibold"
+                    [ngModel]="line.method"
+                    (ngModelChange)="updateSplitLineMethod($index, $event)"
+                  >
+                    <option value="pos_cash_usd">💵 Efectivo ($)</option>
+                    <option value="pos_cash_ves">🇻🇪 Efectivo (Bs.)</option>
+                    <option value="pos_pago_movil">📲 Pago Móvil</option>
+                    <option value="pos_debit_card">💳 Punto / Biopago</option>
+                    <option value="pos_zelle">🏦 Zelle</option>
+                    <option value="pos_binance">🟡 Binance Pay</option>
+                  </select>
+                  @if (splitRemainingUsd() > 0) {
+                    <button
+                      type="button"
+                      class="btn btn-outline-primary btn-sm flex-shrink-0"
+                      title="Asignar saldo restante a esta línea"
+                      (click)="fillSplitLineRemaining($index)"
+                    >
+                      +Restante
+                    </button>
+                  }
+                  @if (splitPayments().length > 2) {
+                    <button
+                      type="button"
+                      class="btn btn-outline-danger btn-sm flex-shrink-0"
+                      (click)="removeSplitPaymentLine($index)"
+                    >✕</button>
+                  }
+                </div>
+
+                <div class="row g-2">
+                  @if (line.method === 'pos_pago_movil' || line.method === 'pos_debit_card' || line.method === 'pos_cash_ves') {
+                    <div class="col-6">
+                      <label class="form-label small fw-semibold text-dark mb-0">Monto Bs.</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="form-control form-control-sm"
+                        [disabled]="bcvRate() <= 0"
+                        [ngModel]="line.amount_ves"
+                        (ngModelChange)="updateSplitLineVes($index, +$event)"
+                      />
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label small text-secondary mb-0">Equiv. USD ($)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="form-control form-control-sm"
+                        [ngModel]="line.amount_usd"
+                        (ngModelChange)="updateSplitLineUsd($index, +$event)"
+                      />
+                    </div>
+                  } @else if (line.method === 'pos_binance') {
+                    <div class="col-6">
+                      <label class="form-label small fw-semibold text-dark mb-0">Monto USDT</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="form-control form-control-sm"
+                        [ngModel]="line.amount_usd"
+                        (ngModelChange)="updateSplitLineUsd($index, +$event)"
+                      />
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label small text-secondary mb-0">Equiv. USD ($)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="form-control form-control-sm bg-light"
+                        readonly
+                        [ngModel]="line.amount_usd"
+                      />
+                    </div>
+                  } @else {
+                    <div class="col-6">
+                      <label class="form-label small fw-semibold text-dark mb-0">Monto USD ($)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="form-control form-control-sm"
+                        [ngModel]="line.amount_usd"
+                        (ngModelChange)="updateSplitLineUsd($index, +$event)"
+                      />
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label small text-secondary mb-0">Equiv. Bs. (BCV)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="form-control form-control-sm"
+                        [disabled]="bcvRate() <= 0"
+                        [ngModel]="line.amount_ves"
+                        (ngModelChange)="updateSplitLineVes($index, +$event)"
+                      />
+                    </div>
+                  }
+                </div>
+
+                @if (line.method === 'pos_pago_movil' || line.method === 'pos_debit_card' || line.method === 'pos_zelle' || line.method === 'pos_binance') {
+                  <div class="mt-2">
+                    <input
+                      type="text"
+                      class="form-control form-control-sm"
+                      placeholder="Nro. de referencia / últimos 4 dígitos (opcional)"
+                      [ngModel]="line.reference"
+                      (ngModelChange)="updateSplitLineReference($index, $event)"
+                    />
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="d-flex justify-content-between align-items-center">
+              <button
+                type="button"
+                class="btn btn-outline-dark btn-sm"
+                (click)="addSplitPaymentLine()"
+              >
+                + Agregar medio de pago
+              </button>
+              @if (splitChangeUsd() > 0) {
+                <span class="small fw-bold text-success">
+                  Vuelto: ${{ splitChangeUsd() | number:'1.2-2' }}
+                </span>
+              }
+            </div>
+          </div>
+        }
 
         <!-- Calculadora de Vuelto o Referencia -->
         @if (paymentMethod() === 'pos_cash_usd' || paymentMethod() === 'pos_cash_ves') {
@@ -657,7 +869,21 @@
               <strong class="text-primary">${{ financedCreditUsd() | number:'1.2-2' }}</strong>
             </div>
           </div>
-        } @else {
+        } @else if (paymentMethod() !== 'pos_mixed') {
+          <div class="mb-2">
+            <label class="form-label small fw-semibold text-secondary mb-1">
+              Monto Recibido
+              ({{ (paymentMethod() === 'pos_pago_movil' || paymentMethod() === 'pos_debit_card') ? 'Bs.' : (paymentMethod() === 'pos_binance' ? 'USDT' : 'USD') }})
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              class="form-control form-control-sm"
+              [ngModel]="paymentReceivedAmount() ?? expectedPaymentReceivedAmount()"
+              (ngModelChange)="paymentReceivedAmount.set(+$event || 0)"
+            />
+          </div>
           <div class="mb-3">
             <label class="form-label small fw-semibold text-secondary mb-1">Nro. Referencia / Registro / Lote *</label>
             <input
@@ -718,6 +944,12 @@
               <span>-${{ effectiveDiscountUsd() | number:'1.2-2' }}</span>
             </div>
           }
+          @if (couponDiscountUsd() > 0) {
+            <div class="d-flex justify-content-between small text-success">
+              <span>Cupón ({{ appliedCouponCode() }}):</span>
+              <span>-${{ couponDiscountUsd() | number:'1.2-2' }}</span>
+            </div>
+          }
           @if (applyTax()) {
             @if (exemptSubtotal() > 0) {
             <div class="d-flex justify-content-between small text-success mb-1">
@@ -760,7 +992,7 @@
         <button
           type="button"
           class="btn-pos-confirm"
-          [disabled]="ticketLines().length === 0 || isSubmitting()"
+          [disabled]="ticketLines().length === 0 || isSubmitting() || (paymentMethod() === 'pos_mixed' && !isSplitPaymentReady())"
           (click)="submitPosSale()"
         >
           @if (isSubmitting()) {

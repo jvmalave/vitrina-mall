@@ -129,6 +129,55 @@ class PosSaleService
             }
 
             // Desglose tributario línea por línea (Base Exenta 0% vs Base Gravada + IVA)
+            $couponId = null;
+            $appliedCouponCode = null;
+            $couponCodeInput = strtoupper(trim((string) ($data['coupon_code'] ?? '')));
+            if ($couponCodeInput !== '') {
+                $rawSubtotalForCoupon = '0.0000';
+                $couponCartItems = [];
+                $nowUtcCheck = Carbon::now('UTC');
+
+                foreach ($preparedLines as $pl) {
+                    $rawSubtotalForCoupon = bcadd($rawSubtotalForCoupon, (string) $pl['line_subtotal'], 4);
+                    $variant = $pl['variant'] ?? null;
+                    $catId = (int) DB::table('products')->where('id', (string) ($pl['product_id'] ?? ''))->value('category_id');
+
+                    $isFlash = (bool) ($pl['is_flash_active'] ?? ($variant?->is_flash_active ?? false));
+                    if (! $isFlash && $variant) {
+                        $hasFlashPrice = isset($variant->flash_price) && (float) $variant->flash_price > 0;
+                        $startsOk = empty($variant->flash_starts_at) || Carbon::parse($variant->flash_starts_at)->lte($nowUtcCheck);
+                        $endsOk = empty($variant->flash_ends_at) || Carbon::parse($variant->flash_ends_at)->gte($nowUtcCheck);
+                        $isFlash = $hasFlashPrice && $startsOk && $endsOk;
+                    }
+
+                    $couponCartItems[] = [
+                        'product_id'      => (string) ($pl['product_id'] ?? ''),
+                        'category_id'     => $catId,
+                        'is_flash_active' => $isFlash,
+                        'line_subtotal'   => (float) ($pl['line_subtotal'] ?? 0),
+                        'subtotal'        => (float) ($pl['line_subtotal'] ?? 0),
+                        'price'           => (float) ($pl['unit_price'] ?? 0),
+                        'quantity'        => (int) ($pl['quantity'] ?? 1),
+                    ];
+                }
+
+                $couponCalc = app(\App\Services\Commerce\CouponCalculationService::class)->evaluateAndCalculate(
+                    code: $couponCodeInput,
+                    subtotal: number_format((float) $rawSubtotalForCoupon, 2, '.', ''),
+                    userId: null,
+                    taxRate: '0.00',
+                    cartItems: $couponCartItems
+                );
+
+                $couponDiscount = number_format((float) ($couponCalc->discountAmount ?? 0), 4, '.', '');
+                $discountInput = bcadd($discountInput, $couponDiscount, 4);
+                $appliedCouponCode = (string) ($couponCalc->appliedCouponCode ?? $couponCodeInput);
+                $couponRow = DB::table('coupons')->where('code', $appliedCouponCode)->first();
+                if ($couponRow) {
+                    $couponId = $couponRow->id;
+                }
+            }
+
             $taxBreakdown = $this->taxResolutionService->calculateBreakdown(
                 lines: $taxInputLines,
                 discountAmount: $discountInput,
@@ -147,6 +196,27 @@ class PosSaleService
             $financedAmountUsd = $grandTotal;
             $initialMethod = (string) ($data['initial_payment_method'] ?? 'pos_cash_usd');
 
+            $isMixedPayment = ($paymentMethod === 'pos_mixed');
+            $splitPayments = is_array($data['payments'] ?? null) ? $data['payments'] : [];
+            if ($isMixedPayment) {
+                if (count($splitPayments) < 2) {
+                    throw ValidationException::withMessages([
+                        'payments' => ['El pago mixto requiere al menos 2 medios de pago.'],
+                    ]);
+                }
+                $paidSumUsd = 0.0;
+                foreach ($splitPayments as $sp) {
+                    $paidSumUsd += (float) ($sp['amount_usd'] ?? 0);
+                }
+                $paidSumUsd = round($paidSumUsd, 2);
+                $expectedTotalUsd = round((float) $grandTotal, 2);
+                if ($paidSumUsd + 0.01 < $expectedTotalUsd) {
+                    throw ValidationException::withMessages([
+                        'payments' => ["El monto abonado (\${$paidSumUsd}) es menor al total de la venta (\${$expectedTotalUsd})."],
+                    ]);
+                }
+            }
+
             if ($isCreditSale) {
                 $rawInitial = number_format((float) ($data['initial_payment_amount'] ?? 0), 4, '.', '');
                 if (bccomp($rawInitial, '0.0000', 4) === -1) {
@@ -163,9 +233,11 @@ class PosSaleService
 
             $nowUtc = Carbon::now('UTC');
             $orderNumber = ($isCreditSale ? 'CRED-' : 'POS-') . date('Ymd') . '-' . strtoupper(Str::random(6));
-            $intentId = $paymentRef !== ''
-                ? 'POS-' . strtoupper($paymentRef)
-                : ($isCreditSale ? 'CRED-' : 'POS-') . strtoupper(Str::random(8));
+            $intentId = $isMixedPayment
+                ? 'MIXED-' . strtoupper(Str::random(8))
+                : ($paymentRef !== ''
+                    ? 'POS-' . strtoupper($paymentRef)
+                    : ($isCreditSale ? 'CRED-' : 'POS-') . strtoupper(Str::random(8)));
 
             /** @var Order $order */
             $order = Order::create([
@@ -183,11 +255,22 @@ class PosSaleService
                 'tax_amount'        => $taxAmount,
                 'grand_total'       => $grandTotal,
                 'currency'          => 'USD',
+                'coupon_id'         => $couponId,
+                'coupon_code'       => $appliedCouponCode,
                 'customer_name'     => $customerName,
                 'customer_email'    => $customerEmail,
                 'customer_phone'    => $customerPhone,
                 'paid_at'           => $isCreditSale ? null : $nowUtc,
             ]);
+
+            if ($couponId !== null) {
+                foreach (['used_count', 'uses_count', 'current_uses', 'times_used', 'usage_count'] as $usageCol) {
+                    if (\Illuminate\Support\Facades\Schema::hasColumn('coupons', $usageCol)) {
+                        DB::table('coupons')->where('id', $couponId)->increment($usageCol);
+                        break;
+                    }
+                }
+            }
 
             foreach ($preparedLines as $idx => $line) {
                 $lineComputed = $taxBreakdown['lines'][$idx];

@@ -210,6 +210,8 @@ class PosSessionController extends Controller
             'closing_cash_usd' => ['nullable', 'numeric', 'min:0'],
             'closing_cash_ves' => ['nullable', 'numeric', 'min:0'],
             'closing_notes' => ['nullable', 'string', 'max:500'],
+            'verified_methods' => ['nullable', 'array'],
+            'verified_methods.*' => ['string', 'max:50'],
         ]);
 
         $session = DB::table('pos_sessions')->where('id', $id)->first();
@@ -225,8 +227,16 @@ class PosSessionController extends Controller
             return response()->json(['message' => 'No tienes permisos para cerrar la caja de otro colaborador.'], 403);
         }
 
+        $breakdown = is_string($session->payment_breakdown)
+            ? (json_decode($session->payment_breakdown, true) ?? [])
+            : (is_array($session->payment_breakdown) ? $session->payment_breakdown : []);
+        if (array_key_exists('verified_methods', $validated)) {
+            $breakdown['_verified_methods'] = array_values(array_unique(array_map('strval', $validated['verified_methods'] ?? [])));
+        }
+
         $now = now('UTC');
         DB::table('pos_sessions')->where('id', $id)->update([
+            'payment_breakdown' => json_encode($breakdown, JSON_UNESCAPED_UNICODE),
             'status' => 'closed',
             'closing_cash_usd' => isset($validated['closing_cash_usd']) ? round((float) $validated['closing_cash_usd'], 2) : null,
             'closing_cash_ves' => isset($validated['closing_cash_ves']) ? round((float) $validated['closing_cash_ves'], 2) : null,

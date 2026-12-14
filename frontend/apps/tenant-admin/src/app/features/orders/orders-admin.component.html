@@ -61,6 +61,7 @@
                     order.payment_method === 'pos_zelle' ? 'POS · Zelle' :
                     order.payment_method === 'pos_binance' ? 'POS · Binance Pay' :
                     order.payment_method === 'pos_credit' ? 'POS · Crédito / Fiado' :
+              order.payment_method === 'pos_mixed' ? 'POS · Pago Mixto' :
                     'Stripe (Pro)'
                   }}
                 </span>

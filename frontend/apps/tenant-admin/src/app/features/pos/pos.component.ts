@@ -59,7 +59,16 @@ export interface PosTicketLine {
   quantity: number;
 }
 
-export type PosPaymentMethod = 'pos_cash_usd' | 'pos_cash_ves' | 'pos_pago_movil' | 'pos_debit_card' | 'pos_zelle' | 'pos_binance' | 'pos_credit';
+export type PosPaymentMethod = 'pos_cash_usd' | 'pos_cash_ves' | 'pos_pago_movil' | 'pos_debit_card' | 'pos_zelle' | 'pos_binance' | 'pos_credit' | 'pos_mixed';
+
+export type PosSinglePaymentMethod = Exclude<PosPaymentMethod, 'pos_credit' | 'pos_mixed'>;
+
+export interface PosSplitPaymentLine {
+  method: PosSinglePaymentMethod;
+  amount_usd: number;
+  amount_ves: number;
+  reference: string;
+}
 
 export interface PosCustomerOption {
   id: string;
@@ -183,6 +192,37 @@ export class PosComponent implements OnInit {
   readonly ticketLines = signal<PosTicketLine[]>([]);
   readonly paymentMethod = signal<PosPaymentMethod>('pos_cash_usd');
   readonly paymentReference = signal<string>('');
+  readonly paymentReceivedAmount = signal<number | null>(null);
+
+  // Cupón de descuento en POS
+  readonly couponCodeInput = signal<string>('');
+  readonly appliedCouponCode = signal<string | null>(null);
+  readonly couponDiscountUsd = signal<number>(0);
+  readonly isValidatingCoupon = signal<boolean>(false);
+  readonly couponError = signal<string | null>(null);
+  readonly eligibleCoupons = signal<Array<{ code: string; discount_amount: number; label: string }>>([]);
+  readonly splitPayments = signal<PosSplitPaymentLine[]>([]);
+
+  readonly splitPaidUsd = computed<number>(() => {
+    return Number(
+      this.splitPayments()
+        .reduce((acc, line) => acc + Math.max(0, Number(line.amount_usd || 0)), 0)
+        .toFixed(2)
+    );
+  });
+
+  readonly splitRemainingUsd = computed<number>(() => {
+    return Math.max(0, Number((this.totalUsd() - this.splitPaidUsd()).toFixed(2)));
+  });
+
+  readonly splitChangeUsd = computed<number>(() => {
+    return Math.max(0, Number((this.splitPaidUsd() - this.totalUsd()).toFixed(2)));
+  });
+
+  readonly isSplitPaymentReady = computed<boolean>(() => {
+    const validLines = this.splitPayments().filter((l) => Number(l.amount_usd || 0) > 0);
+    return validLines.length >= 2 && this.splitPaidUsd() + 0.01 >= this.totalUsd();
+  });
   readonly discountAmount = signal<number>(0);
   readonly applyTax = signal<boolean>(true);
   readonly pricesIncludeTax = signal<boolean>(true);
@@ -305,7 +345,7 @@ export class PosComponent implements OnInit {
 
   readonly taxBreakdown = computed(() => {
     const grossSub = this.subtotalUsd();
-    const disc = this.effectiveDiscountUsd();
+    const disc = Math.min(this.effectiveDiscountUsd() + this.couponDiscountUsd(), grossSub);
     const apply = this.applyTax();
     const includeTax = this.pricesIncludeTax();
 
@@ -455,6 +495,7 @@ export class PosComponent implements OnInit {
 
   openCheckoutModal(): void {
     this.isCheckoutModalOpen.set(true);
+    this.loadEligibleCoupons();
   }
 
   closeCheckoutModal(): void {
@@ -573,6 +614,9 @@ export class PosComponent implements OnInit {
 
   clearTicket(): void {
     this.ticketLines.set([]);
+        this.splitPayments.set([]);
+        this.paymentReceivedAmount.set(null);
+        this.removePosCoupon();
         this.isCheckoutModalOpen.set(false);
     this.discountAmount.set(0);
     this.paymentReference.set('');
@@ -586,8 +630,190 @@ export class PosComponent implements OnInit {
     this.customerEmail.set('');
   }
 
+  readonly expectedPaymentReceivedAmount = computed<number>(() => {
+    const total = this.totalUsd();
+    const m = this.paymentMethod();
+    if (m === 'pos_pago_movil' || m === 'pos_debit_card' || m === 'pos_cash_ves') {
+      return this.bcvRate() > 0 ? Number((total * this.bcvRate()).toFixed(2)) : 0;
+    }
+    return Number(total.toFixed(2));
+  });
+
+  selectSingleMethod(method: PosSinglePaymentMethod): void {
+    this.paymentMethod.set(method);
+    this.paymentReceivedAmount.set(null);
+  }
+
+  private buildCouponCartItems(): Array<Record<string, unknown>> {
+    return this.ticketLines().map((line) => {
+      const unitPrice = this.getUnitEffectivePrice(line.variant);
+      const lineSub = Number((unitPrice * line.quantity).toFixed(2));
+      return {
+        variant_id: line.variant.id,
+        product_id: String((line.variant as any).product_id ?? ''),
+        category_id: Number((line.variant as any).category_id ?? 0),
+        is_flash_active: Boolean((line.variant as any).is_flash_active ?? (line.variant as any).has_active_flash_sale ?? false),
+        line_subtotal: lineSub,
+        subtotal: lineSub,
+        price: unitPrice,
+        quantity: line.quantity,
+      };
+    });
+  }
+
+  loadEligibleCoupons(): void {
+    if (this.subtotalUsd() <= 0) {
+      this.eligibleCoupons.set([]);
+      return;
+    }
+    this.http.post<{ data: Array<{ code: string; discount_amount: number; label: string }> }>(
+      '/api/v1/admin/pos/coupons/eligible',
+      {
+        subtotal: this.subtotalUsd(),
+        items: this.buildCouponCartItems(),
+      },
+      { withCredentials: true }
+    ).subscribe({
+      next: (res) => this.eligibleCoupons.set(Array.isArray(res?.data) ? res.data : []),
+      error: () => this.eligibleCoupons.set([]),
+    });
+  }
+
+  selectEligibleCoupon(code: string): void {
+    if (!code) return;
+    this.couponCodeInput.set(code);
+    this.applyPosCoupon();
+  }
+
+  applyPosCoupon(): void {
+    const code = this.couponCodeInput().trim().toUpperCase();
+    if (!code || this.subtotalUsd() <= 0 || this.isValidatingCoupon()) return;
+    this.isValidatingCoupon.set(true);
+    this.couponError.set(null);
+
+    this.http.post<any>('/api/v1/admin/pos/coupons/validate', {
+      code,
+      subtotal: this.subtotalUsd(),
+      items: this.buildCouponCartItems(),
+    }, { withCredentials: true }).subscribe({
+      next: (res) => {
+        this.isValidatingCoupon.set(false);
+        const data = res?.data || {};
+        this.appliedCouponCode.set(data.applied_coupon_code || code);
+        this.couponDiscountUsd.set(Number(data.discount_amount || 0));
+        this.couponCodeInput.set(data.applied_coupon_code || code);
+      },
+      error: (err) => {
+        this.isValidatingCoupon.set(false);
+        this.appliedCouponCode.set(null);
+        this.couponDiscountUsd.set(0);
+        const msg = err?.error?.errors?.code?.[0]
+          || err?.error?.errors?.plan_limit?.[0]
+          || err?.error?.message
+          || 'Cupón no válido o inactivo.';
+        this.couponError.set(msg);
+      }
+    });
+  }
+
+  removePosCoupon(): void {
+    this.appliedCouponCode.set(null);
+    this.couponDiscountUsd.set(0);
+    this.couponCodeInput.set('');
+    this.couponError.set(null);
+  }
+
+  selectMixedMethod(): void {
+    this.paymentMethod.set('pos_mixed');
+    if (this.splitPayments().length < 2) {
+      const rate = this.bcvRate();
+      const total = this.totalUsd();
+      const firstUsd = total > 0 ? Number((total / 2).toFixed(2)) : 0;
+      const secondUsd = total > 0 ? Number((total - firstUsd).toFixed(2)) : 0;
+      this.splitPayments.set([
+        {
+          method: 'pos_cash_usd',
+          amount_usd: firstUsd,
+          amount_ves: rate > 0 ? Number((firstUsd * rate).toFixed(2)) : 0,
+          reference: '',
+        },
+        {
+          method: 'pos_pago_movil',
+          amount_usd: secondUsd,
+          amount_ves: rate > 0 ? Number((secondUsd * rate).toFixed(2)) : 0,
+          reference: '',
+        },
+      ]);
+    }
+  }
+
+  addSplitPaymentLine(): void {
+    const rem = this.splitRemainingUsd();
+    const rate = this.bcvRate();
+    this.splitPayments.update((lines) => [
+      ...lines,
+      {
+        method: 'pos_cash_ves',
+        amount_usd: rem,
+        amount_ves: rate > 0 ? Number((rem * rate).toFixed(2)) : 0,
+        reference: '',
+      },
+    ]);
+  }
+
+  removeSplitPaymentLine(index: number): void {
+    this.splitPayments.update((lines) => lines.filter((_, i) => i !== index));
+  }
+
+  updateSplitLineMethod(index: number, method: PosSinglePaymentMethod): void {
+    this.splitPayments.update((lines) =>
+      lines.map((l, i) => (i === index ? { ...l, method } : l))
+    );
+  }
+
+  updateSplitLineUsd(index: number, rawUsd: number): void {
+    const usd = Math.max(0, Number(rawUsd || 0));
+    const rate = this.bcvRate();
+    const ves = rate > 0 ? Number((usd * rate).toFixed(2)) : 0;
+    this.splitPayments.update((lines) =>
+      lines.map((l, i) => (i === index ? { ...l, amount_usd: usd, amount_ves: ves } : l))
+    );
+  }
+
+  updateSplitLineVes(index: number, rawVes: number): void {
+    const ves = Math.max(0, Number(rawVes || 0));
+    const rate = this.bcvRate();
+    const usd = rate > 0 ? Number((ves / rate).toFixed(2)) : 0;
+    this.splitPayments.update((lines) =>
+      lines.map((l, i) => (i === index ? { ...l, amount_usd: usd, amount_ves: ves } : l))
+    );
+  }
+
+  updateSplitLineReference(index: number, reference: string): void {
+    this.splitPayments.update((lines) =>
+      lines.map((l, i) => (i === index ? { ...l, reference } : l))
+    );
+  }
+
+  fillSplitLineRemaining(index: number): void {
+    const rem = this.splitRemainingUsd();
+    if (rem <= 0) return;
+    const current = this.splitPayments()[index];
+    if (!current) return;
+    this.updateSplitLineUsd(index, Number((Number(current.amount_usd || 0) + rem).toFixed(2)));
+  }
+
   submitPosSale(): void {
     if (this.ticketLines().length === 0 || this.isSubmitting()) {
+      return;
+    }
+
+    if (this.paymentMethod() === 'pos_mixed' && !this.isSplitPaymentReady()) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Pago Mixto Incompleto',
+        text: 'Agrega al menos 2 medios de pago con montos que cubran el total de la venta.',
+      });
       return;
     }
 
@@ -606,6 +832,20 @@ export class PosComponent implements OnInit {
       initial_payment_amount: this.paymentMethod() === 'pos_credit' ? this.effectiveInitialUsd() : 0,
       initial_payment_method: this.paymentMethod() === 'pos_credit' ? this.initialPaymentMethod() : null,
       payment_reference: this.paymentReference().trim() || null,
+      payment_received_amount: this.paymentMethod() !== 'pos_mixed' && this.paymentMethod() !== 'pos_credit'
+        ? (this.paymentReceivedAmount() ?? this.expectedPaymentReceivedAmount())
+        : null,
+      coupon_code: this.appliedCouponCode() || null,
+      payments: this.paymentMethod() === 'pos_mixed'
+        ? this.splitPayments()
+            .filter((p) => Number(p.amount_usd || 0) > 0)
+            .map((p) => ({
+              method: p.method,
+              amount_usd: Number(Number(p.amount_usd).toFixed(2)),
+              amount_ves: Number(Number(p.amount_ves || 0).toFixed(2)),
+              reference: p.reference.trim() || null,
+            }))
+        : undefined,
       discount_amount: this.effectiveDiscountUsd(),
       apply_tax: this.applyTax(),
       customer_name: this.customerName().trim() || null,
@@ -818,13 +1058,30 @@ export class PosComponent implements OnInit {
       pos_credit: "Crédito / Fiado",
     };
     const recon = this.computeSessionCashReconciliation(session);
-    const breakdownEntries = Object.entries(session.payment_breakdown || {}).filter(([k]) => k !== "pos_cash_ves_amount");
+    const breakdownEntries = Object.entries(session.payment_breakdown || {}).filter(([k]) => !["pos_cash_ves_amount", "pos_pago_movil_ves", "pos_debit_card_ves", "_verified_methods"].includes(k));
     const breakdownHtml = breakdownEntries.length > 0
       ? breakdownEntries.map(([k, v]) => {
+          const isVerifiable = ["pos_zelle", "pos_binance", "pos_pago_movil", "pos_debit_card"].includes(k);
+          const slotHtml = isVerifiable
+            ? `<span class="d-inline-flex justify-content-center align-items-center" style="width:20px;flex-shrink:0;"><input type="checkbox" class="form-check-input m-0 pos-verify-chk" data-method="${k}" title="Marcar como verificado en banco/app" style="cursor:pointer;"></span>`
+            : `<span class="d-inline-flex justify-content-center align-items-center text-secondary" style="width:20px;flex-shrink:0;">•</span>`;
+
+          let textHtml = `<strong>${labels[k] || k}:</strong> $${Number(v).toFixed(2)}`;
           if (k === "pos_cash_ves") {
-            return `<li><strong>${labels[k] || k}:</strong> Bs. ${recon.cashSalesVes.toFixed(2)} <span class="text-muted">(${Number(v).toFixed(2)})</span></li>`;
+            textHtml = `<strong>${labels[k] || k}:</strong> Bs. ${recon.cashSalesVes.toFixed(2)} <span class="text-muted">($${Number(v).toFixed(2)})</span>`;
+          } else if (k === "pos_pago_movil" || k === "pos_debit_card") {
+            const vesKey = k === "pos_pago_movil" ? "pos_pago_movil_ves" : "pos_debit_card_ves";
+            const rawVes = Number((session.payment_breakdown || {})[vesKey] || 0);
+            const finalVes = rawVes > 0 ? rawVes : (this.bcvRate() > 0 ? Number((Number(v) * this.bcvRate()).toFixed(2)) : 0);
+            textHtml = `<strong>${labels[k] || k}:</strong> Bs. ${finalVes.toFixed(2)} <span class="text-muted">($${Number(v).toFixed(2)})</span>`;
+          } else if (k === "pos_binance") {
+            textHtml = `<strong>${labels[k] || k}:</strong> ${Number(v).toFixed(2)} USDT <span class="text-muted">($${Number(v).toFixed(2)})</span>`;
           }
-          return `<li><strong>${labels[k] || k}:</strong> ${Number(v).toFixed(2)}</li>`;
+
+          if (isVerifiable) {
+            return `<li class="d-flex align-items-center gap-2 mb-1"><label class="d-flex align-items-center gap-2 mb-0" style="cursor:pointer;">${slotHtml}<span>${textHtml}</span></label></li>`;
+          }
+          return `<li class="d-flex align-items-center gap-2 mb-1">${slotHtml}<span>${textHtml}</span></li>`;
         }).join("")
       : '<li class="text-muted">Sin ventas registradas en este turno</li>';
 
@@ -836,7 +1093,7 @@ export class PosComponent implements OnInit {
             <div><strong>Operador:</strong> ${session.user_name}</div>
             <div><strong>Ventas del turno:</strong> ${session.sales_count} · <strong>Total:</strong> $${Number(session.total_sales_usd).toFixed(2)}</div>
             <div><strong>Fondo inicial:</strong> $${Number(session.opening_cash_usd).toFixed(2)} / Bs. ${Number(session.opening_cash_ves).toFixed(2)}</div>
-            <div class="text-primary"><strong>Efectivo esperado al cierre:</strong> ${recon.expectedCashUsd.toFixed(2)} · Bs. ${recon.expectedCashVes.toFixed(2)} <span class="text-muted">(Inicial + Ventas en Efectivo)</span></div>
+            <div class="text-primary"><strong>Efectivo esperado al cierre:</strong> $${recon.expectedCashUsd.toFixed(2)} · Bs. ${recon.expectedCashVes.toFixed(2)} <span class="text-muted">(Inicial + Ventas en Efectivo)</span></div>
             <ul class="mb-0 mt-1 ps-3">${breakdownHtml}</ul>
           </div>
           <div class="row g-2 mb-2">
@@ -861,7 +1118,10 @@ export class PosComponent implements OnInit {
         const usd = parseFloat((document.getElementById("swal-close-usd") as HTMLInputElement)?.value || "0") || 0;
         const ves = parseFloat((document.getElementById("swal-close-ves") as HTMLInputElement)?.value || "0") || 0;
         const notes = (document.getElementById("swal-close-notes") as HTMLTextAreaElement)?.value?.trim() || null;
-        return { closing_cash_usd: usd, closing_cash_ves: ves, closing_notes: notes };
+        const verified_methods = Array.from(document.querySelectorAll<HTMLInputElement>(".pos-verify-chk:checked"))
+          .map((el) => el.dataset["method"] || "")
+          .filter(Boolean);
+        return { closing_cash_usd: usd, closing_cash_ves: ves, closing_notes: notes, verified_methods };
       }
     });
 
@@ -921,14 +1181,39 @@ export class PosComponent implements OnInit {
       : recon.statusVes === "shortage"
         ? `<span class="badge bg-danger">Faltante (Bs. ${recon.diffVes.toFixed(2)})</span>`
         : `<span class="badge bg-warning text-dark">Sobrante (+Bs. ${recon.diffVes.toFixed(2)})</span>`;
-    const entries = Object.entries(session.payment_breakdown || {}).filter(([k]) => k !== "pos_cash_ves_amount");
+    const entries = Object.entries(session.payment_breakdown || {}).filter(([k]) => !["pos_cash_ves_amount", "pos_pago_movil_ves", "pos_debit_card_ves"].includes(k));
     const breakdownHtml = entries.length > 0
-      ? entries.map(([k, v]) => {
-          if (k === "pos_cash_ves") {
-            return `<li><strong>${labels[k] || k}:</strong> Bs. ${recon.cashSalesVes.toFixed(2)} <span class="text-muted">(${Number(v).toFixed(2)})</span></li>`;
-          }
-          return `<li><strong>${labels[k] || k}:</strong> ${Number(v).toFixed(2)}</li>`;
-        }).join("")
+      ? entries
+          .filter(([k]) => !["pos_cash_ves_amount", "pos_pago_movil_ves", "pos_debit_card_ves", "_verified_methods"].includes(k))
+          .map(([k, v]) => {
+            const verifiedList: string[] = Array.isArray((session.payment_breakdown as any)?._verified_methods)
+              ? (session.payment_breakdown as any)._verified_methods
+              : [];
+            const isVerifiable = ["pos_zelle", "pos_binance", "pos_pago_movil", "pos_debit_card"].includes(k);
+            const isCashUsdSquared = k === "pos_cash_usd" && Math.abs(Number(session.closing_cash_usd ?? 0) - recon.expectedCashUsd) < 0.01;
+            const isCashVesSquared = k === "pos_cash_ves" && Math.abs(Number(session.closing_cash_ves ?? 0) - recon.expectedCashVes) < 0.01;
+            const badgeHtml = isVerifiable
+              ? (verifiedList.includes(k)
+                  ? ' <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">✓ Verificado</span>'
+                  : ' <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1">⚠ Sin verificar</span>')
+              : ((isCashUsdSquared || isCashVesSquared)
+                  ? ' <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">✓ Verificado</span>'
+                  : "");
+
+            if (k === "pos_cash_ves") {
+              return `<li class="mb-1"><strong>${labels[k] || k}:</strong> Bs. ${recon.cashSalesVes.toFixed(2)} <span class="text-muted">($${Number(v).toFixed(2)})</span>${badgeHtml}</li>`;
+            }
+            if (k === "pos_pago_movil" || k === "pos_debit_card") {
+              const vesKey = k === "pos_pago_movil" ? "pos_pago_movil_ves" : "pos_debit_card_ves";
+              const rawVes = Number((session.payment_breakdown || {})[vesKey] || 0);
+              const finalVes = rawVes > 0 ? rawVes : (this.bcvRate() > 0 ? Number((Number(v) * this.bcvRate()).toFixed(2)) : 0);
+              return `<li class="mb-1"><strong>${labels[k] || k}:</strong> Bs. ${finalVes.toFixed(2)} <span class="text-muted">($${Number(v).toFixed(2)})</span>${badgeHtml}</li>`;
+            }
+            if (k === "pos_binance") {
+              return `<li class="mb-1"><strong>${labels[k] || k}:</strong> ${Number(v).toFixed(2)} USDT <span class="text-muted">($${Number(v).toFixed(2)})</span>${badgeHtml}</li>`;
+            }
+            return `<li class="mb-1"><strong>${labels[k] || k}:</strong> $${Number(v).toFixed(2)}${badgeHtml}</li>`;
+          }).join("")
       : '<li class="text-muted">Sin ventas registradas en este turno</li>';
 
     Swal.fire({
@@ -942,8 +1227,8 @@ export class PosComponent implements OnInit {
             <hr class="my-2">
             <div><strong>Fondo Inicial:</strong> $${Number(session.opening_cash_usd).toFixed(2)} · Bs. ${Number(session.opening_cash_ves).toFixed(2)}</div>
             <div><strong>Ventas Realizadas:</strong> ${session.sales_count} · <strong>Total Facturado:</strong> $${Number(session.total_sales_usd).toFixed(2)}</div>
-            <div><strong>Efectivo Esperado al Cierre:</strong> ${recon.expectedCashUsd.toFixed(2)} · Bs. ${recon.expectedCashVes.toFixed(2)}</div>
-            <div><strong>Efectivo Contado al Cierre:</strong> ${Number(session.closing_cash_usd ?? 0).toFixed(2)} · Bs. ${Number(session.closing_cash_ves ?? 0).toFixed(2)}</div>
+            <div><strong>Efectivo Esperado al Cierre:</strong> $${recon.expectedCashUsd.toFixed(2)} · Bs. ${recon.expectedCashVes.toFixed(2)}</div>
+            <div><strong>Efectivo Contado al Cierre:</strong> $${Number(session.closing_cash_usd ?? 0).toFixed(2)} · Bs. ${Number(session.closing_cash_ves ?? 0).toFixed(2)}</div>
             <div class="mt-1"><strong>Resultado del Arqueo (USD):</strong> ${reconBadgeHtml}</div>
             <div class="mt-1"><strong>Resultado del Arqueo (Bs.):</strong> ${reconBadgeVesHtml}</div>
           </div>
