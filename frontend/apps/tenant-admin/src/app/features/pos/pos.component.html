@@ -58,7 +58,7 @@
           <div class="d-flex flex-wrap align-items-center gap-2 small">
             <strong>💼 Sin caja abierta en tu sesión</strong>
             <span class="badge bg-secondary-subtle text-dark border">
-              {{ posPolicy().mode === 'multi_session' ? ('Multi-sesión: ' + openPosSessions().length + ' / ' + posPolicy().max_open_sessions + ' cajas activas') : 'Modo 1 Caja (Plan ' + posPolicy().plan_name + ')' }}
+              {{ posPolicy().mode === 'multi_session' ? ('Multi-sesión: ' + openPosSessions().length + ' / ' + posPolicy().max_open_sessions + ' cajas activas') : 'Modo 1 Caja (' + posPolicy().plan_name + ')' }}
             </span>
           </div>
           @if (canOperatePos()) {

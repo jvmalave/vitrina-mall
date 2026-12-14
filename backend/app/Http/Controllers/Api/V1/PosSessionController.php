@@ -97,6 +97,9 @@ class PosSessionController extends Controller
             'opening_cash_usd' => ['nullable', 'numeric', 'min:0'],
             'opening_cash_ves' => ['nullable', 'numeric', 'min:0'],
             'force_takeover' => ['nullable', 'boolean'],
+            'takeover_closing_cash_usd' => ['nullable', 'numeric', 'min:0'],
+            'takeover_closing_cash_ves' => ['nullable', 'numeric', 'min:0'],
+            'takeover_closing_notes' => ['nullable', 'string', 'max:500'],
             'operator_password' => ['required', 'string'],
         ]);
 
@@ -149,14 +152,27 @@ class PosSessionController extends Controller
                 ], 403);
             }
 
+            $takeoverNotes = trim((string) ($validated['takeover_closing_notes'] ?? ''));
+            $baseNote = "Cerrada por relevo de caja (Modo 1 Caja) por {$userName}.";
+            $finalNote = $takeoverNotes !== '' ? "{$baseNote} Obs: {$takeoverNotes}" : $baseNote;
+
+            $updatePayload = [
+                'status' => 'closed',
+                'closed_at' => now('UTC'),
+                'closing_notes' => $finalNote,
+                'updated_at' => now('UTC'),
+            ];
+
+            if (array_key_exists('takeover_closing_cash_usd', $validated) && $validated['takeover_closing_cash_usd'] !== null) {
+                $updatePayload['closing_cash_usd'] = round((float) $validated['takeover_closing_cash_usd'], 2);
+            }
+            if (array_key_exists('takeover_closing_cash_ves', $validated) && $validated['takeover_closing_cash_ves'] !== null) {
+                $updatePayload['closing_cash_ves'] = round((float) $validated['takeover_closing_cash_ves'], 2);
+            }
+
             DB::table('pos_sessions')
                 ->where('status', 'open')
-                ->update([
-                    'status' => 'closed',
-                    'closed_at' => now('UTC'),
-                    'closing_notes' => "Cerrada automáticamente por relevo de caja (modo 1 Caja) por {$userName}.",
-                    'updated_at' => now('UTC'),
-                ]);
+                ->update($updatePayload);
         } else {
             $guard->assertCanOpenPosSession($userId);
         }
