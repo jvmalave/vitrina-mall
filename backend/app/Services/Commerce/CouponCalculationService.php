@@ -166,6 +166,29 @@ class CouponCalculationService
         }
 
         $allowedCategoryIds = $coupon->categories->pluck('id')->map(fn ($id) => (int) $id)->toArray();
+
+        // Incluir subcategorías descendientes cuando el cupón apunta a una categoría padre
+        if ($coupon->scope === 'CATEGORIES' && !empty($allowedCategoryIds) && \Illuminate\Support\Facades\Schema::hasColumn('categories', 'parent_id')) {
+            $allCategories = DB::table('categories')->select('id', 'parent_id')->get();
+            $childrenByParent = [];
+            foreach ($allCategories as $cat) {
+                if ($cat->parent_id !== null) {
+                    $childrenByParent[(int) $cat->parent_id][] = (int) $cat->id;
+                }
+            }
+            $queue = $allowedCategoryIds;
+            $expanded = array_flip($allowedCategoryIds);
+            while (!empty($queue)) {
+                $current = array_shift($queue);
+                foreach ($childrenByParent[$current] ?? [] as $childId) {
+                    if (!isset($expanded[$childId])) {
+                        $expanded[$childId] = true;
+                        $queue[] = $childId;
+                    }
+                }
+            }
+            $allowedCategoryIds = array_map('intval', array_keys($expanded));
+        }
         $allowedProductIds = $coupon->products->pluck('id')->map(fn ($id) => (string) $id)->toArray();
 
         $eligibleAccumulator = '0.00';

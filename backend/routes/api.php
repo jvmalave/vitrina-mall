@@ -153,6 +153,10 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
 
         // Dashboard local de operaciones y alertas de stock bajo (US-E05-03)
         // Punto de Venta Rápido de Mostrador (POS Presencial)
+        Route::post('admin/pos/coupons/eligible', [\App\Http\Controllers\Api\V1\PosOrderController::class, 'eligibleCoupons'])
+            ->name('admin.pos.coupons.eligible');
+        Route::post('admin/pos/coupons/validate', [\App\Http\Controllers\Api\V1\PosOrderController::class, 'validateCoupon'])
+            ->name('admin.pos.coupons.validate');
         Route::post('admin/pos/orders', [\App\Http\Controllers\Api\V1\PosOrderController::class, 'store'])
             ->name('admin.pos.orders.store');
         Route::get('admin/pos/sessions/current', [\App\Http\Controllers\Api\V1\PosSessionController::class, 'current'])
