@@ -259,12 +259,12 @@ class PosSaleService
             }
 
             $nowUtc = Carbon::now('UTC');
-            $orderNumber = ($isCreditSale ? 'CRED-' : 'POS-') . date('Ymd') . '-' . strtoupper(Str::random(6));
+            $orderNumber = ($isCreditSale ? 'CR-' : 'PO-') . date('Ymd') . '-' . strtoupper(Str::random(6));
             $intentId = $isMixedPayment
                 ? 'MIXED-' . strtoupper(Str::random(8))
                 : ($paymentRef !== ''
-                    ? 'POS-' . strtoupper($paymentRef)
-                    : ($isCreditSale ? 'CRED-' : 'POS-') . strtoupper(Str::random(8)));
+                    ? 'PO-' . strtoupper($paymentRef)
+                    : ($isCreditSale ? 'CR-' : 'PO-') . strtoupper(Str::random(8)));
 
             $recordedPayments = [];
             if ($isMixedPayment) {
@@ -325,6 +325,9 @@ class PosSaleService
                 ];
             }
 
+            $bcvSvc = app(\App\Services\Tenant\BcvExchangeRateService::class);
+            $bcvSaleRate = (string) ($bcvSvc->getCurrentRate()['rate_ves'] ?? '1.0000');
+
             /** @var Order $order */
             $order = Order::create([
                 'billing_address'   => ['pos_payment_details' => $posPaymentDetails],
@@ -340,7 +343,12 @@ class PosSaleService
                 'taxable_subtotal'  => $taxableSubtotal,
                 'discount_amount'   => $discountAmount,
                 'tax_amount'        => $taxAmount,
-                'grand_total'       => $grandTotal,
+                'grand_total'          => $grandTotal,
+                'bcv_rate_at_sale'     => $bcvSaleRate,
+                'exempt_subtotal_ves'  => $bcvSvc->convertUsdToVes((string) $exemptSubtotal, $bcvSaleRate, 2),
+                'taxable_subtotal_ves' => $bcvSvc->convertUsdToVes((string) $taxableSubtotal, $bcvSaleRate, 2),
+                'tax_amount_ves'       => $bcvSvc->convertUsdToVes((string) $taxAmount, $bcvSaleRate, 2),
+                'grand_total_ves'      => $bcvSvc->convertUsdToVes((string) $grandTotal, $bcvSaleRate, 2),
                 'currency'          => 'USD',
                 'coupon_id'         => $couponId,
                 'coupon_code'       => $appliedCouponCode,

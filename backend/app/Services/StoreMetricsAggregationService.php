@@ -45,7 +45,9 @@ final class StoreMetricsAggregationService
                 COALESCE(SUM(grand_total), 0) as total_sales,
                 COALESCE(SUM(COALESCE(tax_amount, 0)), 0) as total_tax,
                 COUNT(*) FILTER (WHERE LOWER(status) = 'credit_pending' OR LOWER(payment_method) = 'pos_credit') as credit_count,
-                COALESCE(SUM(grand_total) FILTER (WHERE LOWER(status) = 'credit_pending' OR LOWER(payment_method) = 'pos_credit'), 0) as credit_sales
+                COALESCE(SUM(grand_total) FILTER (WHERE LOWER(status) = 'credit_pending' OR LOWER(payment_method) = 'pos_credit'), 0) as credit_sales,
+                COALESCE(SUM(grand_total_ves), 0) as total_sales_ves_frozen,
+                COUNT(*) FILTER (WHERE grand_total_ves IS NOT NULL) as frozen_ves_count
             ")
             ->first();
 
@@ -193,7 +195,9 @@ final class StoreMetricsAggregationService
 
         // 5. Tasa Oficial BCV y Cartera en Crédito
         $bcvInfo = $this->bcvRateService->getCurrentRate();
-        $totalSalesVes = $this->bcvRateService->convertUsdToVes($totalSales, $bcvInfo['rate_ves'], 2);
+        $totalSalesVes = ((int) ($salesStats->frozen_ves_count ?? 0) > 0 && (int) ($salesStats->frozen_ves_count ?? 0) === $paidCount)
+            ? bcadd((string) ($salesStats->total_sales_ves_frozen ?? '0'), '0', 2)
+            : $this->bcvRateService->convertUsdToVes($totalSales, $bcvInfo['rate_ves'], 2);
 
         $accountsReceivableUsd = '0.0000';
         $debtorsCount = 0;
@@ -512,8 +516,12 @@ final class StoreMetricsAggregationService
         $exemptTotal = '0.0000';
         $taxableTotal = '0.0000';
         $taxTotal = '0.0000';
+        $exemptTotalVes = '0.00';
+        $taxableTotalVes = '0.00';
+        $taxTotalVes = '0.00';
         $cashTaxTotal = '0.0000';
         $creditTaxTotal = '0.0000';
+        $salesLedger = [];
 
         foreach ($orders as $o) {
             $oTax = bcadd((string) ($o->tax_amount ?? '0'), '0', 4);
@@ -534,12 +542,47 @@ final class StoreMetricsAggregationService
             $taxableTotal = bcadd($taxableTotal, $oTaxable, 4);
             $taxTotal = bcadd($taxTotal, $oTax, 4);
 
+            // Inmutabilidad en Bs.: usar montos congelados al facturar; fallback a tasa actual solo para órdenes legacy
+            $oExemptVes = isset($o->exempt_subtotal_ves) && $o->exempt_subtotal_ves !== null
+                ? bcadd((string) $o->exempt_subtotal_ves, '0', 2)
+                : $this->bcvRateService->convertUsdToVes($oExempt, $bcvRateVes, 2);
+            $oTaxableVes = isset($o->taxable_subtotal_ves) && $o->taxable_subtotal_ves !== null
+                ? bcadd((string) $o->taxable_subtotal_ves, '0', 2)
+                : $this->bcvRateService->convertUsdToVes($oTaxable, $bcvRateVes, 2);
+            $oTaxVes = isset($o->tax_amount_ves) && $o->tax_amount_ves !== null
+                ? bcadd((string) $o->tax_amount_ves, '0', 2)
+                : $this->bcvRateService->convertUsdToVes($oTax, $bcvRateVes, 2);
+
+            $exemptTotalVes = bcadd($exemptTotalVes, $oExemptVes, 2);
+            $taxableTotalVes = bcadd($taxableTotalVes, $oTaxableVes, 2);
+            $taxTotalVes = bcadd($taxTotalVes, $oTaxVes, 2);
+
             $isCredit = (strtolower((string) $o->status) === 'credit_pending' || strtolower((string) $o->payment_method) === 'pos_credit');
             if ($isCredit) {
                 $creditTaxTotal = bcadd($creditTaxTotal, $oTax, 4);
             } else {
                 $cashTaxTotal = bcadd($cashTaxTotal, $oTax, 4);
             }
+
+            $oGrandVes = isset($o->grand_total_ves) && $o->grand_total_ves !== null
+                ? bcadd((string) $o->grand_total_ves, '0', 2)
+                : $this->bcvRateService->convertUsdToVes((string) $o->grand_total, $bcvRateVes, 2);
+
+            $salesLedger[] = [
+                'order_number' => (string) ($o->order_number ?? $o->id),
+                'date'         => Carbon::parse($o->created_at)->setTimezone('America/Caracas')->format('Y-m-d H:i'),
+                'customer'     => (string) ($o->customer_name ?? 'Cliente Contado'),
+                'modality'     => $isCredit ? 'Crédito' : 'Contado',
+                'bcv_rate'     => isset($o->bcv_rate_at_sale) && (float) $o->bcv_rate_at_sale > 0
+                    ? number_format((float) $o->bcv_rate_at_sale, 4, '.', '')
+                    : $bcvRateVes,
+                'exempt_ves'   => $oExemptVes,
+                'taxable_ves'  => $oTaxableVes,
+                'tax_ves'      => $oTaxVes,
+                'total_ves'    => $oGrandVes,
+                'total_usd'    => bcadd((string) $o->grand_total, '0', 2),
+                'tax_usd'      => bcadd($oTax, '0', 2),
+            ];
         }
 
         // Desglose por alícuota desde order_items
@@ -568,7 +611,7 @@ final class StoreMetricsAggregationService
                     'label'       => $rateVal <= 0 ? 'Exento / Exonerado (0% E)' : "Alícuota {$rateVal}%",
                     'base_usd'    => $baseUsd,
                     'tax_usd'     => $taxUsd,
-                    'tax_ves'     => $this->bcvRateService->convertUsdToVes($taxUsd, $bcvRateVes, 2),
+                    'tax_ves'     => $rateVal <= 0 ? '0.00' : (count($rateRows) <= 2 ? $taxTotalVes : $this->bcvRateService->convertUsdToVes($taxUsd, $bcvRateVes, 2)),
                     'items_count' => (int) $r->items_count,
                 ];
             }
@@ -576,16 +619,97 @@ final class StoreMetricsAggregationService
 
         $taxTotalFmt = bcadd($taxTotal, '0', 2);
 
+        // Crédito Fiscal (IVA pagado a proveedores en Abastecimiento en el período)
+        $creditFiscalUsd = '0.00';
+        $creditFiscalVes = '0.00';
+        $creditFiscalCount = 0;
+        $purchasesLedger = [];
+
+        if (Schema::hasTable('purchase_orders')) {
+            $poQ = DB::table('purchase_orders as po')
+                ->leftJoin('suppliers as s', 's.id', '=', 'po.supplier_id')
+                ->whereIn('po.status', ['received', 'partially_received'])
+                ->select([
+                    'po.*',
+                    's.business_name as supplier_name',
+                    's.tax_id as supplier_tax_id',
+                ])
+                ->orderByDesc('po.received_at');
+
+            if ($startUtc !== null && $endUtc !== null) {
+                $poQ->whereBetween('po.received_at', [$startUtc, $endUtc]);
+            }
+
+            $poRows = $poQ->get();
+            foreach ($poRows as $po) {
+                $poTaxUsd = bcadd((string) ($po->tax_amount ?? '0'), '0', 2);
+                if (bccomp($poTaxUsd, '0.00', 2) <= 0 && (! isset($po->tax_amount_ves) || (float) $po->tax_amount_ves <= 0)) {
+                    continue;
+                }
+                $creditFiscalCount++;
+                $creditFiscalUsd = bcadd($creditFiscalUsd, $poTaxUsd, 2);
+
+                $poRate = (float) ($po->bcv_rate ?? 0) > 1
+                    ? number_format((float) $po->bcv_rate, 4, '.', '')
+                    : $bcvRateVes;
+
+                $poSubtotalUsd = bcadd((string) ($po->subtotal ?? '0'), '0', 2);
+                $poTotalUsd = bcadd((string) ($po->total_amount ?? '0'), '0', 2);
+
+                $poSubtotalVes = isset($po->subtotal_ves) && (float) $po->subtotal_ves > 0
+                    ? bcadd((string) $po->subtotal_ves, '0', 2)
+                    : $this->bcvRateService->convertUsdToVes($poSubtotalUsd, $poRate, 2);
+
+                $poTaxVes = isset($po->tax_amount_ves) && (float) $po->tax_amount_ves > 0
+                    ? bcadd((string) $po->tax_amount_ves, '0', 2)
+                    : $this->bcvRateService->convertUsdToVes($poTaxUsd, $poRate, 2);
+
+                $poTotalVes = isset($po->total_amount_ves) && (float) $po->total_amount_ves > 0
+                    ? bcadd((string) $po->total_amount_ves, '0', 2)
+                    : bcadd($poSubtotalVes, $poTaxVes, 2);
+
+                $creditFiscalVes = bcadd($creditFiscalVes, $poTaxVes, 2);
+
+                $purchasesLedger[] = [
+                    'order_number'   => (string) $po->order_number,
+                    'invoice_number' => (string) ($po->supplier_invoice_number ?? 'S/N'),
+                    'control_number' => (string) ($po->supplier_control_number ?? '—'),
+                    'invoice_date'   => (string) ($po->invoice_date ?? ($po->received_at ? Carbon::parse($po->received_at)->setTimezone('America/Caracas')->toDateString() : '—')),
+                    'supplier_name'  => (string) ($po->supplier_name ?? 'Proveedor'),
+                    'supplier_rif'   => (string) ($po->supplier_tax_id ?? '—'),
+                    'bcv_rate'       => $poRate,
+                    'subtotal_ves'   => $poSubtotalVes,
+                    'tax_ves'        => $poTaxVes,
+                    'total_ves'      => $poTotalVes,
+                    'tax_usd'        => $poTaxUsd,
+                    'total_usd'      => $poTotalUsd,
+                ];
+            }
+        }
+
+        // Balance SENIAT: Débito Fiscal (Bs. congelados) - Crédito Fiscal (Bs. compras)
+        $netVatPayableVes = bcsub($taxTotalVes, $creditFiscalVes, 2);
+        $netVatPayableUsd = bcsub($taxTotalFmt, $creditFiscalUsd, 2);
+        $isCreditSurplus = bccomp($netVatPayableVes, '0.00', 2) === -1;
+
         return [
-            'exempt_sales_usd'  => bcadd($exemptTotal, '0', 2),
-            'exempt_sales_ves'  => $this->bcvRateService->convertUsdToVes(bcadd($exemptTotal, '0', 2), $bcvRateVes, 2),
-            'taxable_base_usd'  => bcadd($taxableTotal, '0', 2),
-            'taxable_base_ves'  => $this->bcvRateService->convertUsdToVes(bcadd($taxableTotal, '0', 2), $bcvRateVes, 2),
-            'total_tax_usd'     => $taxTotalFmt,
-            'total_tax_ves'     => $this->bcvRateService->convertUsdToVes($taxTotalFmt, $bcvRateVes, 2),
-            'cash_tax_usd'      => bcadd($cashTaxTotal, '0', 2),
-            'credit_tax_usd'    => bcadd($creditTaxTotal, '0', 2),
-            'by_rate'           => $rateBreakdown,
+            'exempt_sales_usd'             => bcadd($exemptTotal, '0', 2),
+            'exempt_sales_ves'             => $exemptTotalVes,
+            'taxable_base_usd'             => bcadd($taxableTotal, '0', 2),
+            'taxable_base_ves'             => $taxableTotalVes,
+            'total_tax_usd'                => $taxTotalFmt,
+            'total_tax_ves'                => $taxTotalVes,
+            'cash_tax_usd'                 => bcadd($cashTaxTotal, '0', 2),
+            'credit_tax_usd'               => bcadd($creditTaxTotal, '0', 2),
+            'credit_fiscal_usd'            => $creditFiscalUsd,
+            'credit_fiscal_ves'            => $creditFiscalVes,
+            'credit_fiscal_invoices_count' => $creditFiscalCount,
+            'net_vat_payable_ves'          => $netVatPayableVes,
+            'net_vat_payable_usd'          => $netVatPayableUsd,
+            'is_credit_surplus'            => $isCreditSurplus,
+            'by_rate'                      => $rateBreakdown,
+            'sales_ledger'                 => array_reverse($salesLedger),
+            'purchases_ledger'             => $purchasesLedger,
         ];
     }
 }

@@ -29,6 +29,123 @@ export class DashboardComponent implements OnInit {
 
   // Modales bajo demanda para mantener el Dashboard compacto y ejecutivo
   readonly showActivityModal = signal<boolean>(false);
+  readonly activitySearchQuery = signal<string>('');
+  readonly activityTypeFilter = signal<'all' | 'cash_sale' | 'credit_sale' | 'credit_payment'>('all');
+  readonly activityPage = signal<number>(1);
+  readonly activityPageSize = 7;
+
+  readonly filteredActivityLog = computed(() => {
+    const rows = this.summarySignal()?.activity_log || [];
+    const type = this.activityTypeFilter();
+    const q = this.activitySearchQuery().trim().toLowerCase();
+
+    return rows.filter((act) => {
+      if (type !== 'all' && act.type_code !== type) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      return (
+        (act.reference || '').toLowerCase().includes(q) ||
+        (act.customer_name || '').toLowerCase().includes(q) ||
+        (act.detail || '').toLowerCase().includes(q) ||
+        (act.payment_method || '').toLowerCase().includes(q) ||
+        (act.date_formatted || '').toLowerCase().includes(q) ||
+        (act.type_label || '').toLowerCase().includes(q)
+      );
+    });
+  });
+
+  readonly activityTotalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filteredActivityLog().length / this.activityPageSize))
+  );
+
+  readonly paginatedActivityLog = computed(() => {
+    const start = (this.activityPage() - 1) * this.activityPageSize;
+    return this.filteredActivityLog().slice(start, start + this.activityPageSize);
+  });
+
+  openActivityModal(): void {
+    this.activitySearchQuery.set('');
+    this.activityTypeFilter.set('all');
+    this.activityPage.set(1);
+    this.showActivityModal.set(true);
+  }
+
+  onActivitySearchChange(value: string): void {
+    this.activitySearchQuery.set(value);
+    this.activityPage.set(1);
+  }
+
+  setActivityTypeFilter(type: 'all' | 'cash_sale' | 'credit_sale' | 'credit_payment'): void {
+    this.activityTypeFilter.set(type);
+    this.activityPage.set(1);
+  }
+  readonly showFiscalLedgerModal = signal<boolean>(false);
+  readonly fiscalLedgerTab = signal<'sales' | 'purchases'>('sales');
+  readonly fiscalSearchQuery = signal<string>('');
+  readonly fiscalPage = signal<number>(1);
+  readonly fiscalPageSize = 8;
+
+  readonly filteredSalesLedger = computed(() => {
+    const rows = this.summarySignal()?.tax_summary?.sales_ledger || [];
+    const q = this.fiscalSearchQuery().trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) =>
+      r.order_number.toLowerCase().includes(q) ||
+      r.customer.toLowerCase().includes(q) ||
+      r.modality.toLowerCase().includes(q) ||
+      r.date.toLowerCase().includes(q)
+    );
+  });
+
+  readonly filteredPurchasesLedger = computed(() => {
+    const rows = this.summarySignal()?.tax_summary?.purchases_ledger || [];
+    const q = this.fiscalSearchQuery().trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((p) =>
+      p.invoice_number.toLowerCase().includes(q) ||
+      p.control_number.toLowerCase().includes(q) ||
+      p.order_number.toLowerCase().includes(q) ||
+      p.supplier_name.toLowerCase().includes(q) ||
+      p.supplier_rif.toLowerCase().includes(q)
+    );
+  });
+
+  readonly fiscalTotalPages = computed(() => {
+    const total = this.fiscalLedgerTab() === 'sales'
+      ? this.filteredSalesLedger().length
+      : this.filteredPurchasesLedger().length;
+    return Math.max(1, Math.ceil(total / this.fiscalPageSize));
+  });
+
+  readonly paginatedSalesLedger = computed(() => {
+    const start = (this.fiscalPage() - 1) * this.fiscalPageSize;
+    return this.filteredSalesLedger().slice(start, start + this.fiscalPageSize);
+  });
+
+  readonly paginatedPurchasesLedger = computed(() => {
+    const start = (this.fiscalPage() - 1) * this.fiscalPageSize;
+    return this.filteredPurchasesLedger().slice(start, start + this.fiscalPageSize);
+  });
+
+  openFiscalLedger(tab: 'sales' | 'purchases' = 'sales'): void {
+    this.fiscalLedgerTab.set(tab);
+    this.fiscalSearchQuery.set('');
+    this.fiscalPage.set(1);
+    this.showFiscalLedgerModal.set(true);
+  }
+
+  switchFiscalTab(tab: 'sales' | 'purchases'): void {
+    this.fiscalLedgerTab.set(tab);
+    this.fiscalPage.set(1);
+  }
+
+  onFiscalSearchChange(value: string): void {
+    this.fiscalSearchQuery.set(value);
+    this.fiscalPage.set(1);
+  }
   readonly showStockAlertsModal = signal<boolean>(false);
 
   // Filtros Temporales
