@@ -164,7 +164,7 @@
                 <div class="d-flex justify-content-between align-items-center mb-1">
                   <span class="text-muted small">Método:</span>
                   <span class="badge border bg-white text-dark">
-                    {{ selectedOrderDetail()?.payment_method === 'pago_movil' ? 'Pago Móvil (Single)' : (selectedOrderDetail()?.payment_method === 'pos_credit' ? 'Crédito / Fiado POS' : (selectedOrderDetail()?.payment_method?.startsWith('pos_') ? 'Mostrador POS' : 'Stripe (Pro)')) }}
+                    {{ selectedOrderDetail()?.payment_method === 'pago_movil' ? 'Pago Móvil (Single)' : (selectedOrderDetail()?.payment_method === 'pos_credit' ? 'Crédito / Fiado POS' : (selectedOrderDetail()?.payment_method === 'pos_mixed' ? 'POS · Pago Mixto' : (selectedOrderDetail()?.payment_method === 'pos_pago_movil' ? 'POS · Pago Móvil' : (selectedOrderDetail()?.payment_method === 'pos_zelle' ? 'POS · Zelle' : (selectedOrderDetail()?.payment_method === 'pos_binance' ? 'POS · Binance Pay' : (selectedOrderDetail()?.payment_method === 'pos_debit_card' ? 'POS · Punto / Biopago' : (selectedOrderDetail()?.payment_method === 'pos_cash_ves' ? 'POS · Efectivo (Bs.)' : (selectedOrderDetail()?.payment_method === 'pos_cash_usd' ? 'POS · Efectivo ($)' : 'Stripe (Pro)')))))))) }}
                   </span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center mb-1">
@@ -190,7 +190,111 @@
           </div>
 
           <!-- Artículos -->
-          <h6 class="fw-bold mb-2 text-dark small text-uppercase">Artículos Solicitados</h6>
+                    <!-- Desglose de Pagos (POS / Mixto / Referencias) -->
+          @if (selectedOrderDetail()?.payment_breakdown?.length) {
+            <div class="mb-4">
+              <h6 class="fw-bold mb-2 text-dark small text-uppercase">Desglose de Pagos</h6>
+              <div class="table-responsive border rounded-3">
+                <table class="table table-sm mb-0 align-middle small" style="table-layout: fixed; width: 100%;">
+                  <thead class="table-light text-secondary text-uppercase" style="font-size: 0.72rem;">
+                    <tr>
+                      <th class="ps-3 py-2" style="width: 38%;">Medio de Pago</th>
+                      <th class="text-end pe-4 py-2" style="width: 37%;">Monto</th>
+                      <th class="ps-3 pe-3 py-2" style="width: 25%;">Referencia / Lote</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (p of selectedOrderDetail()?.payment_breakdown; track $index) {
+                      <tr>
+                        <td class="ps-3 py-2 fw-semibold text-dark">
+                          {{ p.label }}
+                          @if (p.is_initial) {
+                            <span class="badge bg-info-subtle text-info-emphasis ms-1">Inicial</span>
+                          }
+                        </td>
+                        <td class="text-end pe-4 py-2 font-monospace text-nowrap">
+                          @if ((p.method === 'pos_pago_movil' || p.method === 'pos_debit_card' || p.method === 'pos_cash_ves') && p.amount_ves > 0) {
+                            <strong class="text-dark">Bs. {{ p.amount_ves | number:'1.2-2' }}</strong>
+                            <span class="text-muted ms-1">(${{ p.amount_usd | number:'1.2-2' }})</span>
+                          } @else if (p.method === 'pos_binance') {
+                            <strong class="text-dark">{{ p.amount_usd | number:'1.2-2' }} USDT</strong>
+                            <span class="text-muted ms-1">(${{ p.amount_usd | number:'1.2-2' }})</span>
+                          } @else {
+                            <strong class="text-dark">${{ p.amount_usd | number:'1.2-2' }}</strong>
+                          }
+                        </td>
+                        <td class="ps-3 pe-3 py-2 font-monospace text-muted text-truncate">
+                          {{ p.reference || '—' }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          }
+
+          <!-- Plan de Crédito / Financiamiento -->
+          @if (selectedOrderDetail()?.credit_plan; as credit) {
+            <div class="mb-4 p-3 rounded-3 border bg-light">
+              <h6 class="fw-bold mb-2 text-dark small text-uppercase">Plan de Crédito y Cuotas</h6>
+              <div class="row g-2 small mb-2">
+                <div class="col-md-4">
+                  <span class="text-muted d-block">Inicial abonada:</span>
+                  <strong class="text-success">${{ credit.initial_payment_usd | number:'1.2-2' }}</strong>
+                  @if (credit.initial_payment_usd > 0) {
+                    <span class="text-muted"> ({{ credit.initial_payment_method_label }})</span>
+                  }
+                  @if (credit.initial_reference) {
+                    <div class="font-monospace text-muted">Ref: {{ credit.initial_reference }}</div>
+                  }
+                </div>
+                <div class="col-md-4">
+                  <span class="text-muted d-block">Saldo financiado:</span>
+                  <strong class="text-primary">${{ credit.financed_amount_usd | number:'1.2-2' }}</strong>
+                </div>
+                <div class="col-md-4">
+                  <span class="text-muted d-block">Plan de pagos:</span>
+                  <strong>{{ credit.installments_count }} cuota(s) · {{ credit.installment_frequency === 'weekly' ? 'Semanal' : (credit.installment_frequency === 'biweekly' ? 'Quincenal' : (credit.installment_frequency === 'monthly' ? 'Mensual' : credit.installment_frequency)) }}</strong>
+                </div>
+              </div>
+              @if (credit.installments.length > 0) {
+                <div class="table-responsive bg-white border rounded-2 mt-2">
+                  <table class="table table-sm mb-0 align-middle small">
+                    <thead class="table-light text-secondary">
+                      <tr>
+                        <th class="ps-3">Cuota</th>
+                        <th>Vencimiento</th>
+                        <th class="text-end">Monto</th>
+                        <th class="text-center">Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (inst of credit.installments; track inst.number) {
+                        <tr>
+                          <td class="ps-3 fw-semibold">#{{ inst.number }}</td>
+                          <td>{{ inst.due_date ? (inst.due_date | date:'dd/MM/yyyy') : '—' }}</td>
+                          <td class="text-end font-monospace fw-semibold">${{ inst.amount | number:'1.2-2' }}</td>
+                          <td class="text-center">
+                            <span
+                              class="badge"
+                              [class.bg-success]="inst.status === 'paid'"
+                              [class.bg-warning]="inst.status !== 'paid'"
+                              [class.text-dark]="inst.status !== 'paid'"
+                            >
+                              {{ inst.status === 'paid' ? 'PAGADA' : 'PENDIENTE' }}
+                            </span>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          }
+
+<h6 class="fw-bold mb-2 text-dark small text-uppercase">Artículos Solicitados</h6>
           <div class="table-responsive border rounded-3 mb-4">
             <table class="table align-middle mb-0">
               <thead class="table-light small">
@@ -240,35 +344,49 @@
           </div> -->
           <!-- Resumen Financiero -->
           <div class="row justify-content-end">
-          <div class="col-md-6 col-lg-5">
-            <div class="d-flex justify-content-between mb-1 small">
-              <span class="text-muted">Subtotal:</span>
-              <span class="fw-semibold text-dark">${{ selectedOrderDetail()?.subtotal }}</span>
-            </div>
-
-            <!-- Descuento por Cupón (evaluando discount_amount o discount_total) -->
-            @if (
-              (selectedOrderDetail()?.discount_amount && selectedOrderDetail()?.discount_amount !== '0.0000' && selectedOrderDetail()?.discount_amount !== 0) ||
-              (selectedOrderDetail()?.discount_total && selectedOrderDetail()?.discount_total !== '0.0000' && selectedOrderDetail()?.discount_total !== 0)
-            ) {
-              <div class="d-flex justify-content-between mb-1 small text-success fw-semibold">
-                <span>
-                  Descuento @if (selectedOrderDetail()?.coupon_code) { (Cupón: {{ selectedOrderDetail()?.coupon_code }}) }:
-                </span>
-                <span>-${{ selectedOrderDetail()?.discount_amount || selectedOrderDetail()?.discount_total }}</span>
+            <div class="col-md-6 col-lg-5">
+              <div class="d-flex justify-content-between mb-1 small">
+                <span class="text-muted">Subtotal:</span>
+                <span class="fw-semibold text-dark">${{ selectedOrderDetail()?.subtotal | number:'1.2-2' }}</span>
               </div>
-            }
 
-            <div class="d-flex justify-content-between mb-2 small">
-              <span class="text-muted">Impuestos (IVA 16%):</span>
-              <span class="fw-semibold text-dark">${{ selectedOrderDetail()?.tax_amount }}</span>
-            </div>
-            <div class="d-flex justify-content-between pt-2 border-top">
-              <span class="fw-bold text-dark">Total a Cobrar:</span>
-              <span class="fw-bold fs-5 text-primary">${{ selectedOrderDetail()?.grand_total }}</span>
+              @if (+(selectedOrderDetail()?.discount_amount || selectedOrderDetail()?.discount_total || 0) > 0) {
+                <div class="d-flex justify-content-between mb-1 small text-success fw-semibold">
+                  <span>
+                    @if (selectedOrderDetail()?.coupon_code) {
+                      Cupón ({{ selectedOrderDetail()?.coupon_code }}):
+                    } @else {
+                      Descuento:
+                    }
+                  </span>
+                  <span>-${{ (selectedOrderDetail()?.discount_amount || selectedOrderDetail()?.discount_total) | number:'1.2-2' }}</span>
+                </div>
+              }
+
+              @if (+(selectedOrderDetail()?.exempt_subtotal || 0) > 0) {
+                <div class="d-flex justify-content-between mb-1 small text-success">
+                  <span>Base Exenta (0% E):</span>
+                  <span class="fw-semibold">${{ selectedOrderDetail()?.exempt_subtotal | number:'1.2-2' }}</span>
+                </div>
+              }
+
+              @if (+(selectedOrderDetail()?.taxable_subtotal || 0) > 0) {
+                <div class="d-flex justify-content-between mb-1 small">
+                  <span class="text-muted">Base Gravada:</span>
+                  <span class="fw-semibold text-dark">${{ selectedOrderDetail()?.taxable_subtotal | number:'1.2-2' }}</span>
+                </div>
+              }
+
+              <div class="d-flex justify-content-between mb-2 small">
+                <span class="text-muted">IVA (16%):</span>
+                <span class="fw-semibold text-dark">${{ selectedOrderDetail()?.tax_amount | number:'1.2-2' }}</span>
+              </div>
+              <div class="d-flex justify-content-between pt-2 border-top">
+                <span class="fw-bold text-dark">Total a Cobrar:</span>
+                <span class="fw-bold fs-5 text-primary">${{ selectedOrderDetail()?.grand_total | number:'1.2-2' }}</span>
+              </div>
             </div>
           </div>
-          </div> 
           <!-- Auditoría de Notificaciones Multicanal (US-E08-03) -->
           <div class="mt-4 pt-3 border-top">
             <h6 class="fw-bold mb-2 text-dark small text-uppercase">Auditoría de Notificaciones Multicanal</h6>
