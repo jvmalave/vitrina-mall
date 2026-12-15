@@ -95,12 +95,16 @@
     } @else {
       <!-- 8 Tarjetas KPI Amplias y Visuales (2 Filas Simétricas de 4 Tarjetas) -->
       <div class="kpi-grid-8">
-        <!-- 1. Ventas Confirmadas + Link a Bitácora -->
+        <!-- 1. Ventas Totales Facturadas (Contado + Crédito) + Link a Bitácora -->
         <article class="kpi-card kpi-card-lg">
           <div class="kpi-icon-badge kpi-sales">💰</div>
           <div class="kpi-data">
-            <span class="kpi-label">Ventas Confirmadas ({{ summary.paid_orders_count }})</span>
+            <span class="kpi-label">Ventas Totales ({{ summary.paid_orders_count }})</span>
             <span class="kpi-value">${{ summary.total_sales | number:'1.2-2' }}</span>
+            <span class="kpi-sub d-block mt-1">
+              Contado: <strong>${{ (summary.cash_sales_usd || 0) | number:'1.2-2' }}</strong> ({{ summary.cash_orders_count || 0 }})
+              · Crédito: <strong>${{ (summary.credit_sales_usd || 0) | number:'1.2-2' }}</strong> ({{ summary.credit_orders_count || 0 }})
+            </span>
             <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap mt-1">
               <span class="kpi-sub">Bs. {{ summary.total_sales_ves }}</span>
               <button
@@ -114,13 +118,16 @@
           </div>
         </article>
 
-        <!-- 2. Ganancia Neta -->
+        <!-- 2. Ganancia Neta Real (Sin IVA) -->
         <article class="kpi-card kpi-card-lg kpi-profit-highlight">
           <div class="kpi-icon-badge kpi-profit">📈</div>
           <div class="kpi-data">
-            <span class="kpi-label">Ganancia Neta</span>
+            <span class="kpi-label">Ganancia Neta (Sin IVA)</span>
             <span class="kpi-value text-profit">${{ summary.net_profit | number:'1.2-2' }}</span>
-            <span class="kpi-sub mt-1">Margen: <strong>{{ summary.profit_margin_pct }}%</strong></span>
+            <span class="kpi-sub mt-1">
+              Margen: <strong>{{ summary.profit_margin_pct }}%</strong>
+              · Venta Neta: <strong>${{ (summary.net_sales || 0) | number:'1.2-2' }}</strong>
+            </span>
           </div>
         </article>
 
@@ -291,9 +298,10 @@
                 <tr>
                   <th>Categoría</th>
                   <th class="text-center">Unid. Vendidas</th>
-                  <th class="text-right">Ventas ($)</th>
+                  <th class="text-right">Venta Neta ($)</th>
                   <th class="text-right">Inversión ($)</th>
                   <th class="text-right">Ganancia ($)</th>
+                  <th class="text-right">Margen (%)</th>
                   <th class="text-center">Stock Actual</th>
                   <th class="text-right">Inv. Restante (Costo)</th>
                 </tr>
@@ -306,6 +314,7 @@
                     <td class="text-right fw-semibold">${{ cat.sales_usd | number:'1.2-2' }}</td>
                     <td class="text-right text-cost">${{ cat.cost_usd | number:'1.2-2' }}</td>
                     <td class="text-right text-profit fw-bold">${{ cat.profit_usd | number:'1.2-2' }}</td>
+                    <td class="text-right fw-semibold">{{ cat.margin_pct || '0.00' }}%</td>
                     <td class="text-center">{{ cat.remaining_units }}</td>
                     <td class="text-right">${{ cat.remaining_cost_value | number:'1.2-2' }}</td>
                   </tr>
