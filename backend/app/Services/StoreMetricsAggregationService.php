@@ -40,11 +40,23 @@ final class StoreMetricsAggregationService
         }
 
         $salesStats = $salesQuery
-            ->selectRaw('COUNT(*) as sales_count, COALESCE(SUM(grand_total), 0) as total_sales')
+            ->selectRaw("
+                COUNT(*) as sales_count,
+                COALESCE(SUM(grand_total), 0) as total_sales,
+                COALESCE(SUM(COALESCE(tax_amount, 0)), 0) as total_tax,
+                COUNT(*) FILTER (WHERE LOWER(status) = 'credit_pending' OR LOWER(payment_method) = 'pos_credit') as credit_count,
+                COALESCE(SUM(grand_total) FILTER (WHERE LOWER(status) = 'credit_pending' OR LOWER(payment_method) = 'pos_credit'), 0) as credit_sales
+            ")
             ->first();
 
         $paidCount = (int) ($salesStats->sales_count ?? 0);
         $totalSales = bcadd((string) ($salesStats->total_sales ?? '0'), '0', 4);
+        $totalTaxPeriod = bcadd((string) ($salesStats->total_tax ?? '0'), '0', 4);
+        $netSales = bcsub($totalSales, $totalTaxPeriod, 4);
+        $creditOrdersCount = (int) ($salesStats->credit_count ?? 0);
+        $creditSalesUsd = bcadd((string) ($salesStats->credit_sales ?? '0'), '0', 4);
+        $cashOrdersCount = max(0, $paidCount - $creditOrdersCount);
+        $cashSalesUsd = bcsub($totalSales, $creditSalesUsd, 4);
 
         // 2. Pedidos Pendientes de Verificación Bancaria (Pago Móvil)
         $pendingQuery = DB::table('orders')
@@ -82,7 +94,13 @@ final class StoreMetricsAggregationService
                 COALESCE(c.id, 0) as category_id,
                 COALESCE(c.name, 'General') as category_name,
                 COALESCE(SUM(oi.quantity), 0) as units_sold,
-                COALESCE(SUM(oi.line_subtotal), 0) as gross_revenue,
+                COALESCE(SUM(
+                    CASE
+                        WHEN COALESCE(o.subtotal, 0) > 0
+                        THEN (oi.line_subtotal / o.subtotal) * (o.grand_total - COALESCE(o.tax_amount, 0))
+                        ELSE (oi.line_subtotal - COALESCE(oi.tax_amount, 0))
+                    END
+                ), 0) as gross_revenue,
                 COALESCE(SUM(oi.quantity * ({$costExpr})), 0) as total_cost
             ")
             ->groupBy('c.id', 'c.name')
@@ -97,18 +115,24 @@ final class StoreMetricsAggregationService
             $rowCost = bcadd((string) $row->total_cost, '0', 4);
             $totalCost = bcadd($totalCost, $rowCost, 4);
 
+            $rowProfit = bcsub($rowRev, $rowCost, 4);
+            $rowMargin = bccomp($rowRev, '0.0000', 4) === 1
+                ? bcmul(bcdiv($rowProfit, $rowRev, 6), '100', 2)
+                : '0.00';
+
             $categorySalesMap[$catKey] = [
                 'category_name' => $catKey,
                 'units_sold'    => (int) $row->units_sold,
                 'sales_usd'     => $rowRev,
                 'cost_usd'      => $rowCost,
-                'profit_usd'    => bcsub($rowRev, $rowCost, 4),
+                'profit_usd'    => $rowProfit,
+                'margin_pct'    => $rowMargin,
             ];
         }
 
-        $netProfit = bcsub($totalSales, $totalCost, 4);
-        $profitMarginPct = bccomp($totalSales, '0.0000', 4) === 1
-            ? bcmul(bcdiv($netProfit, $totalSales, 6), '100', 2)
+        $netProfit = bcsub($netSales, $totalCost, 4);
+        $profitMarginPct = bccomp($netSales, '0.0000', 4) === 1
+            ? bcmul(bcdiv($netProfit, $netSales, 6), '100', 2)
             : '0.00';
 
         // 4. Valorización del Inventario Restante por Categoría
@@ -154,6 +178,7 @@ final class StoreMetricsAggregationService
                 'sales_usd'     => '0.0000',
                 'cost_usd'      => '0.0000',
                 'profit_usd'    => '0.0000',
+                'margin_pct'    => '0.00',
             ];
             $i = $categoryInvMap[$catName] ?? [
                 'remaining_units'        => 0,
@@ -217,6 +242,11 @@ final class StoreMetricsAggregationService
             lowStockAlerts: $lowStockVariants,
             hasTransactions: $hasTransactions,
             taxSummary: $taxSummary,
+            netSales: $netSales,
+            cashSalesUsd: $cashSalesUsd,
+            cashOrdersCount: $cashOrdersCount,
+            creditSalesUsd: $creditSalesUsd,
+            creditOrdersCount: $creditOrdersCount,
         );
     }
 
@@ -270,6 +300,9 @@ final class StoreMetricsAggregationService
                 'pos_cash_ves'   => 'Efectivo (Bs.)',
                 'pos_pago_movil' => 'Pago Móvil POS',
                 'pos_debit_card' => 'Punto / Biopago',
+                'pos_zelle'      => 'Zelle',
+                'pos_binance'    => 'Binance Pay',
+                'pos_mixed'      => 'Pago Mixto',
                 'pago_movil'     => 'Pago Móvil Web',
                 'stripe'         => 'Tarjeta (Stripe)',
                 default          => strtoupper($method),
@@ -521,8 +554,15 @@ final class StoreMetricsAggregationService
 
             foreach ($rateRows as $r) {
                 $rateVal = (float) $r->tax_rate;
-                $baseUsd = bcadd((string) $r->net_base, '0', 2);
                 $taxUsd = bcadd((string) $r->total_tax, '0', 2);
+                if ($rateVal <= 0) {
+                    $baseUsd = bcadd($exemptTotal, '0', 2);
+                } else {
+                    $rateFrac = bcdiv((string) $rateVal, '100', 6);
+                    $baseUsd = bccomp($rateFrac, '0.000000', 6) === 1
+                        ? bcdiv((string) $r->total_tax, $rateFrac, 2)
+                        : bcadd((string) $r->net_base, '0', 2);
+                }
                 $rateBreakdown[] = [
                     'tax_rate'    => number_format($rateVal, 2, '.', ''),
                     'label'       => $rateVal <= 0 ? 'Exento / Exonerado (0% E)' : "Alícuota {$rateVal}%",

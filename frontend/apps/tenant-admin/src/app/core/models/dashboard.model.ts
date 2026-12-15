@@ -25,6 +25,7 @@ export interface CategoryFinancialBreakdown {
   sales_usd: string;
   cost_usd: string;
   profit_usd: string;
+  margin_pct?: string;
   remaining_units: number;
   remaining_cost_value: string;
   remaining_retail_value: string;
@@ -45,6 +46,11 @@ export interface PeriodRangeInfo {
 export interface DashboardSummary {
   total_sales: string;
   total_sales_ves: string;
+  net_sales?: string;
+  cash_sales_usd?: string;
+  cash_orders_count?: number;
+  credit_sales_usd?: string;
+  credit_orders_count?: number;
   total_cost: string;
   net_profit: string;
   profit_margin_pct: string;

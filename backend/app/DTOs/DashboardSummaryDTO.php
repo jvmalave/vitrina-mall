@@ -27,6 +27,11 @@ final readonly class DashboardSummaryDTO
         public array $lowStockAlerts,
         public bool $hasTransactions,
         public array $taxSummary = [],
+        public string $netSales = '0.0000',
+        public string $cashSalesUsd = '0.0000',
+        public int $cashOrdersCount = 0,
+        public string $creditSalesUsd = '0.0000',
+        public int $creditOrdersCount = 0,
     ) {}
 
     /**
@@ -58,6 +63,11 @@ final readonly class DashboardSummaryDTO
             ),
             'has_transactions'        => $this->hasTransactions,
             'tax_summary'             => $this->taxSummary,
+            'net_sales'               => $this->netSales,
+            'cash_sales_usd'          => $this->cashSalesUsd,
+            'cash_orders_count'       => $this->cashOrdersCount,
+            'credit_sales_usd'        => $this->creditSalesUsd,
+            'credit_orders_count'     => $this->creditOrdersCount,
         ];
     }
 }
