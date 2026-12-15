@@ -83,6 +83,10 @@ export class PurchasingComponent implements OnInit {
   // Panel de Recepción de Orden de Compra
   readonly receivingOrder = signal<PurchaseOrderRecord | null>(null);
   receiveInvoiceNumber = '';
+  receiveControlNumber = '';
+  receiveInvoiceDate = '';
+  receiveSubtotalVes: number | null = null;
+  receiveTaxAmountVes: number | null = null;
   receivePaymentMethod = 'pago_movil';
   receivePaymentReference = '';
   receiveQuantities: Record<number, number> = {};
@@ -374,6 +378,10 @@ export class PurchasingComponent implements OnInit {
     this.selectedOrderDetail.set(null);
     this.receivingOrder.set(order);
     this.receiveInvoiceNumber = order.supplier_invoice_number || '';
+    this.receiveControlNumber = (order as unknown as { supplier_control_number?: string }).supplier_control_number || '';
+    this.receiveInvoiceDate = (order as unknown as { invoice_date?: string }).invoice_date || new Date().toISOString().slice(0, 10);
+    this.receiveSubtotalVes = null;
+    this.receiveTaxAmountVes = null;
     this.receivePaymentMethod = 'pago_movil';
     this.receivePaymentReference = '';
     this.receiveQuantities = {};
@@ -395,6 +403,10 @@ export class PurchasingComponent implements OnInit {
     this.purchasingService
       .receiveOrder(order.id, {
         supplier_invoice_number: this.receiveInvoiceNumber || null,
+        supplier_control_number: this.receiveControlNumber || null,
+        invoice_date: this.receiveInvoiceDate || null,
+        subtotal_ves: this.receiveSubtotalVes !== null && this.receiveSubtotalVes !== undefined && String(this.receiveSubtotalVes) !== '' ? Number(this.receiveSubtotalVes) : null,
+        tax_amount_ves: this.receiveTaxAmountVes !== null && this.receiveTaxAmountVes !== undefined && String(this.receiveTaxAmountVes) !== '' ? Number(this.receiveTaxAmountVes) : null,
         payment_method: this.receivePaymentMethod,
         payment_reference: this.receivePaymentReference || null,
         items: itemsPayload,

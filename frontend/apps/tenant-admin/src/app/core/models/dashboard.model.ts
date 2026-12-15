@@ -1,3 +1,44 @@
+export interface ActivityLogEntry {
+  date_formatted: string;
+  type_code: string;
+  type_label: string;
+  reference: string;
+  customer_name: string;
+  detail: string;
+  payment_method: string;
+  amount_usd: string;
+  amount_ves: string;
+}
+
+export interface TaxSalesLedgerEntry {
+  order_number: string;
+  date: string;
+  customer: string;
+  modality: string;
+  bcv_rate: string;
+  exempt_ves: string;
+  taxable_ves: string;
+  tax_ves: string;
+  total_ves: string;
+  total_usd: string;
+  tax_usd: string;
+}
+
+export interface TaxPurchasesLedgerEntry {
+  order_number: string;
+  invoice_number: string;
+  control_number: string;
+  invoice_date: string;
+  supplier_name: string;
+  supplier_rif: string;
+  bcv_rate: string;
+  subtotal_ves: string;
+  tax_ves: string;
+  total_ves: string;
+  tax_usd: string;
+  total_usd: string;
+}
+
 export interface DashboardActivityItem {
   date_formatted: string;
   type_code: 'cash_sale' | 'credit_sale' | 'credit_payment' | 'rejected';
@@ -44,6 +85,7 @@ export interface PeriodRangeInfo {
 }
 
 export interface DashboardSummary {
+  activity_log?: ActivityLogEntry[];
   total_sales: string;
   total_sales_ves: string;
   net_sales?: string;
@@ -93,5 +135,13 @@ export interface PeriodTaxSummary {
   total_tax_ves: string;
   cash_tax_usd: string;
   credit_tax_usd: string;
+  credit_fiscal_usd?: string;
+  credit_fiscal_ves?: string;
+  credit_fiscal_invoices_count?: number;
+  net_vat_payable_ves?: string;
+  net_vat_payable_usd?: string;
+  is_credit_surplus?: boolean;
+  sales_ledger?: TaxSalesLedgerEntry[];
+  purchases_ledger?: TaxPurchasesLedgerEntry[];
   by_rate: PeriodTaxRateItem[];
 }

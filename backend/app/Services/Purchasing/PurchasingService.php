@@ -406,15 +406,45 @@ class PurchasingService
 
             $newStatus = $allFullyReceived ? 'received' : 'partially_received';
             $invoiceNumber = $payload['supplier_invoice_number'] ?? $order->supplier_invoice_number;
+            $controlNumber = $payload['supplier_control_number'] ?? ($order->supplier_control_number ?? null);
+            $invoiceDate = $payload['invoice_date'] ?? ($order->invoice_date ?? $now->copy()->setTimezone('America/Caracas')->toDateString());
+
+            $bcvSvc = app(\App\Services\Tenant\BcvExchangeRateService::class);
+            $purchaseRate = isset($payload['bcv_rate']) && (float) $payload['bcv_rate'] > 0
+                ? number_format((float) $payload['bcv_rate'], 4, '.', '')
+                : ((float) ($order->bcv_rate ?? 0) > 1
+                    ? number_format((float) $order->bcv_rate, 4, '.', '')
+                    : (string) ($bcvSvc->getCurrentRate()['rate_ves'] ?? '1.0000'));
+
+            $receivedSubtotalVes = isset($payload['subtotal_ves']) && is_numeric($payload['subtotal_ves'])
+                ? number_format((float) $payload['subtotal_ves'], 2, '.', '')
+                : $bcvSvc->convertUsdToVes($receivedNetSubtotal, $purchaseRate, 2);
+
+            $receivedTaxVes = isset($payload['tax_amount_ves']) && is_numeric($payload['tax_amount_ves'])
+                ? number_format((float) $payload['tax_amount_ves'], 2, '.', '')
+                : $bcvSvc->convertUsdToVes($receivedNetTax, $purchaseRate, 2);
+
+            $receivedTotalVes = bcadd($receivedSubtotalVes, $receivedTaxVes, 2);
+
+            $poUpdate = [
+                'status'                  => $newStatus,
+                'supplier_invoice_number' => $invoiceNumber,
+                'bcv_rate'                => $purchaseRate,
+                'received_at'             => $now,
+                'updated_at'              => $now,
+            ];
+
+            if (Schema::hasColumn('purchase_orders', 'supplier_control_number')) {
+                $poUpdate['supplier_control_number'] = $controlNumber;
+                $poUpdate['invoice_date'] = $invoiceDate;
+                $poUpdate['subtotal_ves'] = bcadd((string) ($order->subtotal_ves ?? '0'), $receivedSubtotalVes, 2);
+                $poUpdate['tax_amount_ves'] = bcadd((string) ($order->tax_amount_ves ?? '0'), $receivedTaxVes, 2);
+                $poUpdate['total_amount_ves'] = bcadd((string) ($order->total_amount_ves ?? '0'), $receivedTotalVes, 2);
+            }
 
             DB::table('purchase_orders')
                 ->where('id', $orderId)
-                ->update([
-                    'status' => $newStatus,
-                    'supplier_invoice_number' => $invoiceNumber,
-                    'received_at' => $now,
-                    'updated_at' => $now,
-                ]);
+                ->update($poUpdate);
 
             // Asiento en Libro Mayor de Cuentas por Pagar (supplier_ledger_entries)
             $receivedTotal = bcadd($receivedNetSubtotal, $receivedNetTax, 4);

@@ -123,6 +123,11 @@ class PurchasingAdminController extends Controller
         $validated = $request->validate([
             'supplier_id' => ['required', 'integer'],
             'supplier_invoice_number' => ['nullable', 'string', 'max:60'],
+            'supplier_control_number' => ['nullable', 'string', 'max:60'],
+            'invoice_date'            => ['nullable', 'date'],
+            'bcv_rate'                => ['nullable', 'numeric', 'min:0.0001'],
+            'subtotal_ves'            => ['nullable', 'numeric', 'min:0'],
+            'tax_amount_ves'          => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'issue_immediately' => ['nullable', 'boolean'],
             'items' => ['required', 'array', 'min:1'],
@@ -151,6 +156,11 @@ class PurchasingAdminController extends Controller
         app(PlanFeatureGuardService::class)->assertCanAccessPurchasing();
         $validated = $request->validate([
             'supplier_invoice_number' => ['nullable', 'string', 'max:60'],
+            'supplier_control_number' => ['nullable', 'string', 'max:60'],
+            'invoice_date'            => ['nullable', 'date'],
+            'bcv_rate'                => ['nullable', 'numeric', 'min:0.0001'],
+            'subtotal_ves'            => ['nullable', 'numeric', 'min:0'],
+            'tax_amount_ves'          => ['nullable', 'numeric', 'min:0'],
             'payment_method' => ['nullable', 'string', 'max:40'],
             'payment_reference' => ['nullable', 'string', 'max:80'],
             'items' => ['nullable', 'array'],

@@ -121,7 +121,10 @@ class OrderCheckoutService
                 taxEnabled: true
             );
 
-            $orderNumber = 'VM-' . date('Ymd') . '-' . strtoupper(Str::random(6));
+            $orderNumber = 'AP-' . date('Ymd') . '-' . strtoupper(Str::random(6));
+
+            $bcvSvc = app(\App\Services\Tenant\BcvExchangeRateService::class);
+            $bcvSaleRate = (string) ($bcvSvc->getCurrentRate()['rate_ves'] ?? '1.0000');
 
             /** @var Order $order */
             $order = Order::create([
@@ -136,7 +139,12 @@ class OrderCheckoutService
                 'taxable_subtotal' => $taxBreakdown['taxable_subtotal'],
                 'discount_amount'  => $taxBreakdown['discount_amount'],
                 'tax_amount'       => $taxBreakdown['tax_amount'],
-                'grand_total'      => $taxBreakdown['grand_total'],
+                'grand_total'          => $taxBreakdown['grand_total'],
+                'bcv_rate_at_sale'     => $bcvSaleRate,
+                'exempt_subtotal_ves'  => $bcvSvc->convertUsdToVes((string) $taxBreakdown['exempt_subtotal'], $bcvSaleRate, 2),
+                'taxable_subtotal_ves' => $bcvSvc->convertUsdToVes((string) $taxBreakdown['taxable_subtotal'], $bcvSaleRate, 2),
+                'tax_amount_ves'       => $bcvSvc->convertUsdToVes((string) $taxBreakdown['tax_amount'], $bcvSaleRate, 2),
+                'grand_total_ves'      => $bcvSvc->convertUsdToVes((string) $taxBreakdown['grand_total'], $bcvSaleRate, 2),
                 'currency'         => 'USD',
                 'coupon_id'        => $couponId,
                 'coupon_code'      => $appliedCouponCode,
