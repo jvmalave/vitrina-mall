@@ -170,7 +170,34 @@ class PosSaleService
                 );
 
                 $couponDiscount = number_format((float) ($couponCalc->discountAmount ?? 0), 4, '.', '');
-                $discountInput = bcadd($discountInput, $couponDiscount, 4);
+                // Imputar el descuento del cupón únicamente a las líneas elegibles (sin Oferta Flash)
+                $eligibleIndices = [];
+                $eligibleGrossTotal = '0.0000';
+                foreach ($couponCartItems as $cIdx => $cItem) {
+                    if (empty($cItem['is_flash_active'])) {
+                        $eligibleIndices[] = $cIdx;
+                        $eligibleGrossTotal = bcadd($eligibleGrossTotal, number_format((float) ($cItem['line_subtotal'] ?? 0), 4, '.', ''), 4);
+                    }
+                }
+                if (count($eligibleIndices) > 0 && bccomp($eligibleGrossTotal, '0.0000', 4) === 1 && bccomp($couponDiscount, '0.0000', 4) === 1) {
+                    $allocCoupon = '0.0000';
+                    $lastEligiblePos = count($eligibleIndices) - 1;
+                    foreach ($eligibleIndices as $posIdx => $lineIdx) {
+                        if ($posIdx === $lastEligiblePos) {
+                            $thisLineCoupon = bcsub($couponDiscount, $allocCoupon, 4);
+                        } else {
+                            $lineSubStr = number_format((float) ($couponCartItems[$lineIdx]['line_subtotal'] ?? 0), 4, '.', '');
+                            $w = bcdiv($lineSubStr, $eligibleGrossTotal, 8);
+                            $thisLineCoupon = bcmul($couponDiscount, $w, 4);
+                            $allocCoupon = bcadd($allocCoupon, $thisLineCoupon, 4);
+                        }
+                        if (isset($taxInputLines[$lineIdx])) {
+                            $taxInputLines[$lineIdx]['line_discount'] = $thisLineCoupon;
+                        }
+                    }
+                } else {
+                    $discountInput = bcadd($discountInput, $couponDiscount, 4);
+                }
                 $appliedCouponCode = (string) ($couponCalc->appliedCouponCode ?? $couponCodeInput);
                 $couponRow = DB::table('coupons')->where('code', $appliedCouponCode)->first();
                 if ($couponRow) {
@@ -239,8 +266,68 @@ class PosSaleService
                     ? 'POS-' . strtoupper($paymentRef)
                     : ($isCreditSale ? 'CRED-' : 'POS-') . strtoupper(Str::random(8)));
 
+            $recordedPayments = [];
+            if ($isMixedPayment) {
+                foreach ($splitPayments as $sp) {
+                    $m = (string) ($sp['method'] ?? 'pos_cash_usd');
+                    $amtUsd = round((float) ($sp['amount_usd'] ?? 0), 2);
+                    $amtVes = isset($sp['amount_ves']) && (float) $sp['amount_ves'] > 0
+                        ? round((float) $sp['amount_ves'], 2)
+                        : ($bcvInfo['rate_ves'] > 0 ? round($amtUsd * (float) $bcvInfo['rate_ves'], 2) : 0.0);
+                    $recordedPayments[] = [
+                        'method'     => $m,
+                        'amount_usd' => $amtUsd,
+                        'amount_ves' => $amtVes,
+                        'reference'  => trim((string) ($sp['reference'] ?? '')) ?: null,
+                    ];
+                }
+            } elseif ($isCreditSale) {
+                if ((float) $initialPaymentUsd > 0) {
+                    $initUsd = round((float) $initialPaymentUsd, 2);
+                    $recordedPayments[] = [
+                        'method'     => $initialMethod,
+                        'amount_usd' => $initUsd,
+                        'amount_ves' => $bcvInfo['rate_ves'] > 0 ? round($initUsd * (float) $bcvInfo['rate_ves'], 2) : 0.0,
+                        'reference'  => $paymentRef !== '' ? $paymentRef : null,
+                        'is_initial' => true,
+                    ];
+                }
+            } else {
+                $amtUsd = round((float) $grandTotal, 2);
+                $receivedRaw = isset($data['payment_received_amount']) && (float) $data['payment_received_amount'] > 0
+                    ? round((float) $data['payment_received_amount'], 2)
+                    : null;
+                $isVesMethod = in_array($paymentMethod, ['pos_cash_ves', 'pos_pago_movil', 'pos_debit_card'], true);
+                $amtVes = $isVesMethod && $receivedRaw !== null
+                    ? $receivedRaw
+                    : ($bcvInfo['rate_ves'] > 0 ? round($amtUsd * (float) $bcvInfo['rate_ves'], 2) : 0.0);
+                $recordedPayments[] = [
+                    'method'     => $paymentMethod,
+                    'amount_usd' => $amtUsd,
+                    'amount_ves' => $amtVes,
+                    'reference'  => $paymentRef !== '' ? $paymentRef : null,
+                ];
+            }
+
+            $posPaymentDetails = [
+                'bcv_rate' => (float) ($bcvInfo['rate_ves'] ?? 0),
+                'payments' => $recordedPayments,
+            ];
+            if ($isCreditSale) {
+                $posPaymentDetails['credit'] = [
+                    'initial_payment_usd'    => round((float) $initialPaymentUsd, 2),
+                    'initial_payment_method' => $initialMethod,
+                    'initial_reference'      => $paymentRef !== '' ? $paymentRef : null,
+                    'financed_amount_usd'    => round((float) $financedAmountUsd, 2),
+                    'installments_count'     => max(1, (int) ($data['installments_count'] ?? 1)),
+                    'installment_frequency'  => (string) ($data['installment_frequency'] ?? 'weekly'),
+                    'first_due_date'         => ! empty($data['due_date']) ? (string) $data['due_date'] : null,
+                ];
+            }
+
             /** @var Order $order */
             $order = Order::create([
+                'billing_address'   => ['pos_payment_details' => $posPaymentDetails],
                 'id'                => (string) Str::uuid(),
                 'user_id'           => null,
                 'order_number'      => $orderNumber,

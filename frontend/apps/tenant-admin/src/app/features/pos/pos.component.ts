@@ -345,9 +345,16 @@ export class PosComponent implements OnInit {
 
   readonly taxBreakdown = computed(() => {
     const grossSub = this.subtotalUsd();
-    const disc = Math.min(this.effectiveDiscountUsd() + this.couponDiscountUsd(), grossSub);
+    const manualDisc = Math.min(this.effectiveDiscountUsd(), grossSub);
+    const couponDisc = Math.min(this.couponDiscountUsd(), grossSub);
     const apply = this.applyTax();
     const includeTax = this.pricesIncludeTax();
+
+    const nonFlashGross = this.ticketLines().reduce((acc, l) => {
+      return !l.variant.is_flash_active
+        ? acc + this.getUnitEffectivePrice(l.variant) * l.quantity
+        : acc;
+    }, 0);
 
     let exempt = 0;
     let taxable = 0;
@@ -356,8 +363,12 @@ export class PosComponent implements OnInit {
 
     for (const line of this.ticketLines()) {
       const lineGross = this.getUnitEffectivePrice(line.variant) * line.quantity;
-      const lineDisc = grossSub > 0 ? disc * (lineGross / grossSub) : 0;
-      const netAmount = Math.max(0, lineGross - lineDisc);
+      const lineManualDisc = grossSub > 0 ? manualDisc * (lineGross / grossSub) : 0;
+      const lineCouponDisc =
+        couponDisc > 0 && !line.variant.is_flash_active && nonFlashGross > 0
+          ? couponDisc * (lineGross / nonFlashGross)
+          : 0;
+      const netAmount = Math.max(0, lineGross - lineManualDisc - lineCouponDisc);
       const rate = apply ? Number(line.variant.effective_tax_rate ?? 16) : 0;
 
       if (rate <= 0) {

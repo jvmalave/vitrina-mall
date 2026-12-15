@@ -170,6 +170,92 @@ class OrderSettlementService
             })
             ->toArray();
 
+        $methodLabels = [
+            'pos_cash_usd'   => 'Efectivo ($)',
+            'pos_cash_ves'   => 'Efectivo (Bs.)',
+            'pos_pago_movil' => 'Pago Móvil',
+            'pos_debit_card' => 'Punto / Biopago',
+            'pos_zelle'      => 'Zelle',
+            'pos_binance'    => 'Binance Pay',
+            'pos_mixed'      => 'Pago Mixto',
+            'pos_credit'     => 'Crédito / Fiado',
+            'pago_movil'     => 'Pago Móvil',
+            'stripe'         => 'Stripe',
+        ];
+
+        $billing = is_array($order->billing_address)
+            ? $order->billing_address
+            : (json_decode((string) $order->billing_address, true) ?? []);
+        $posDetails = is_array($billing['pos_payment_details'] ?? null) ? $billing['pos_payment_details'] : [];
+
+        $paymentBreakdown = [];
+        if (! empty($posDetails['payments']) && is_array($posDetails['payments'])) {
+            foreach ($posDetails['payments'] as $p) {
+                $m = (string) ($p['method'] ?? $order->payment_method);
+                $paymentBreakdown[] = [
+                    'method'     => $m,
+                    'label'      => $methodLabels[$m] ?? $m,
+                    'amount_usd' => round((float) ($p['amount_usd'] ?? 0), 2),
+                    'amount_ves' => round((float) ($p['amount_ves'] ?? 0), 2),
+                    'reference'  => $p['reference'] ?? null,
+                    'is_initial' => (bool) ($p['is_initial'] ?? false),
+                ];
+            }
+        } elseif (str_starts_with((string) $order->payment_method, 'pos_') && $order->payment_method !== 'pos_credit') {
+            $fallbackRef = null;
+            $intent = (string) ($order->payment_intent_id ?? '');
+            if ($intent !== '' && ! str_starts_with($intent, 'MIXED-') && ! str_starts_with($intent, 'CRED-')) {
+                $fallbackRef = preg_replace('/^POS-/', '', $intent) ?: null;
+            }
+            $paymentBreakdown[] = [
+                'method'     => (string) $order->payment_method,
+                'label'      => $methodLabels[(string) $order->payment_method] ?? (string) $order->payment_method,
+                'amount_usd' => round((float) $order->grand_total, 2),
+                'amount_ves' => 0.0,
+                'reference'  => $fallbackRef,
+                'is_initial' => false,
+            ];
+        }
+
+        $creditPlan = null;
+        if ($order->payment_method === 'pos_credit') {
+            $creditMeta = is_array($posDetails['credit'] ?? null) ? $posDetails['credit'] : [];
+            $ledgerEntries = \App\Models\CustomerLedgerEntry::where('order_id', $order->id)
+                ->orderBy('due_date')
+                ->orderBy('id')
+                ->get();
+
+            $charges = $ledgerEntries->where('type', 'charge')->values();
+            $installments = $charges->map(static function ($entry, int $idx): array {
+                return [
+                    'number'   => $idx + 1,
+                    'amount'   => round((float) $entry->amount, 2),
+                    'due_date' => $entry->due_date ? (string) $entry->due_date : null,
+                    'status'   => (string) ($entry->status ?? 'pending'),
+                    'notes'    => $entry->notes,
+                ];
+            })->toArray();
+
+            $financedTotal = isset($creditMeta['financed_amount_usd'])
+                ? (float) $creditMeta['financed_amount_usd']
+                : round((float) $charges->sum('amount'), 2);
+            $initialUsd = isset($creditMeta['initial_payment_usd'])
+                ? (float) $creditMeta['initial_payment_usd']
+                : max(0.0, round((float) $order->grand_total - $financedTotal, 2));
+            $initMethodKey = (string) ($creditMeta['initial_payment_method'] ?? 'pos_cash_usd');
+
+            $creditPlan = [
+                'initial_payment_usd'          => round($initialUsd, 2),
+                'initial_payment_method'       => $initMethodKey,
+                'initial_payment_method_label' => $methodLabels[$initMethodKey] ?? $initMethodKey,
+                'initial_reference'            => $creditMeta['initial_reference'] ?? null,
+                'financed_amount_usd'          => round($financedTotal, 2),
+                'installments_count'           => (int) ($creditMeta['installments_count'] ?? max(1, count($installments))),
+                'installment_frequency'        => (string) ($creditMeta['installment_frequency'] ?? ($charges->first()?->installment_frequency ?? 'weekly')),
+                'installments'                 => $installments,
+            ];
+        }
+
         $discountValue = $order->discount_amount ?? $order->discount_total ?? 0;
 
         return [
@@ -184,6 +270,8 @@ class OrderSettlementService
                 'payment_method'    => $order->payment_method,
                 'status'            => $order->status,
                 'subtotal'          => $order->subtotal,
+                'exempt_subtotal'   => $order->exempt_subtotal ?? 0,
+                'taxable_subtotal'  => $order->taxable_subtotal ?? 0,
                 'discount_amount'   => $discountValue,
                 'discount_total'    => $discountValue,
                 'tax_amount'        => $order->tax_amount ?? 0,
@@ -193,6 +281,8 @@ class OrderSettlementService
                 'paid_at'           => $order->paid_at?->toIso8601String(),
                 'items'             => $items,
                 'pago_movil'        => $pagoMovilData,
+                'payment_breakdown' => $paymentBreakdown,
+                'credit_plan'       => $creditPlan,
                 'notification_logs' => $notificationLogs,
             ],
         ];

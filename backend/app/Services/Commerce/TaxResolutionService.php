@@ -129,18 +129,29 @@ class TaxResolutionService
         $allocatedDiscount = '0.0000';
         $totalCount = count($lines);
 
+        $explicitDiscountTotal = '0.0000';
         foreach ($lines as $idx => $l) {
             $lineGross = bcadd((string) $l['line_subtotal'], '0', 4);
             $effectiveRate = $taxEnabled ? number_format((float) $l['tax_rate'], 2, '.', '') : '0.00';
+            $explicitLineDisc = bcadd((string) ($l['line_discount'] ?? '0.0000'), '0', 4);
+            if (bccomp($explicitLineDisc, $lineGross, 4) === 1) {
+                $explicitLineDisc = $lineGross;
+            }
+            $explicitDiscountTotal = bcadd($explicitDiscountTotal, $explicitLineDisc, 4);
 
             if (! $hasDiscount || ! $hasGross) {
-                $lineDiscount = '0.0000';
+                $manualLineDiscount = '0.0000';
             } elseif ($idx === $totalCount - 1) {
-                $lineDiscount = bcsub($effectiveDiscount, $allocatedDiscount, 4);
+                $manualLineDiscount = bcsub($effectiveDiscount, $allocatedDiscount, 4);
             } else {
                 $weight = bcdiv($lineGross, $grossSubtotal, 8);
-                $lineDiscount = bcmul($effectiveDiscount, $weight, 4);
-                $allocatedDiscount = bcadd($allocatedDiscount, $lineDiscount, 4);
+                $manualLineDiscount = bcmul($effectiveDiscount, $weight, 4);
+                $allocatedDiscount = bcadd($allocatedDiscount, $manualLineDiscount, 4);
+            }
+
+            $lineDiscount = bcadd($explicitLineDisc, $manualLineDiscount, 4);
+            if (bccomp($lineDiscount, $lineGross, 4) === 1) {
+                $lineDiscount = $lineGross;
             }
 
             $netLineAmount = bcsub($lineGross, $lineDiscount, 4);
@@ -184,7 +195,7 @@ class TaxResolutionService
 
         return [
             'subtotal'           => $grossSubtotal,
-            'discount_amount'    => $effectiveDiscount,
+            'discount_amount'    => bcadd($effectiveDiscount, $explicitDiscountTotal, 4),
             'exempt_subtotal'    => $exemptSubtotal,
             'taxable_subtotal'   => $taxableSubtotal,
             'tax_amount'         => $totalTax,
