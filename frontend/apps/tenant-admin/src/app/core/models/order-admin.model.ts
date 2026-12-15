@@ -7,7 +7,9 @@ export interface OrderItemAdmin {
   sku: string;
   unit_price: number | string;
   quantity: number;
+  tax_rate?: number | string;
   tax_amount?: number | string;
+  line_subtotal?: number | string;
   discount_amount?: number | string;
 }
 

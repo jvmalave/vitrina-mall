@@ -151,6 +151,8 @@ class OrderSettlementService
                 'unit_price'    => $item->unit_price,
                 'quantity'      => (int) $item->quantity,
                 'line_subtotal' => $item->line_subtotal,
+                'tax_rate'      => (float) ($item->tax_rate ?? 0),
+                'tax_amount'    => $item->tax_amount ?? 0,
             ];
         })->toArray();
 
