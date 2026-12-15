@@ -129,6 +129,38 @@ class PosOrderController extends Controller
                             }
                         }
                     }
+                } elseif ($methodKey === 'pos_credit') {
+                    $initialUsd = round(max(0.0, min($orderTotalUsd, (float) ($validated['initial_payment_amount'] ?? 0))), 2);
+                    $financedUsd = round(max(0.0, $orderTotalUsd - $initialUsd), 2);
+
+                    if ($financedUsd > 0) {
+                        $breakdown['pos_credit'] = round((float) ($breakdown['pos_credit'] ?? 0) + $financedUsd, 2);
+                    }
+
+                    if ($initialUsd > 0) {
+                        $initMethod = (string) ($validated['initial_payment_method'] ?? 'pos_cash_usd');
+                        $breakdown[$initMethod] = round((float) ($breakdown[$initMethod] ?? 0) + $initialUsd, 2);
+
+                        $vesKeyMap = [
+                            'pos_cash_ves'   => 'pos_cash_ves_amount',
+                            'pos_pago_movil' => 'pos_pago_movil_ves',
+                            'pos_debit_card' => 'pos_debit_card_ves',
+                        ];
+                        if (isset($vesKeyMap[$initMethod])) {
+                            $rawVesTotal = $result['grand_total_ves'] ?? ($result['order']['grand_total_ves'] ?? 0);
+                            $orderTotalVesRef = is_numeric($rawVesTotal)
+                                ? (float) $rawVesTotal
+                                : (float) str_replace(',', '', (string) $rawVesTotal);
+                            $impliedRate = ($orderTotalUsd > 0 && $orderTotalVesRef > 0)
+                                ? ($orderTotalVesRef / $orderTotalUsd)
+                                : 0.0;
+                            $initVes = $impliedRate > 0 ? round($initialUsd * $impliedRate, 2) : 0.0;
+                            if ($initVes > 0) {
+                                $vKey = $vesKeyMap[$initMethod];
+                                $breakdown[$vKey] = round((float) ($breakdown[$vKey] ?? 0) + $initVes, 2);
+                            }
+                        }
+                    }
                 } else {
                     $breakdown[$methodKey] = round((float) ($breakdown[$methodKey] ?? 0) + $orderTotalUsd, 2);
 

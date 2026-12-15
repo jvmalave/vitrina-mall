@@ -310,11 +310,18 @@
                   <tr>
                     <td>
                       <div class="fw-semibold text-dark">{{ item.product_name }}</div>
-                      <div class="text-muted font-monospace small">SKU: {{ item.sku }}</div>
+                      <div class="text-muted font-monospace small d-flex align-items-center gap-1 flex-wrap">
+                        <span>SKU: {{ item.sku }}</span>
+                        @if (+(item.tax_rate ?? 0) > 0) {
+                          <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">IVA {{ item.tax_rate }}%</span>
+                        } @else {
+                          <span class="badge bg-success-subtle text-success border border-success-subtle">Exento (E)</span>
+                        }
+                      </div>
                     </td>
                     <td class="text-center">{{ item.quantity }}</td>
-                    <td class="text-end">${{ item.unit_price }}</td>
-                    <td class="text-end pe-3 fw-bold">${{ item.line_subtotal || (item.unit_price * item.quantity) }}</td>
+                    <td class="text-end font-monospace">${{ item.unit_price | number:'1.2-2' }}</td>
+                    <td class="text-end pe-3 fw-bold font-monospace">${{ (item.line_subtotal || (+item.unit_price * item.quantity)) | number:'1.2-2' }}</td>
                   </tr>
                 } @empty {
                   <tr>
