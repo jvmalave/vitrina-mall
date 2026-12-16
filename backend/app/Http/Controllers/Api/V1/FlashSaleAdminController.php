@@ -78,12 +78,23 @@ class FlashSaleAdminController extends Controller
         $validated = $request->validated();
         app(PlanFeatureGuardService::class)->assertCanCreateFlashSales(count($validated['variant_ids'] ?? []), $validated['flash_starts_at'] ?? null, $validated['flash_ends_at'] ?? null);
 
-        $updatedCount = $this->flashSaleService->applyBatchFlashSale(
-            variantIds: array_map('intval', $validated['variant_ids']),
-            flashPrice: (string) $validated['flash_price'],
-            startsAt: $validated['flash_starts_at'] ?? null,
-            endsAt: (string) $validated['flash_ends_at']
-        );
+        $discountMode = (string) ($validated['discount_mode'] ?? 'fixed_price');
+        $discountValue = (string) ($validated['discount_value'] ?? $validated['flash_price']);
+
+        try {
+            $updatedCount = $this->flashSaleService->applyBatchFlashSale(
+                variantIds: array_map('intval', $validated['variant_ids']),
+                flashPrice: $discountValue,
+                startsAt: $validated['flash_starts_at'] ?? null,
+                endsAt: (string) $validated['flash_ends_at'],
+                discountMode: $discountMode
+            );
+        } catch (\DomainException $e) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => $e->getMessage(),
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
         return response()->json([
             'status'  => 'success',

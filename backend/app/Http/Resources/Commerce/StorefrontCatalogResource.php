@@ -53,7 +53,13 @@ class StorefrontCatalogResource extends JsonResource
 
         $basePriceMin = $variants->min('price') !== null ? (float) $variants->min('price') : (float) $this->base_price;
         $basePriceMax = $variants->max('price') !== null ? (float) $variants->max('price') : (float) $this->base_price;
-        $minFlashPrice = $hasFlash ? (float) $activeFlashVariants->min('flash_price') : null;
+        $winningFlashVariant = $hasFlash
+            ? $activeFlashVariants->sortBy(fn ($v) => (float) $v->flash_price)->first()
+            : null;
+        $minFlashPrice = $winningFlashVariant ? (float) $winningFlashVariant->flash_price : null;
+        $flashBasePrice = $winningFlashVariant
+            ? (((float) ($winningFlashVariant->price ?? 0) > 0) ? (float) $winningFlashVariant->price : (float) $this->base_price)
+            : null;
 
         // Fecha de expiración más próxima entre las variantes en oferta activa
         $nearestEndsAt = null;
@@ -131,6 +137,8 @@ class StorefrontCatalogResource extends JsonResource
             'hasFlashSale'           => $hasFlash,
             'flash_coverage'         => $coverage,
             'flashCoverage'          => $coverage,
+            'flash_base_price'       => $flashBasePrice,
+            'flashBasePrice'         => $flashBasePrice,
             'min_flash_price'        => $minFlashPrice,
             'minFlashPrice'          => $minFlashPrice,
             'flash_ends_at'          => $nearestEndsAt,

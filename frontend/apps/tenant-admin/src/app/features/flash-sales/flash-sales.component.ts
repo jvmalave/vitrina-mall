@@ -85,6 +85,7 @@ export class FlashSalesComponent implements OnInit {
 
   public form: FormGroup = this.fb.group({
     product_id: ['', [Validators.required]],
+    discount_mode: ['percentage', [Validators.required]],
     flash_price: [null, [Validators.required, Validators.min(0.01)]],
     flash_starts_at: [''],
     flash_ends_at: ['', [Validators.required, futureDateUtcValidator]],
@@ -167,6 +168,50 @@ export class FlashSalesComponent implements OnInit {
    * Valida colisiones de promociones activas y solicita confirmación
    * a través del servicio centralizado NotificationService antes de despachar.
    */
+
+  public computeVariantPreview(regularPrice: number): { finalPrice: number | null; isInvalid: boolean; reason: string } {
+    const rawVal = Number(this.form.get('flash_price')?.value);
+    const mode = String(this.form.get('discount_mode')?.value || 'percentage');
+    if (!Number.isFinite(rawVal) || rawVal <= 0) {
+      return { finalPrice: null, isInvalid: false, reason: '' };
+    }
+
+    let finalPrice: number;
+    if (mode === 'percentage') {
+      if (rawVal >= 100) {
+        return { finalPrice: 0, isInvalid: true, reason: 'El porcentaje debe ser menor a 100%' };
+      }
+      finalPrice = Math.round(regularPrice * (1 - rawVal / 100) * 100) / 100;
+    } else if (mode === 'fixed_amount') {
+      finalPrice = Math.round((regularPrice - rawVal) * 100) / 100;
+    } else {
+      finalPrice = Math.round(rawVal * 100) / 100;
+    }
+
+    if (finalPrice <= 0) {
+      return { finalPrice, isInvalid: true, reason: 'Resulta en $0 o negativo' };
+    }
+    if (finalPrice >= regularPrice) {
+      return { finalPrice, isInvalid: true, reason: 'Igual o mayor al precio base' };
+    }
+
+    return { finalPrice, isInvalid: false, reason: '' };
+  }
+
+  public getPriceInputLabel(): string {
+    const mode = String(this.form.get('discount_mode')?.value || 'percentage');
+    if (mode === 'percentage') return 'Porcentaje de Descuento (% OFF) *';
+    if (mode === 'fixed_amount') return 'Monto a Descontar (-$) *';
+    return 'Precio Promocional Fijo ($) *';
+  }
+
+  public getPriceInputPlaceholder(): string {
+    const mode = String(this.form.get('discount_mode')?.value || 'percentage');
+    if (mode === 'percentage') return 'Ej: 20 (para 20% OFF)';
+    if (mode === 'fixed_amount') return 'Ej: 15.00 (resta $15 a cada variante)';
+    return 'Ej: 25.00 (precio final fijo)';
+  }
+
   public async onSubmit(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -177,6 +222,27 @@ export class FlashSalesComponent implements OnInit {
     const targetIds = this.selectedVariantIds();
     if (targetIds.length === 0) {
       this.notifier.warning('Selección requerida', 'Debe seleccionar al menos una variante para aplicar la oferta.');
+      return;
+    }
+
+
+    // Guardrail de integridad: flash_price calculado siempre debe ser > 0 y < regular_price
+    const invalidPriceVariants = this.currentProductVariants().filter((v) => {
+      if (!targetIds.includes(v.id)) return false;
+      return this.computeVariantPreview(v.regular_price).isInvalid;
+    });
+
+    if (invalidPriceVariants.length > 0) {
+      const detail = invalidPriceVariants
+        .map((v) => {
+          const p = this.computeVariantPreview(v.regular_price);
+          return `${v.sku} (Base: ${v.regular_price.toFixed(2)} → Flash: ${(p.finalPrice ?? 0).toFixed(2)})`;
+        })
+        .join(', ');
+      this.notifier.warning(
+        'Precio promocional inválido',
+        `La oferta no puede igualar o superar el precio base ni ser $0. Revise: ${detail}`
+      );
       return;
     }
 
@@ -222,6 +288,8 @@ export class FlashSalesComponent implements OnInit {
     const val = this.form.value;
     const payload: CreateBatchFlashSalePayload = {
       variant_ids: targetIds,
+      discount_mode: val.discount_mode || 'percentage',
+      discount_value: Number(val.flash_price),
       flash_price: Number(val.flash_price),
       flash_starts_at: val.flash_starts_at ? new Date(val.flash_starts_at).toISOString() : null,
       flash_ends_at: new Date(val.flash_ends_at).toISOString(),
@@ -230,7 +298,7 @@ export class FlashSalesComponent implements OnInit {
     this.flashSaleService.createBatchFlashSale(payload).subscribe({
       next: (res) => {
         this.notifier.toast(res.message || 'Oferta flash parametrizada con éxito.', 'success');
-        this.form.reset({ product_id: '' });
+        this.form.reset({ product_id: '', discount_mode: 'percentage' });
         this.selectedProductId.set('');
         this.applyToAll.set(false);
         this.selectedVariantIds.set([]);

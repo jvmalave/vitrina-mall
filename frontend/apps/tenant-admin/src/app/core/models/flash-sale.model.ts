@@ -1,3 +1,4 @@
+export type FlashDiscountMode = 'percentage' | 'fixed_amount' | 'fixed_price';
 
 export interface FlashSaleVariant {
   id: number;
@@ -49,6 +50,8 @@ export interface SelectorProduct {
 
 export interface CreateBatchFlashSalePayload {
   variant_ids: number[];
+  discount_mode?: FlashDiscountMode;
+  discount_value?: number;
   flash_price: number;
   flash_starts_at: string | null;
   flash_ends_at: string;

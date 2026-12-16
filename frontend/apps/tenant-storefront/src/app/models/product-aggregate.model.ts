@@ -86,7 +86,9 @@ export interface ProductAggregate {
   readonly flashCoverage?: FlashSaleCoverage;
   readonly flash_coverage?: FlashSaleCoverage;
   readonly minFlashPrice?: number | null;
-  readonly min_flash_price?: number | null;
+  readonly flash_base_price?: number | null;
+  flashBasePrice?: number | null;
+  min_flash_price?: number | null;
   readonly flash_ends_at?: string | null;
   readonly flashEndsAt?: string | null;
   readonly flash_variants_count?: number;
