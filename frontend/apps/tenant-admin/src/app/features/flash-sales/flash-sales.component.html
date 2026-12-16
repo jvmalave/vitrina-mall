@@ -70,7 +70,12 @@
 
           <div class="variants-grid">
             @for (variant of currentProductVariants(); track variant.id) {
-              <label class="variant-pill-card" [class.selected]="isVariantChecked(variant.id)">
+              <label
+                class="variant-pill-card"
+                [class.selected]="isVariantChecked(variant.id)"
+                [style.borderColor]="isVariantChecked(variant.id) && computeVariantPreview(variant.regular_price).isInvalid ? '#dc2626' : null"
+                [style.backgroundColor]="isVariantChecked(variant.id) && computeVariantPreview(variant.regular_price).isInvalid ? '#fef2f2' : null"
+              >
                 <input
                   type="checkbox"
                   [checked]="isVariantChecked(variant.id)"
@@ -79,6 +84,22 @@
                 <div class="variant-info">
                   <span class="variant-sku">{{ variant.sku }}</span>
                   <span class="variant-desc">{{ variant.label }}</span>
+                  @if (isVariantChecked(variant.id)) {
+                    @if (computeVariantPreview(variant.regular_price); as prev) {
+                      @if (prev.finalPrice !== null) {
+                        <span
+                          class="small fw-semibold d-block mt-1"
+                          [style.color]="prev.isInvalid ? '#dc2626' : '#15803d'"
+                        >
+                          @if (prev.isInvalid) {
+                            ⚠️ Conflicto: ${{ prev.finalPrice | number:'1.2-2' }} ({{ prev.reason }})
+                          } @else {
+                            ✓ Nuevo precio: ${{ variant.regular_price | number:'1.2-2' }} → ${{ prev.finalPrice | number:'1.2-2' }}
+                          }
+                        </span>
+                      }
+                    }
+                  }
                   @if (variant.flash_price) {
                     <span class="variant-promo-active">⚡ Oferta activa: ${{ variant.flash_price | number:'1.2-2' }}</span>
                   }
@@ -92,14 +113,20 @@
       <!-- Fila 3: Precio y Fechas -->
       <div class="form-row">
         <div class="form-group">
-          <label for="flash_price" class="form-label">Precio Promocional Flash ($) *</label>
+          <label for="discount_mode" class="form-label">Modo de Descuento *</label>
+          <select id="discount_mode" formControlName="discount_mode" class="form-control mb-2">
+            <option value="percentage">Porcentaje de Descuento (% OFF)</option>
+            <option value="fixed_amount">Descuento por Monto Fijo (-$)</option>
+            <option value="fixed_price">Precio Promocional Fijo ($)</option>
+          </select>
+          <label for="flash_price" class="form-label">{{ getPriceInputLabel() }}</label>
           <input
             id="flash_price"
             type="number"
             step="0.01"
             formControlName="flash_price"
             class="form-control"
-            placeholder="Ej: 25.00"
+            [placeholder]="getPriceInputPlaceholder()"
           />
           @if (form.get('flash_price')?.touched && form.get('flash_price')?.invalid) {
             <span class="error-text">Ingrese un monto promocional válido mayor a cero.</span>

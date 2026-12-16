@@ -121,7 +121,7 @@ export class ProductGridComponent implements OnInit, OnDestroy {
   }
 
   getDiscountPercentage(product: ProductAggregate): number {
-    const base = Number(product.base_price_min ?? product.base_price ?? product.basePrice ?? 0);
+    const base = Number(product.flash_base_price ?? product.flashBasePrice ?? product.base_price_min ?? product.base_price ?? product.basePrice ?? 0);
     const flash = Number(product.min_flash_price ?? product.minFlashPrice ?? 0);
     if (base <= 0 || flash <= 0 || flash >= base) {
       return 0;

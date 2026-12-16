@@ -143,25 +143,78 @@ class FlashSaleManagementService
      * @param string $endsAt
      * @return int Cantidad de variantes actualizadas
      */
-    public function applyBatchFlashSale(array $variantIds, string $flashPrice, ?string $startsAt, string $endsAt): int
-    {
+    public function applyBatchFlashSale(
+        array $variantIds,
+        string $flashPrice,
+        ?string $startsAt,
+        string $endsAt,
+        string $discountMode = 'fixed_price'
+    ): int {
         if (empty($variantIds)) {
             return 0;
         }
 
-        $formattedPrice = number_format((float) $flashPrice, 4, '.', '');
+        $rawValue = number_format((float) $flashPrice, 4, '.', '');
         $startsAtUtc = $startsAt ? Carbon::parse($startsAt)->utc() : Carbon::now('UTC');
         $endsAtUtc = Carbon::parse($endsAt)->utc();
+        $nowUtc = Carbon::now('UTC');
 
-        return DB::transaction(function () use ($variantIds, $formattedPrice, $startsAtUtc, $endsAtUtc) {
-            return DB::table('product_variants')
-                ->whereIn('id', $variantIds)
-                ->update([
-                    'flash_price'     => $formattedPrice,
-                    'flash_starts_at' => $startsAtUtc,
-                    'flash_ends_at'   => $endsAtUtc,
-                    'updated_at'      => Carbon::now('UTC'),
-                ]);
+        return DB::transaction(function () use ($variantIds, $rawValue, $discountMode, $startsAtUtc, $endsAtUtc, $nowUtc) {
+            $variants = DB::table('product_variants as pv')
+                ->join('products as p', 'p.id', '=', 'pv.product_id')
+                ->whereIn('pv.id', $variantIds)
+                ->select(['pv.id', 'pv.sku', 'pv.price', 'p.base_price'])
+                ->lockForUpdate()
+                ->get();
+
+            $updates = [];
+            $conflicts = [];
+
+            foreach ($variants as $v) {
+                $regularPrice = ((float) ($v->price ?? 0) > 0)
+                    ? number_format((float) $v->price, 4, '.', '')
+                    : number_format((float) $v->base_price, 4, '.', '');
+
+                if ($discountMode === 'percentage') {
+                    $factor = bcdiv(bcsub('100.0000', $rawValue, 4), '100.0000', 6);
+                    $computed = number_format((float) bcmul($regularPrice, $factor, 4), 2, '.', '');
+                    $computedPrice = number_format((float) $computed, 4, '.', '');
+                } elseif ($discountMode === 'fixed_amount') {
+                    $computedPrice = bcsub($regularPrice, $rawValue, 4);
+                } else {
+                    $computedPrice = $rawValue;
+                }
+
+                // Guardrail estricto: la oferta siempre debe ser > 0 y estrictamente menor al precio base
+                if (bccomp($computedPrice, '0.0000', 4) <= 0 || bccomp($computedPrice, $regularPrice, 4) >= 0) {
+                    $baseFmt = number_format((float) $regularPrice, 2, '.', '');
+                    $resFmt = number_format((float) $computedPrice, 2, '.', '');
+                    $conflicts[] = "{$v->sku} (Base: \${$baseFmt} → Flash: \${$resFmt})";
+                    continue;
+                }
+
+                $updates[(int) $v->id] = $computedPrice;
+            }
+
+            if (! empty($conflicts)) {
+                throw new \DomainException(
+                    'El precio promocional debe ser mayor a $0 y menor al precio base en todas las variantes. Conflictos: ' . implode(', ', $conflicts)
+                );
+            }
+
+            $updatedCount = 0;
+            foreach ($updates as $id => $price) {
+                $updatedCount += DB::table('product_variants')
+                    ->where('id', $id)
+                    ->update([
+                        'flash_price'     => $price,
+                        'flash_starts_at' => $startsAtUtc,
+                        'flash_ends_at'   => $endsAtUtc,
+                        'updated_at'      => $nowUtc,
+                    ]);
+            }
+
+            return $updatedCount;
         });
     }
 

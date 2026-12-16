@@ -117,7 +117,7 @@
 
                 <div class="price-container">
                   <span class="original-price-crossed d-block">
-                    US$ {{ (product.base_price_min ?? product.base_price ?? product.basePrice) | number:'1.2-2' }}
+                    US$ {{ (product.flash_base_price ?? product.flashBasePrice ?? product.base_price_min ?? product.base_price ?? product.basePrice) | number:'1.2-2' }}
                   </span>
                   <div class="flash-price-row">
                     @if ((product.flash_coverage || product.flashCoverage) === 'PARTIAL') {
