@@ -5,6 +5,7 @@ import { Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/rou
 import { effect } from '@angular/core';
 import { AuthClientService } from './core/services/auth-client.service';
 import { TenantSettingsClientService } from './core/services/tenant-settings-client.service';
+import { PwaUpdateService } from './core/services/pwa-update.service';
 import { ForcePasswordChangeModalComponent } from './features/auth/security/force-password-change-modal.component';
 
 interface TenantPublicSettingsResponse {
@@ -34,6 +35,7 @@ export class AppComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   readonly authService = inject(AuthClientService);
+  readonly pwaUpdate = inject(PwaUpdateService);
   private readonly tenantSettingsClient = inject(TenantSettingsClientService);
 
   constructor() {
@@ -70,6 +72,7 @@ export class AppComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.pwaUpdate.init();
     this.restoreSidebarPreference();
     this.resolveFallbackFromHostname();
     this.loadTenantIdentity();
@@ -102,6 +105,10 @@ export class AppComponent implements OnInit {
           this.communityName.set(res.data.community_name || '');
           if (typeof document !== 'undefined') {
             document.title = `${res.data.name} — Backoffice | Vitrina Mall`;
+            const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+            if (appleTitle) {
+              appleTitle.setAttribute('content', res.data.name.slice(0, 20));
+            }
           }
         }
       },
