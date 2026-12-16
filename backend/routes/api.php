@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ProductImageController;
 use App\Http\Controllers\Api\V1\StorefrontCatalogController;
 use App\Http\Controllers\Api\V1\TenantDashboardController;
+use App\Http\Controllers\Api\V1\PwaManifestController;
 use App\Http\Controllers\Api\V1\TenantSettingsController;
 use App\Http\Controllers\Api\V1\OrderAdminController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
@@ -44,6 +45,8 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
     // Configuración e Identidad Pública de la Tienda (US-S3-03)
     // ------------------------------------------------------------------------
     Route::get('/tenant/settings', [TenantSettingsController::class, 'show']);
+    Route::get('/pwa/admin-manifest.webmanifest', [PwaManifestController::class, 'adminManifest'])
+        ->name('api.v1.pwa.admin-manifest');
 
     // ------------------------------------------------------------------------
     // Catálogo Público para Storefront PWA (US-E04-02 / US-E06-02)
