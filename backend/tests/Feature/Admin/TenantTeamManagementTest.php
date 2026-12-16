@@ -32,6 +32,7 @@ beforeEach(function (): void {
             password varchar(255) NOT NULL,
             role varchar(30) NOT NULL DEFAULT 'customer',
             is_active boolean NOT NULL DEFAULT true,
+            can_operate_pos boolean NOT NULL DEFAULT false,
             must_change_password boolean NOT NULL DEFAULT false,
             password_changed_at timestamp with time zone NULL,
             remember_token varchar(100) NULL,

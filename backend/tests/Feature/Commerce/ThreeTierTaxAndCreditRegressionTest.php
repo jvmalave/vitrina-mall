@@ -60,6 +60,11 @@ test('libro de ventas del dashboard consolida el 100% del IVA causado en ventas 
                 taxable_subtotal NUMERIC(12,4) NOT NULL DEFAULT 0,
                 tax_amount NUMERIC(12,4) NOT NULL DEFAULT 0,
                 grand_total NUMERIC(12,4) NOT NULL DEFAULT 0,
+                bcv_rate_at_sale NUMERIC(16,4) NULL,
+                exempt_subtotal_ves NUMERIC(16,2) NULL,
+                taxable_subtotal_ves NUMERIC(16,2) NULL,
+                tax_amount_ves NUMERIC(16,2) NULL,
+                grand_total_ves NUMERIC(16,2) NULL,
                 created_at TIMESTAMP NOT NULL DEFAULT NOW()
             )
         ");
