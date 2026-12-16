@@ -56,7 +56,7 @@ beforeEach(function (): void {
             'name'               => 'Plan Pro',
             'slug'               => 'pro',
             'monthly_price'      => '79.0000',
-            'max_products'       => 1000,
+            'max_products'       => 200,
             'commission_rate'    => '1.00',
             'has_academy_access' => true,
             'is_active'          => true,

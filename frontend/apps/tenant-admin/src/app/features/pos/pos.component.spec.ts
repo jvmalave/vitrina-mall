@@ -70,6 +70,7 @@ describe('PosComponent (Gherkin: Agrupación POS, Barra Flotante y Drawer de Cob
   const mockSettingsService = {
     settingsState: signal(null),
     getSettings: vi.fn(() => of({ status: 'success', data: {} })),
+    getAdminSettings: vi.fn(() => of({ status: 'success', data: { financial: { prices_include_tax: true } } })),
     ensureTaxRatesLoaded: vi.fn(),
   };
 
