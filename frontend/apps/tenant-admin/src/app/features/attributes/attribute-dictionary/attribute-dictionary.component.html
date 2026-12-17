@@ -1,12 +1,12 @@
 <div class="attribute-dictionary-container">
-  <div class="header-action-pane d-flex justify-content-between align-items-center mb-4">
+  <div class="header-action-pane d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-3 mb-3 mb-md-4">
     <div>
       <h2 class="title mb-1">Diccionario de Atributos</h2>
       <p class="subtitle text-muted mb-0">
         Gestione los atributos y valores utilizados para las combinaciones de variantes de producto.
       </p>
     </div>
-    <button class="btn btn-primary" (click)="openCreateModal()">
+    <button class="btn btn-primary btn-create-attribute" (click)="openCreateModal()">
       <i class="bi bi-plus-lg me-1"></i> Nuevo Atributo
     </button>
   </div>
@@ -17,7 +17,7 @@
     </div>
     <div class="card-body p-0">
       <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0 attribute-dictionary-table">
           <thead class="table-light">
             <tr>
               <th scope="col" class="ps-4">ATRIBUTO</th>
@@ -27,26 +27,26 @@
           </thead>
           <tbody>
             @if (isLoading()) {
-              <tr>
+              <tr class="attribute-state-row">
                 <td colspan="3" class="text-center py-4 text-muted">
                   <div class="spinner-border spinner-border-sm me-2" role="status"></div>
                   Cargando catálogo de atributos...
                 </td>
               </tr>
             } @else if (attributes().length === 0) {
-              <tr>
+              <tr class="attribute-state-row">
                 <td colspan="3" class="text-center py-4 text-muted">
                   No se han registrado atributos en el catálogo. Haga clic en "Nuevo Atributo" para comenzar.
                 </td>
               </tr>
             } @else {
               @for (attr of attributes(); track attr.id) {
-                <tr>
-                  <td class="ps-4 fw-medium">
+                <tr class="attribute-row-card">
+                  <td class="ps-4 fw-medium attr-col-name">
                     {{ attr.name }}
                     <span class="text-muted d-block small">ID: {{ attr.id }}</span>
                   </td>
-                  <td>
+                  <td class="attr-col-values" data-label="Valores disponibles">
                     <div class="d-flex flex-wrap gap-1">
                       @for (val of attr.values; track val.id) {
                         <span class="badge bg-light text-dark border">
@@ -55,8 +55,8 @@
                       }
                     </div>
                   </td>
-                  <td class="text-end pe-4">
-                    <div class="btn-group btn-group-sm">
+                  <td class="text-end pe-4 attr-col-actions">
+                    <div class="btn-group btn-group-sm attribute-actions-group">
                       <button
                         class="btn btn-outline-primary"
                         (click)="openEditModal(attr)"
@@ -86,7 +86,7 @@
   @if (isModalOpen()) {
     <div class="modal-backdrop fade show"></div>
     <div class="modal d-block fade show" tabindex="-1">
-      <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title">
@@ -107,7 +107,7 @@
               </div>
 
               <div class="mb-3">
-                <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                   <label class="form-label mb-0">
                     {{ isEditMode() ? 'Nuevos Valores a Incorporar' : 'Valores del Atributo *' }}
                   </label>

@@ -160,11 +160,13 @@ export class AttributeDictionaryComponent implements OnInit {
   deleteAttribute(attribute: Attribute): void {
     this.notificationService
       .confirm(
+        '¿Eliminar atributo?',
         `¿Desea eliminar el atributo "${attribute.name}"? Esta acción será denegada si existen variantes con stock activo.`,
-        'Confirmar Borrado de Atributo'
+        'Sí, eliminar',
+        true
       )
-      .then((confirmed) => {
-        if (confirmed) {
+      .then((result: any) => {
+        if (result?.isConfirmed) {
           this.catalogService.deleteAttribute(attribute.id).subscribe({
             next: () => {
               this.notificationService.success(
@@ -178,7 +180,7 @@ export class AttributeDictionaryComponent implements OnInit {
                 err.status === 422
                   ? err.error?.error || 'No se puede eliminar: el atributo está vinculado a variantes con existencias activas.'
                   : 'Error de servidor al intentar eliminar el atributo.';
-              this.notificationService.error(msg, 'Restricción de Integridad (RN-E04-01.2)');
+              this.notificationService.error('No se puede eliminar el atributo', 'Este atributo está siendo usado por productos con inventario activo. Quítalo de esos productos o agota su stock antes de eliminarlo.');
             },
           });
         }

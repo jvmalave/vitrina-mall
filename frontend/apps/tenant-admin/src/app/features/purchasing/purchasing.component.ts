@@ -25,6 +25,7 @@ interface DraftOrderLine {
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './purchasing.component.html',
+  styleUrls: ['./purchasing.component.scss'],
 })
 export class PurchasingComponent implements OnInit {
   private readonly purchasingService = inject(PurchasingClientService);
@@ -49,7 +50,67 @@ export class PurchasingComponent implements OnInit {
   });
 
   readonly suppliers = signal<SupplierItem[]>([]);
+  readonly supplierSearchTerm = signal<string>('');
+  readonly supplierTermsFilter = signal<'all' | 'cash' | 'credit'>('all');
+
+  readonly filteredSuppliers = computed(() => {
+    const term = this.supplierSearchTerm().trim().toLowerCase();
+    const terms = this.supplierTermsFilter();
+    return this.suppliers().filter((s) => {
+      if (terms !== 'all' && s.payment_terms !== terms) return false;
+      if (!term) return true;
+      return [s.business_name, s.tax_id, s.contact_name, s.phone, s.email]
+        .some((v) => String(v ?? '').toLowerCase().includes(term));
+    });
+  });
   readonly orders = signal<PurchaseOrderRecord[]>([]);
+
+  // Filtros y paginación de Órdenes de Compra
+  readonly orderSearchTerm = signal<string>('');
+  readonly orderPeriod = signal<'all' | 'today' | 'week' | 'month' | 'custom'>('all');
+  readonly orderDateFrom = signal<string>('');
+  readonly orderDateTo = signal<string>('');
+  readonly orderPage = signal<number>(1);
+  readonly orderPageSize = 10;
+
+  readonly filteredOrders = computed(() => {
+    const term = this.orderSearchTerm().trim().toLowerCase();
+    const period = this.orderPeriod();
+    const fromStr = this.orderDateFrom();
+    const toStr = this.orderDateTo();
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfWeek = new Date(startOfToday);
+    startOfWeek.setDate(startOfToday.getDate() - ((startOfToday.getDay() + 6) % 7));
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    return this.orders().filter((po) => {
+      if (period !== 'all') {
+        const rawDate = po.ordered_at || (po as unknown as { created_at?: string }).created_at;
+        if (!rawDate) return false;
+        const d = new Date(rawDate);
+        if (Number.isNaN(d.getTime())) return false;
+        if (period === 'today' && d < startOfToday) return false;
+        if (period === 'week' && d < startOfWeek) return false;
+        if (period === 'month' && d < startOfMonth) return false;
+        if (period === 'custom') {
+          if (fromStr && d < new Date(fromStr + 'T00:00:00')) return false;
+          if (toStr && d > new Date(toStr + 'T23:59:59')) return false;
+        }
+      }
+      if (!term) return true;
+      return [po.order_number, po.supplier_name, po.supplier_tax_id, po.supplier_invoice_number, po.status]
+        .some((v) => String(v ?? '').toLowerCase().includes(term));
+    });
+  });
+
+  readonly orderTotalPages = computed(() => Math.max(1, Math.ceil(this.filteredOrders().length / this.orderPageSize)));
+
+  readonly paginatedOrders = computed(() => {
+    const page = Math.min(this.orderPage(), this.orderTotalPages());
+    const start = (page - 1) * this.orderPageSize;
+    return this.filteredOrders().slice(start, start + this.orderPageSize);
+  });
   readonly ledger = signal<SupplierLedgerEntry[]>([]);
   readonly variants = signal<InventoryVariantItem[]>([]);
 
@@ -148,6 +209,31 @@ export class PurchasingComponent implements OnInit {
     });
   }
 
+  setOrderPeriod(period: 'all' | 'today' | 'week' | 'month' | 'custom'): void {
+    this.orderPeriod.set(period);
+    this.orderPage.set(1);
+  }
+
+  onOrderSearchChange(value: string): void {
+    this.orderSearchTerm.set(value);
+    this.orderPage.set(1);
+  }
+
+  setOrderPage(page: number): void {
+    const target = Math.max(1, Math.min(page, this.orderTotalPages()));
+    this.orderPage.set(target);
+  }
+
+  private scrollToPanel(elementId: string): void {
+    if (typeof document === 'undefined') return;
+    setTimeout(() => {
+      const el = document.getElementById(elementId);
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 60);
+  }
+
   // --- PROVEEDORES ---
   openCreateSupplier(): void {
     this.activeTab.set('suppliers');
@@ -164,6 +250,7 @@ export class PurchasingComponent implements OnInit {
       is_active: true,
     };
     this.showSupplierForm.set(true);
+    this.scrollToPanel('po-supplier-form-panel');
   }
 
   openEditSupplier(s: SupplierItem): void {
@@ -180,6 +267,7 @@ export class PurchasingComponent implements OnInit {
       is_active: s.is_active,
     };
     this.showSupplierForm.set(true);
+    this.scrollToPanel('po-supplier-form-panel');
   }
 
   saveSupplier(): void {
@@ -234,6 +322,7 @@ export class PurchasingComponent implements OnInit {
         : [],
     };
     this.showOrderForm.set(true);
+    this.scrollToPanel('po-new-order-panel');
   }
 
   addOrderLine(): void {
@@ -367,16 +456,19 @@ export class PurchasingComponent implements OnInit {
     this.receivingOrder.set(null);
     this.showOrderForm.set(false);
     this.selectedOrderDetail.set(order);
+    this.scrollToPanel('po-detail-panel');
   }
 
   viewLedgerDetail(entry: SupplierLedgerEntry): void {
     this.selectedLedgerDetail.set(entry);
+    this.scrollToPanel('po-ledger-detail-panel');
   }
 
   // --- RECEPCIÓN DE MERCANCÍA ---
   openReceiveModal(order: PurchaseOrderRecord): void {
     this.selectedOrderDetail.set(null);
     this.receivingOrder.set(order);
+    this.scrollToPanel('po-receive-panel');
     this.receiveInvoiceNumber = order.supplier_invoice_number || '';
     this.receiveControlNumber = (order as unknown as { supplier_control_number?: string }).supplier_control_number || '';
     this.receiveInvoiceDate = (order as unknown as { invoice_date?: string }).invoice_date || new Date().toISOString().slice(0, 10);

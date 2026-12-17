@@ -1,5 +1,5 @@
-<div class="container-fluid py-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<div class="purchasing-page container-fluid py-3 py-md-4">
+  <div class="purchasing-header d-flex flex-wrap justify-content-between align-items-center mb-3 mb-md-4 gap-3">
     <div>
       <h2 class="h4 fw-bold mb-1">Compras y Abastecimiento</h2>
       <div *ngIf="purchasingPolicy() as pol" class="mt-1">
@@ -17,7 +17,7 @@
         Gestión de proveedores, órdenes de compra, costo promedio ponderado y cuentas por pagar.
       </p>
     </div>
-    <div class="d-flex gap-2">
+    <div class="purchasing-header-actions d-flex gap-2">
       <button type="button" class="btn btn-success btn-sm" (click)="openNewOrderForm()">
         + Nueva Orden de Compra
       </button>
@@ -40,7 +40,7 @@
   </div>
 
   <div *ngIf="isPurchasingEnabled()">
-<div class="row g-3 mb-4">
+<div class="row g-2 g-md-3 mb-3 mb-md-4 purchasing-kpi-grid">
     <div class="col-6 col-md-3">
       <div class="card border-0 shadow-sm h-100">
         <div class="card-body">
@@ -80,7 +80,7 @@
   </div>
 
   <!-- Navegación por Pestañas -->
-  <ul class="nav nav-tabs mb-4">
+  <ul class="nav nav-tabs purchasing-tabs mb-3 mb-md-4">
     <li class="nav-item">
       <button
         type="button"
@@ -111,7 +111,7 @@
   </ul>
 
   <!-- Formulario Inline: Nueva Orden de Compra (La factura/nota de entrega se registra al recepcionar) -->
-  <div *ngIf="showOrderForm()" class="card border-primary shadow-sm mb-4">
+  <div id="po-new-order-panel" *ngIf="showOrderForm()" class="card border-primary shadow-sm mb-4 purchasing-anchor-panel">
     <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
       <span class="fw-semibold">Emitir Nueva Orden de Compra</span>
       <button type="button" class="btn-close btn-close-white" (click)="showOrderForm.set(false)"></button>
@@ -134,7 +134,7 @@
       </div>
 
       <div class="table-responsive mb-3">
-        <table class="table table-sm align-middle">
+        <table class="table table-sm align-middle purchasing-order-lines-table">
           <thead class="table-light">
             <tr>
               <th>Producto / Variante (SKU)</th>
@@ -146,31 +146,31 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let line of orderForm.items; let i = index">
-              <td>
+            <tr class="ol-row-card" *ngFor="let line of orderForm.items; let i = index">
+              <td class="ol-col-variant" data-label="Producto / SKU">
                 <select class="form-select form-select-sm" [(ngModel)]="line.variant_id" (change)="onVariantSelected(line)">
                   <option *ngFor="let v of variants()" [ngValue]="v.id">
                     {{ v.product_name }} — {{ v.sku }} (Stock: {{ v.stock }})
                   </option>
                 </select>
               </td>
-              <td>
+              <td class="ol-col-qty" data-label="Cantidad">
                 <input type="number" min="1" class="form-control form-control-sm" [(ngModel)]="line.quantity_ordered" />
               </td>
-              <td>
+              <td class="ol-col-cost" data-label="Costo Unit. ($)">
                 <input type="number" min="0" step="0.01" class="form-control form-control-sm" [(ngModel)]="line.unit_cost" />
               </td>
-              <td>
+              <td class="ol-col-tax" data-label="Alícuota IVA">
                 <select class="form-select form-select-sm" [(ngModel)]="line.tax_rate">
                   @for (tr of (settingsClient?.availableTaxRates?.() ?? []); track tr.code) {
                     <option [ngValue]="+tr.rate">{{ tr.name }} ({{ tr.rate }}%)</option>
                   }
                 </select>
               </td>
-              <td class="text-end fw-semibold">
+              <td class="text-end fw-semibold ol-col-subtotal" data-label="Subtotal ($)">
                 ${{ (line.quantity_ordered * line.unit_cost) | number:'1.2-2' }}
               </td>
-              <td>
+              <td class="ol-col-remove">
                 <button type="button" class="btn btn-outline-danger btn-sm" (click)="removeOrderLine(i)" *ngIf="orderForm.items.length > 1">
                   ×
                 </button>
@@ -180,11 +180,11 @@
         </table>
       </div>
 
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div class="purchasing-form-footer d-flex flex-wrap justify-content-between align-items-center gap-3">
         <button type="button" class="btn btn-outline-secondary btn-sm" (click)="addOrderLine()">
           + Agregar Renglón
         </button>
-        <div class="text-end">
+        <div class="purchasing-totals-box text-end">
           <span class="me-3 small text-muted">Subtotal: <strong>${{ getOrderTotals().subtotal | number:'1.2-2' }}</strong></span>
           <span class="me-3 small text-muted">IVA Crédito: <strong>${{ getOrderTotals().tax | number:'1.2-2' }}</strong></span>
           <span class="h6 fw-bold text-primary me-3">Total: ${{ getOrderTotals().total | number:'1.2-2' }}</span>
@@ -197,7 +197,7 @@
   </div>
 
   <!-- Panel Inline: Detalle Completo de Orden de Compra -->
-  <div *ngIf="selectedOrderDetail() as detailOrder" class="card border-info shadow-sm mb-4">
+  <div id="po-detail-panel" *ngIf="selectedOrderDetail() as detailOrder" class="card border-info shadow-sm mb-4 purchasing-anchor-panel">
     <div class="card-header bg-info text-dark d-flex justify-content-between align-items-center">
       <span class="fw-bold">Detalle de Orden de Compra — {{ detailOrder.order_number }}</span>
       <button type="button" class="btn-close" (click)="selectedOrderDetail.set(null)"></button>
@@ -227,7 +227,7 @@
 
       <h6 class="fw-bold small text-uppercase text-muted mb-2">Renglones de la Orden</h6>
       <div class="table-responsive mb-3">
-        <table class="table table-sm table-bordered align-middle mb-0">
+        <table class="table table-sm table-bordered align-middle mb-0 purchasing-detail-items-table">
           <thead class="table-light">
             <tr>
               <th>Producto / SKU</th>
@@ -239,15 +239,15 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let item of detailOrder.items">
-              <td>{{ item.product_name }} <span class="badge bg-light text-dark border">{{ item.sku }}</span></td>
-              <td class="text-center">{{ item.quantity_ordered }}</td>
-              <td class="text-center fw-bold" [class.text-success]="item.quantity_received >= item.quantity_ordered">
+            <tr class="di-row-card" *ngFor="let item of detailOrder.items">
+              <td class="di-col-prod">{{ item.product_name }} <span class="badge bg-light text-dark border">{{ item.sku }}</span></td>
+              <td class="text-center" data-label="Pedido">{{ item.quantity_ordered }}</td>
+              <td class="text-center fw-bold" data-label="Recibido" [class.text-success]="item.quantity_received >= item.quantity_ordered">
                 {{ item.quantity_received }}
               </td>
-              <td class="text-end">${{ item.unit_cost | number:'1.2-2' }}</td>
-              <td class="text-end">{{ item.tax_rate }}%</td>
-              <td class="text-end fw-semibold">${{ item.line_total | number:'1.2-2' }}</td>
+              <td class="text-end" data-label="Costo Unit.">${{ item.unit_cost | number:'1.2-2' }}</td>
+              <td class="text-end" data-label="IVA">{{ item.tax_rate }}%</td>
+              <td class="text-end fw-semibold" data-label="Total Renglón">${{ item.line_total | number:'1.2-2' }}</td>
             </tr>
           </tbody>
         </table>
@@ -255,7 +255,7 @@
 
       <div *ngIf="getOrderPayments(detailOrder.id).length > 0" class="mb-3">
         <h6 class="fw-bold small text-uppercase text-muted mb-2">Movimientos Contables y Pagos Vinculados</h6>
-        <table class="table table-sm align-middle mb-0">
+        <table class="table table-sm align-middle mb-0 purchasing-detail-payments-table">
           <thead class="table-light">
             <tr>
               <th>Fecha</th>
@@ -265,11 +265,11 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let mov of getOrderPayments(detailOrder.id)">
-              <td class="small">{{ mov.created_at | date:'dd/MM/yyyy HH:mm' }}</td>
-              <td>{{ mov.entry_type === 'invoice' ? 'Cargo Recepción Mercancía' : 'Pago / Liquidación' }}</td>
-              <td class="small">{{ mov.payment_method || '—' }} · Ref: {{ mov.reference_number || '—' }}</td>
-              <td class="text-end fw-bold" [class.text-success]="mov.entry_type === 'payment'">
+            <tr class="dp-row-card" *ngFor="let mov of getOrderPayments(detailOrder.id)">
+              <td class="small dp-col-date">{{ mov.created_at | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td class="dp-col-concept">{{ mov.entry_type === 'invoice' ? 'Cargo Recepción Mercancía' : 'Pago / Liquidación' }}</td>
+              <td class="small dp-col-method">{{ mov.payment_method || '—' }} · Ref: {{ mov.reference_number || '—' }}</td>
+              <td class="text-end fw-bold dp-col-amount" [class.text-success]="mov.entry_type === 'payment'">
                 ${{ mov.amount | number:'1.2-2' }}
               </td>
             </tr>
@@ -277,8 +277,8 @@
         </table>
       </div>
 
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
-        <div class="d-flex gap-2">
+      <div class="purchasing-form-footer d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+        <div class="d-flex flex-wrap gap-2">
           <button type="button" class="btn btn-outline-success btn-sm" (click)="openWhatsAppOrder(detailOrder)">
             📲 Enviar por WhatsApp
           </button>
@@ -296,7 +296,7 @@
   </div>
 
   <!-- Panel Inline: Recepción de Mercancía -->
-  <div *ngIf="receivingOrder() as recOrder" class="card border-success shadow-sm mb-4">
+  <div id="po-receive-panel" *ngIf="receivingOrder() as recOrder" class="card border-success shadow-sm mb-4 purchasing-anchor-panel">
     <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
       <span class="fw-semibold">Recepcionar Mercancía — {{ recOrder.order_number }} ({{ recOrder.supplier_name }})</span>
       <button type="button" class="btn-close btn-close-white" (click)="receivingOrder.set(null)"></button>
@@ -344,7 +344,7 @@
         </div>
       </div>
 
-      <table class="table table-sm align-middle mb-3">
+      <table class="table table-sm align-middle mb-3 purchasing-receive-table">
         <thead class="table-light">
           <tr>
             <th>Producto / SKU</th>
@@ -355,12 +355,12 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let item of recOrder.items">
-            <td>{{ item.product_name }} <span class="badge bg-light text-dark border">{{ item.sku }}</span></td>
-            <td class="text-center">{{ item.quantity_ordered }}</td>
-            <td class="text-center">{{ item.quantity_received }}</td>
-            <td class="text-center">${{ item.unit_cost | number:'1.2-2' }}</td>
-            <td>
+          <tr class="rec-row-card" *ngFor="let item of recOrder.items">
+            <td class="rec-col-prod">{{ item.product_name }} <span class="badge bg-light text-dark border">{{ item.sku }}</span></td>
+            <td class="text-center" data-label="Pedido">{{ item.quantity_ordered }}</td>
+            <td class="text-center" data-label="Ya Recibido">{{ item.quantity_received }}</td>
+            <td class="text-center" data-label="Costo ($)">${{ item.unit_cost | number:'1.2-2' }}</td>
+            <td class="rec-col-input" data-label="Recibir Ahora">
               <input
                 type="number"
                 min="0"
@@ -372,7 +372,7 @@
         </tbody>
       </table>
 
-      <div class="d-flex justify-content-end gap-2">
+      <div class="purchasing-form-footer d-flex flex-wrap justify-content-end gap-2">
         <button type="button" class="btn btn-outline-secondary btn-sm" (click)="receivingOrder.set(null)">Cancelar</button>
         <button type="button" class="btn btn-success btn-sm" [disabled]="isSubmitting()" (click)="confirmReceive()">
           Confirmar Ingreso a Inventario y Recalcular Costos
@@ -382,9 +382,37 @@
   </div>
 
   <!-- TAB 1: ÓRDENES DE COMPRA -->
-  <div *ngIf="activeTab() === 'orders'" class="card border-0 shadow-sm">
+  <div *ngIf="activeTab() === 'orders'" class="card border-0 shadow-sm overflow-hidden">
+    <div class="p-3 border-bottom bg-light-subtle">
+      <div class="po-period-pills mb-2">
+        <button type="button" class="btn btn-sm" [ngClass]="orderPeriod() === 'today' ? 'btn-dark' : 'btn-light border text-dark'" (click)="setOrderPeriod('today')">Hoy</button>
+        <button type="button" class="btn btn-sm" [ngClass]="orderPeriod() === 'week' ? 'btn-dark' : 'btn-light border text-dark'" (click)="setOrderPeriod('week')">Esta Semana</button>
+        <button type="button" class="btn btn-sm" [ngClass]="orderPeriod() === 'month' ? 'btn-dark' : 'btn-light border text-dark'" (click)="setOrderPeriod('month')">Este Mes</button>
+        <button type="button" class="btn btn-sm" [ngClass]="orderPeriod() === 'all' ? 'btn-dark' : 'btn-light border text-dark'" (click)="setOrderPeriod('all')">Todo el Histórico</button>
+        <button type="button" class="btn btn-sm" [ngClass]="orderPeriod() === 'custom' ? 'btn-dark' : 'btn-light border text-dark'" (click)="setOrderPeriod('custom')">Rango de Fechas</button>
+      </div>
+      <div *ngIf="orderPeriod() === 'custom'" class="row g-2 mb-2">
+        <div class="col-6 col-md-3">
+          <input type="date" class="form-control form-control-sm" [ngModel]="orderDateFrom()" (ngModelChange)="orderDateFrom.set($event); orderPage.set(1)" />
+        </div>
+        <div class="col-6 col-md-3">
+          <input type="date" class="form-control form-control-sm" [ngModel]="orderDateTo()" (ngModelChange)="orderDateTo.set($event); orderPage.set(1)" />
+        </div>
+      </div>
+      <div class="input-group input-group-sm">
+        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
+        <input
+          type="text"
+          class="form-control border-start-0 ps-0"
+          placeholder="Buscar por N° orden, proveedor, RIF o factura..."
+          [ngModel]="orderSearchTerm()"
+          (ngModelChange)="onOrderSearchChange($event)"
+        />
+        <button *ngIf="orderSearchTerm()" type="button" class="btn btn-outline-secondary" (click)="onOrderSearchChange('')">✕</button>
+      </div>
+    </div>
     <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
+      <table class="table table-hover align-middle mb-0 purchasing-orders-table">
         <thead class="table-light">
           <tr>
             <th>N° Orden</th>
@@ -398,17 +426,17 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let po of orders()">
-            <td class="fw-bold">{{ po.order_number }}</td>
-            <td>
-              <div>{{ po.supplier_name }}</div>
+          <tr class="po-row-card" *ngFor="let po of paginatedOrders()">
+            <td class="fw-bold po-col-number">{{ po.order_number }}</td>
+            <td class="po-col-supplier">
+              <div class="fw-semibold">{{ po.supplier_name }}</div>
               <small class="text-muted">{{ po.supplier_tax_id }}</small>
             </td>
-            <td>{{ po.supplier_invoice_number || '—' }}</td>
-            <td class="text-end">${{ po.subtotal | number:'1.2-2' }}</td>
-            <td class="text-end">${{ po.tax_amount | number:'1.2-2' }}</td>
-            <td class="text-end fw-bold">${{ po.total_amount | number:'1.2-2' }}</td>
-            <td>
+            <td class="po-col-invoice" data-label="Factura">{{ po.supplier_invoice_number || '—' }}</td>
+            <td class="text-end po-col-subtotal" data-label="Subtotal">${{ po.subtotal | number:'1.2-2' }}</td>
+            <td class="text-end po-col-tax" data-label="IVA Créd.">${{ po.tax_amount | number:'1.2-2' }}</td>
+            <td class="text-end fw-bold po-col-total" data-label="Total USD">${{ po.total_amount | number:'1.2-2' }}</td>
+            <td class="po-col-status">
               <span
                 class="badge"
                 [ngClass]="{
@@ -421,7 +449,7 @@
                 {{ po.status }}
               </span>
             </td>
-            <td class="text-end">
+            <td class="text-end po-col-actions">
               <div class="d-inline-flex gap-1">
                 <button
                   type="button"
@@ -439,17 +467,24 @@
               </div>
             </td>
           </tr>
-          <tr *ngIf="orders().length === 0">
+          <tr class="purchasing-empty-row" *ngIf="filteredOrders().length === 0">
             <td colspan="8" class="text-center text-muted py-4">No hay órdenes de compra registradas aún.</td>
           </tr>
         </tbody>
       </table>
     </div>
+    <div *ngIf="filteredOrders().length > 0" class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 border-top bg-light small">
+      <span class="text-secondary">Página {{ orderPage() }} de {{ orderTotalPages() }} ({{ filteredOrders().length }} orden(es))</span>
+      <div class="btn-group btn-group-sm">
+        <button type="button" class="btn btn-outline-secondary" [disabled]="orderPage() <= 1" (click)="setOrderPage(orderPage() - 1)">← Anterior</button>
+        <button type="button" class="btn btn-outline-secondary" [disabled]="orderPage() >= orderTotalPages()" (click)="setOrderPage(orderPage() + 1)">Siguiente →</button>
+      </div>
+    </div>
   </div>
 
   <!-- TAB 2: PROVEEDORES -->
   <div *ngIf="activeTab() === 'suppliers'">
-    <div *ngIf="showSupplierForm()" class="card border-0 shadow-sm mb-4">
+    <div id="po-supplier-form-panel" *ngIf="showSupplierForm()" class="card border-0 shadow-sm mb-4 purchasing-anchor-panel">
       <div class="card-header bg-light fw-semibold">
         {{ editingSupplierId() ? 'Editar Proveedor' : 'Registrar Nuevo Proveedor' }}
       </div>
@@ -501,9 +536,27 @@
       </div>
     </div>
 
-    <div class="card border-0 shadow-sm">
+    <div class="card border-0 shadow-sm overflow-hidden">
+      <div class="p-3 border-bottom bg-light-subtle">
+        <div class="d-flex flex-wrap gap-1 mb-2">
+          <button type="button" class="btn btn-sm" [ngClass]="supplierTermsFilter() === 'all' ? 'btn-dark' : 'btn-light border text-dark'" (click)="supplierTermsFilter.set('all')">Todos ({{ suppliers().length }})</button>
+          <button type="button" class="btn btn-sm" [ngClass]="supplierTermsFilter() === 'cash' ? 'btn-dark' : 'btn-light border text-dark'" (click)="supplierTermsFilter.set('cash')">Contado</button>
+          <button type="button" class="btn btn-sm" [ngClass]="supplierTermsFilter() === 'credit' ? 'btn-dark' : 'btn-light border text-dark'" (click)="supplierTermsFilter.set('credit')">Crédito</button>
+        </div>
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
+          <input
+            type="text"
+            class="form-control border-start-0 ps-0"
+            placeholder="Buscar proveedor por razón social, RIF, contacto o teléfono..."
+            [ngModel]="supplierSearchTerm()"
+            (ngModelChange)="supplierSearchTerm.set($event)"
+          />
+          <button *ngIf="supplierSearchTerm()" type="button" class="btn btn-outline-secondary" (click)="supplierSearchTerm.set('')">✕</button>
+        </div>
+      </div>
       <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0 purchasing-suppliers-table">
           <thead class="table-light">
             <tr>
               <th>RIF / Cédula</th>
@@ -515,24 +568,24 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let s of suppliers()">
-              <td class="fw-semibold">{{ s.tax_id }}</td>
-              <td>{{ s.business_name }}</td>
-              <td>
+            <tr class="sup-row-card" *ngFor="let s of filteredSuppliers()">
+              <td class="fw-semibold sup-col-rif">{{ s.tax_id }}</td>
+              <td class="sup-col-name">{{ s.business_name }}</td>
+              <td class="sup-col-contact" data-label="Contacto">
                 <div>{{ s.contact_name || '—' }}</div>
                 <small class="text-muted">{{ s.phone }} {{ s.email ? '· ' + s.email : '' }}</small>
               </td>
-              <td>
+              <td class="sup-col-terms">
                 <span class="badge" [ngClass]="s.payment_terms === 'credit' ? 'bg-info text-dark' : 'bg-light text-dark border'">
                   {{ s.payment_terms === 'credit' ? 'Crédito (' + s.credit_days + ' días)' : 'Contado' }}
                 </span>
               </td>
-              <td class="text-end fw-bold" [class.text-danger]="+s.current_balance > 0">${{ s.current_balance }}</td>
-              <td class="text-end">
+              <td class="text-end fw-bold sup-col-balance" data-label="Saldo CxP ($)" [class.text-danger]="+s.current_balance > 0">${{ s.current_balance | number:'1.2-2' }}</td>
+              <td class="text-end sup-col-actions">
                 <button type="button" class="btn btn-warning btn-sm" (click)="openEditSupplier(s)">Editar</button>
               </td>
             </tr>
-            <tr *ngIf="suppliers().length === 0">
+            <tr class="purchasing-empty-row" *ngIf="filteredSuppliers().length === 0">
               <td colspan="6" class="text-center text-muted py-4">No hay proveedores registrados.</td>
             </tr>
           </tbody>
@@ -552,7 +605,7 @@
   </div>
   <div *ngIf="activeTab() === 'ledger' && canUseLedger()">
     <!-- Detalle de Pago / Movimiento Seleccionado -->
-    <div *ngIf="selectedLedgerDetail() as payDetail" class="card border-info shadow-sm mb-4">
+    <div id="po-ledger-detail-panel" *ngIf="selectedLedgerDetail() as payDetail" class="card border-info shadow-sm mb-4 purchasing-anchor-panel">
       <div class="card-header bg-info text-dark d-flex justify-content-between align-items-center">
         <span class="fw-bold">Detalle de Movimiento / Comprobante de Pago</span>
         <button type="button" class="btn-close" (click)="selectedLedgerDetail.set(null)"></button>
@@ -627,9 +680,9 @@
       </div>
     </div>
 
-    <div class="card border-0 shadow-sm">
+    <div class="card border-0 shadow-sm overflow-hidden">
       <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0 purchasing-ledger-table">
           <thead class="table-light">
             <tr>
               <th>Fecha</th>
@@ -642,26 +695,26 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let entry of ledger()">
-              <td class="small">{{ entry.created_at | date:'dd/MM/yyyy HH:mm' }}</td>
-              <td>{{ entry.supplier_name }}</td>
-              <td>
+            <tr class="led-row-card" *ngFor="let entry of ledger()">
+              <td class="small led-col-date">{{ entry.created_at | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td class="led-col-supplier">{{ entry.supplier_name }}</td>
+              <td class="led-col-type">
                 <span class="badge" [ngClass]="entry.entry_type === 'invoice' ? 'bg-warning text-dark' : 'bg-success'">
                   {{ entry.entry_type === 'invoice' ? 'Factura Compra' : 'Abono / Pago' }}
                 </span>
               </td>
-              <td class="small">{{ entry.reference_number || '—' }} <span *ngIf="entry.order_number">({{ entry.order_number }})</span></td>
-              <td class="text-end fw-semibold" [class.text-success]="entry.entry_type === 'payment'">
+              <td class="small led-col-ref" data-label="Referencia / Orden">{{ entry.reference_number || '—' }} <span *ngIf="entry.order_number">({{ entry.order_number }})</span></td>
+              <td class="text-end fw-semibold led-col-amount" data-label="Movimiento ($)" [class.text-success]="entry.entry_type === 'payment'">
                 ${{ entry.amount | number:'1.2-2' }}
               </td>
-              <td class="text-end fw-bold">${{ entry.balance_after | number:'1.2-2' }}</td>
-              <td class="text-end">
+              <td class="text-end fw-bold led-col-balance" data-label="Saldo ($)">${{ entry.balance_after | number:'1.2-2' }}</td>
+              <td class="text-end led-col-action">
                 <button type="button" class="btn btn-outline-secondary btn-sm" (click)="viewLedgerDetail(entry)">
                   Ver Detalle
                 </button>
               </td>
             </tr>
-            <tr *ngIf="ledger().length === 0">
+            <tr class="purchasing-empty-row" *ngIf="ledger().length === 0">
               <td colspan="7" class="text-center text-muted py-4">Sin movimientos en el libro mayor de proveedores.</td>
             </tr>
           </tbody>
