@@ -7,6 +7,7 @@ namespace App\Listeners\Commerce;
 use App\Events\Commerce\OrderCreatedEvent;
 use App\Jobs\Commerce\SendOrderCreatedCustomerWhatsAppJob;
 use App\Jobs\Commerce\SendOrderCreatedMerchantWhatsAppJob;
+use App\Jobs\Commerce\SendOrderCreatedMerchantPushJob;
 
 /**
  * Orquestador de efectos secundarios asíncronos tras registrar una nueva orden.
@@ -18,5 +19,6 @@ final class OrderCreatedListener
     {
         SendOrderCreatedCustomerWhatsAppJob::dispatch($event->orderId, $event->tenantUuid);
         SendOrderCreatedMerchantWhatsAppJob::dispatch($event->orderId, $event->tenantUuid);
+        SendOrderCreatedMerchantPushJob::dispatch($event->orderId, $event->tenantUuid);
     }
 }

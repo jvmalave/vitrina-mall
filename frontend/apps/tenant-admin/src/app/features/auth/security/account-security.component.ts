@@ -1,8 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthClientService } from '../../../core/services/auth-client.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { PwaPushService } from '../../../core/services/pwa-push.service';
 import {
   evaluatePasswordPolicy,
   PasswordChecklistComponent,
@@ -24,6 +25,62 @@ import {
         <span class="badge bg-light text-dark border px-3 py-2">
           Rol activo: <strong class="text-uppercase">{{ authService.currentRole() }}</strong>
         </span>
+      </div>
+
+      <!-- Tarjeta de Notificaciones Push PWA -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-3 p-md-4">
+          <div class="row g-3 align-items-center">
+            <div class="col-12 col-md-7">
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <h6 class="fw-bold text-dark mb-0">🔔 Notificaciones Push en este Dispositivo</h6>
+                <span class="badge" [ngClass]="pushService.isSubscribed() ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-light text-secondary border'">
+                  {{ pushService.isSubscribed() ? 'Activas' : 'Inactivas' }}
+                </span>
+              </div>
+              <p class="text-muted small mb-1">
+                Recibe alertas en tiempo real cuando entren nuevos pedidos o reportes de Pago Móvil.
+              </p>
+              <div class="small text-secondary">
+                Dispositivos vinculados en tu cuenta: <strong>{{ pushService.subscribedDevices() }}</strong>
+                @if (!pushService.isSupported()) {
+                  <span class="d-block text-warning-emphasis mt-1">
+                    Requiere HTTPS (o localhost) y navegador compatible con Service Worker.
+                  </span>
+                }
+              </div>
+            </div>
+            <div class="col-12 col-md-5 d-grid d-md-flex justify-content-md-end gap-2">
+              @if (pushService.isSubscribed()) {
+                <button
+                  type="button"
+                  class="btn btn-outline-primary btn-sm fw-semibold"
+                  [disabled]="pushService.isBusy()"
+                  (click)="onTestPush()"
+                >
+                  Probar Alerta
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline-danger btn-sm fw-semibold"
+                  [disabled]="pushService.isBusy()"
+                  (click)="onTogglePush()"
+                >
+                  Desactivar
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="btn btn-dark btn-sm fw-semibold px-3"
+                  [disabled]="pushService.isBusy() || !pushService.isSupported()"
+                  (click)="onTogglePush()"
+                >
+                  {{ pushService.isBusy() ? 'Activando...' : 'Activar Alertas Push' }}
+                </button>
+              }
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Tarjeta de Estado de Vigencia -->
@@ -149,7 +206,8 @@ import {
     </div>
   `,
 })
-export class AccountSecurityComponent {
+export class AccountSecurityComponent implements OnInit {
+  readonly pushService = inject(PwaPushService);
   readonly authService = inject(AuthClientService);
   private readonly notificationService = inject(NotificationService);
 
@@ -171,6 +229,35 @@ export class AccountSecurityComponent {
   readonly canSubmit = computed(
     () => this.isPinValid() && this.policyStatus().isComplete && this.passwordsMatch()
   );
+
+  ngOnInit(): void {
+    if (this.pushService.isSupported()) {
+      void this.pushService.refreshStatus();
+    }
+  }
+
+  async onTogglePush(): Promise<void> {
+    try {
+      if (this.pushService.isSubscribed()) {
+        await this.pushService.unsubscribeCurrentDevice();
+        this.notificationService.toast('Notificaciones push desactivadas en este dispositivo', 'info');
+      } else {
+        await this.pushService.subscribeCurrentDevice();
+        this.notificationService.toast('Notificaciones push activadas correctamente', 'success');
+      }
+    } catch (err: any) {
+      this.notificationService.warning('Notificaciones Push', err?.message || 'No se pudo actualizar la suscripción.');
+    }
+  }
+
+  async onTestPush(): Promise<void> {
+    try {
+      const res = await this.pushService.sendTestNotification();
+      this.notificationService.toast(`Prueba enviada (${res.sent} entregada/s)`, 'success');
+    } catch (err: any) {
+      this.notificationService.warning('Prueba Push', err?.error?.message || 'No se pudo enviar la notificación de prueba.');
+    }
+  }
 
   toggleShowPassword(): void {
     this.showPassword.update((v) => !v);
