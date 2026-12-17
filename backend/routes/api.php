@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\SaaS\ForensicAuditController;
 use App\Http\Controllers\Api\V1\SaaS\ExchangeRateAdminController;
 use App\Http\Controllers\Api\V1\SaaS\TaxRateAdminController;
 
+use App\Http\Controllers\Api\V1\Admin\PushSubscriptionController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function () {
@@ -120,6 +121,15 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
 
         // Ciclo de vida y seguridad de contraseñas (US-E01-05)
         Route::post('auth/force-change-password', [AuthController::class, 'forceChangePassword']);
+
+        // Notificaciones Push PWA (Web Push VAPID)
+        Route::prefix('admin/push')->group(function () {
+            Route::get('/vapid-public-key', [PushSubscriptionController::class, 'publicKey']);
+            Route::get('/status', [PushSubscriptionController::class, 'status']);
+            Route::post('/subscribe', [PushSubscriptionController::class, 'subscribe']);
+            Route::post('/unsubscribe', [PushSubscriptionController::class, 'unsubscribe']);
+            Route::post('/test', [PushSubscriptionController::class, 'sendTest']);
+        });
         Route::post('auth/password/request-pin', [AuthController::class, 'requestPasswordPin']);
         Route::post('auth/password/change', [AuthController::class, 'changePasswordWithPin']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
