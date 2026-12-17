@@ -1,8 +1,8 @@
-<div class="product-list-container container-fluid py-4">
+<div class="product-list-container container-fluid py-3 py-md-4">
   <div class="row justify-content-center">
     <div class="col-12 col-xl-11">
       <!-- Encabezado y Acción Principal -->
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+      <div class="product-list-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 mb-md-4">
         <div>
           <h1 class="h3 fw-bold text-primary mb-1">Catálogo de Productos</h1>
           <p class="text-secondary small mb-0">Administra los productos maestros, existencias consolidadas y matrices de variantes.</p>
@@ -20,10 +20,10 @@
             </span>
           </div>
         </div>
-        <div>
+        <div class="product-list-cta">
           <button
             type="button"
-            class="btn d-inline-flex align-items-center gap-2 px-3 fw-semibold shadow-sm"
+            class="btn d-inline-flex align-items-center justify-content-center gap-2 px-3 fw-semibold shadow-sm"
             [ngClass]="catalogPolicy()?.is_reached ? 'btn-outline-danger' : 'btn-primary'"
             [title]="catalogPolicy()?.is_reached ? 'Has alcanzado el límite de productos de tu plan actual' : 'Crear nuevo producto'"
             (click)="navigateToCreate()"
@@ -34,7 +34,7 @@
       </div>
 
       <!-- Barra de Filtro y Búsqueda Reactiva -->
-      <div class="card border-subtle shadow-sm p-3 mb-4">
+      <div class="card border-subtle shadow-sm p-3 mb-3 mb-md-4">
         <div class="row g-2 align-items-center">
           <div class="col-12 col-md-6 col-lg-5">
             <div class="input-group">
@@ -102,7 +102,7 @@
       <!-- Tabla de Productos -->
       <div *ngIf="!isLoading() && filteredProducts().length > 0" class="card border-subtle shadow-sm overflow-hidden mb-4">
         <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
+          <table class="table table-hover align-middle mb-0 product-list-table">
             <thead class="table-light small">
               <tr>
                 <th style="width: 70px;">Portada</th>
@@ -115,9 +115,9 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let product of filteredProducts()">
+              <tr class="product-row-card" *ngFor="let product of filteredProducts()">
                 <!-- Miniatura WebP con Fallback Seguro -->
-                <td>
+                <td class="col-thumb">
                   <div class="product-thumb-box rounded-3 overflow-hidden border d-flex align-items-center justify-content-center">
                     <img
                       *ngIf="findCoverImage(product)"
@@ -133,7 +133,7 @@
                 </td>
 
                 <!-- Nombre y Slug -->
-                <td>
+                <td class="col-name">
                   <div class="d-flex flex-column">
                     <span class="fw-semibold text-primary">{{ product.name }}</span>
                     <small class="text-secondary font-monospace" style="font-size: 0.72rem;">
@@ -143,21 +143,21 @@
                 </td>
 
                 <!-- Categoría -->
-                <td>
+                <td class="col-category">
                   <span class="badge bg-light text-dark border">
                     {{ product.category?.name || 'Sin categoría' }}
                   </span>
                 </td>
 
                 <!-- Precio Base -->
-                <td>
+                <td class="col-price">
                   <span class="fw-semibold text-primary">
-                    ${{ product.base_price }}
+                    ${{ product.base_price | number:'1.2-2' }}
                   </span>
                 </td>
 
                 <!-- Variantes -->
-                <td>
+                <td class="col-variants">
                   <div class="d-flex flex-column gap-1">
                     <span class="badge bg-secondary-subtle text-secondary small text-start">
                       {{ product.variants?.length || 0 }} {{ (product.variants?.length === 1) ? 'combinación' : 'combinaciones' }}
@@ -178,7 +178,7 @@
                 </td>
 
                 <!-- Stock Consolidado -->
-                <td>
+                <td class="col-stock">
                   <span
                     class="badge"
                     [ngClass]="calculateTotalStock(product) > 0 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'"
@@ -188,7 +188,7 @@
                 </td>
 
                 <!-- Acciones: Editar y Eliminar -->
-                <td class="text-end">
+                <td class="col-actions text-end">
                   <div class="btn-group btn-group-sm">
                     <button
                       type="button"
@@ -214,7 +214,7 @@
         </div>
 
         <!-- Paginación -->
-        <div class="d-flex justify-content-between align-items-center px-4 py-3 border-top border-light bg-light small">
+        <div class="product-list-pagination d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 px-md-4 py-3 border-top border-light bg-light small">
           <span class="text-secondary">
             Mostrando página {{ currentPage() }} de {{ lastPage() }} (Total: {{ totalItems() }} productos)
           </span>

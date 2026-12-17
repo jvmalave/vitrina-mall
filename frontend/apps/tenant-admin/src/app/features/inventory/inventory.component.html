@@ -1,6 +1,6 @@
-<div class="inventory-container container-fluid py-4">
+<div class="inventory-container container-fluid py-3 py-md-4" [class.has-dirty-actions]="dirtyItemsCount() > 0">
   <!-- Cabecera de la Vista -->
-  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-3">
+  <div class="inventory-header d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-3 mb-md-4 gap-3">
     <div>
       <h1 class="h3 fw-bold text-dark mb-1">Gestión Masiva de Inventario y Costos</h1>
       <p class="text-secondary small mb-0">
@@ -9,7 +9,7 @@
     </div>
 
     <!-- Indicador de Cambios Pendientes y Botón Guardar -->
-    <div class="d-flex align-items-center gap-2">
+    <div class="inventory-header-actions d-flex align-items-center gap-2" [class.is-dirty-floating]="dirtyItemsCount() > 0">
       <button 
         type="button" 
         class="btn btn-outline-secondary d-flex align-items-center gap-1"
@@ -31,12 +31,12 @@
   </div>
 
   <!-- Barra de Filtros y Búsqueda -->
-  <div class="card border-0 shadow-sm rounded-4 p-3 mb-4 surface-card">
+  <div class="card border-0 shadow-sm rounded-4 p-3 mb-3 mb-md-4 surface-card">
     <div class="row g-3 align-items-center">
       <div class="col-12 col-md-6 col-lg-5">
         <div class="input-group">
           <span class="input-group-text bg-transparent border-end-0 text-secondary">
-            <i class="bi bi-search">🔍</i>
+            <i class="bi bi-search"></i>
           </span>
           <input 
             type="text" 
@@ -81,7 +81,7 @@
   <!-- Tabla Reactiva de Inventario -->
   <div class="card border-0 shadow-sm rounded-4 overflow-hidden surface-card">
     <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
+      <table class="table table-hover align-middle mb-0 inventory-table">
         <thead class="table-light border-bottom text-secondary small text-uppercase">
           <tr>
             <th class="ps-4 py-3" style="min-width: 155px;">SKU</th>
@@ -97,14 +97,14 @@
           </tr>
         </thead>
         <tbody class="divide-y">
-          <tr [id]="'sku-row-' + item.sku" *ngFor="let item of inventoryList(); trackBy: trackByVariantId" [class.table-warning-subtle]="item.isDirty">
+          <tr class="inventory-row-card" [id]="'sku-row-' + item.sku" *ngFor="let item of inventoryList(); trackBy: trackByVariantId" [class.table-warning-subtle]="item.isDirty">
             <!-- SKU -->
-            <td class="ps-4">
+            <td class="ps-4 inv-col-sku">
               <span class="font-monospace fw-semibold text-dark">{{ item.sku }}</span>
             </td>
 
             <!-- Producto -->
-            <td>
+            <td class="inv-col-product">
               <div class="fw-semibold text-dark text-truncate" style="max-width: 220px;" [title]="item.product_name">
                 {{ item.product_name }}
               </div>
@@ -112,14 +112,14 @@
             </td>
 
             <!-- Variación -->
-            <td>
+            <td class="inv-col-variant">
               <span class="badge bg-light text-secondary border px-2 py-1 rounded-2 small">
                 {{ item.combination || 'Única' }}
               </span>
             </td>
 
             <!-- Edición de Stock -->
-            <td>
+            <td class="inv-col-stock" data-label="Stock Físico">
               <input 
                 type="number" 
                 min="0"
@@ -131,7 +131,7 @@
             </td>
 
             <!-- Edición de Umbral Dinámico -->
-            <td>
+            <td class="inv-col-threshold" data-label="Umbral Mín.">
               <input 
                 type="number" 
                 min="0"
@@ -142,7 +142,7 @@
             </td>
 
             <!-- Edición de Costo Unitario ($) -->
-            <td>
+            <td class="inv-col-cost" data-label="Costo ($)">
               <input 
                 type="number" 
                 min="0"
@@ -153,7 +153,7 @@
             </td>
 
             <!-- Edición de Precio de Venta ($) -->
-            <td>
+            <td class="inv-col-price" data-label="Precio ($)">
               <input 
                 type="number" 
                 min="0"
@@ -164,7 +164,7 @@
             </td>
 
             <!-- Margen Unitario Calculado en Vivo -->
-            <td class="text-center">
+            <td class="text-center inv-col-margin" data-label="Margen">
               <span 
                 class="badge rounded-pill px-2 py-1 small fw-semibold"
                 [ngClass]="getRowProfitMargin(item) > 0 
@@ -175,7 +175,7 @@
             </td>
 
             <!-- Badge de Estado de Inventario -->
-            <td class="text-center">
+            <td class="text-center inv-col-status">
               <span *ngIf="item.is_low_stock" class="badge rounded-pill bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 small">
                 Crítico
               </span>
@@ -185,7 +185,7 @@
             </td>
 
             <!-- Botón Restaurar Fila -->
-            <td class="pe-4 text-center">
+            <td class="pe-4 text-center inv-col-action">
               <button 
                 *ngIf="item.isDirty" 
                 type="button" 
@@ -198,7 +198,7 @@
           </tr>
 
           <!-- Estado Vacío -->
-          <tr *ngIf="!isLoading() && inventoryList().length === 0">
+          <tr class="inventory-empty-row" *ngIf="!isLoading() && inventoryList().length === 0">
             <td colspan="10" class="text-center py-5">
               <div class="text-secondary mb-2 fs-1">📦</div>
               <div class="fw-semibold text-dark">No se encontraron variantes en el catálogo</div>
