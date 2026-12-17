@@ -24,3 +24,159 @@
 .cursor-pointer {
   cursor: pointer;
 }
+
+
+/* === PWA Responsive Ajustes de Tienda (Bloque 4) === */
+@media (max-width: 991.98px) {
+  .settings-container {
+    .settings-header h1 {
+      font-size: 1.32rem;
+      line-height: 1.2;
+    }
+
+    .settings-save-cta {
+      width: 100%;
+
+      .btn {
+        width: 100%;
+        min-height: 44px;
+      }
+    }
+
+    .settings-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.35rem;
+      border-bottom: 0;
+
+      .nav-item {
+        width: 100%;
+      }
+
+      .nav-link {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+        text-align: center;
+        white-space: normal;
+        line-height: 1.2;
+        font-size: 0.76rem;
+        padding: 0.55rem 0.4rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        background: #ffffff;
+        color: #334155;
+
+        &.active {
+          background: #0f172a;
+          border-color: #0f172a;
+          color: #ffffff;
+
+          .badge {
+            background-color: #ffffff !important;
+            color: #0f172a !important;
+          }
+        }
+      }
+    }
+
+    .card.p-4 {
+      padding: 1rem !important;
+    }
+
+    .table-responsive {
+      overflow-x: visible;
+    }
+
+    .settings-team-table {
+      display: block;
+      width: 100%;
+
+      thead {
+        display: none;
+      }
+
+      tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
+      tr.team-row-card {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem 0.65rem;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 0.85rem;
+
+        td {
+          display: block;
+          padding: 0 !important;
+          border: 0 !important;
+          text-align: left !important;
+          min-width: 0;
+        }
+
+        td[data-label]::before {
+          content: attr(data-label);
+          display: block;
+          font-size: 0.65rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.03em;
+          color: #64748b;
+          margin-bottom: 0.2rem;
+        }
+
+        td.tm-col-user {
+          grid-column: 1 / 2;
+          grid-row: 1 / 2;
+        }
+
+        td.tm-col-status {
+          grid-column: 2 / 3;
+          grid-row: 1 / 2;
+          text-align: right !important;
+        }
+
+        td.tm-col-role {
+          grid-column: 1 / 2;
+          grid-row: 2 / 3;
+
+          .form-select {
+            width: 100% !important;
+          }
+        }
+
+        td.tm-col-pos {
+          grid-column: 2 / 3;
+          grid-row: 2 / 3;
+        }
+
+        td.tm-col-actions {
+          grid-column: 1 / 3;
+          grid-row: 3 / 4;
+          padding-top: 0.55rem !important;
+          border-top: 1px solid #e2e8f0 !important;
+
+          .team-actions-group {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            width: 100%;
+            gap: 0.5rem !important;
+
+            .btn {
+              min-height: 38px;
+            }
+          }
+        }
+      }
+    }
+  }
+}

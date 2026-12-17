@@ -1,11 +1,22 @@
 <div class="flash-sales-container">
-  <header class="section-header">
-    <h1 class="page-title">Ventas Flash y Promociones por Tiempo Limitado</h1>
-    <p class="page-subtitle">Configure ofertas temporales en lote con cronómetro sincronizado en tiempo real.</p>
+  <header class="section-header d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-3">
+    <div>
+      <h1 class="page-title">Ventas Flash y Promociones por Tiempo Limitado</h1>
+      <p class="page-subtitle mb-0">Configure ofertas temporales en lote con cronómetro sincronizado en tiempo real.</p>
+    </div>
+    <button
+      type="button"
+      class="btn fw-semibold px-3 py-2"
+      [ngClass]="showCreateForm() ? 'btn-outline-secondary' : 'btn-dark'"
+      [disabled]="isFlashBlocked()"
+      (click)="toggleCreateForm()"
+    >
+      {{ showCreateForm() ? '✕ Cerrar Formulario' : '+ Nueva Oferta Flash' }}
+    </button>
   </header>
 
   @if (isFlashBlocked()) {
-    <div class="alert alert-warning d-flex align-items-center justify-content-between gap-3 rounded-3 border-warning mb-3" role="alert">
+    <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-3 border-warning mb-3" role="alert">
       <div>
         <strong>🔒 Módulo no incluido en {{ currentPlanName() }}</strong>
         <div class="small">Las Ventas Flash están disponibles a partir del <strong>Plan Crecimiento (Nivel 2)</strong> con campañas ilimitadas y posicionamiento en el Mall.</div>
@@ -13,7 +24,7 @@
       <span class="badge bg-warning text-dark">Desde Plan Crecimiento</span>
     </div>
   } @else if (flashSalesMode() === 'basic') {
-    <div class="alert d-flex align-items-center justify-content-between gap-2 rounded-3 mb-3" [ngClass]="isFlashLimitReached() ? 'alert-warning border-warning' : 'alert-info border-info'">
+    <div class="alert d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-3 mb-3" [ngClass]="isFlashLimitReached() ? 'alert-warning border-warning' : 'alert-info border-info'">
       <div class="small">
         <strong>⚡ Cupo de Ventas Flash ({{ currentPlanName() }}):</strong>
         Hasta {{ maxFlashSales() }} campaña(s) activa(s) ({{ maxFlashSales() === 1 ? "máx. 3 variantes · hasta 48 h" : "sin límite de variantes · hasta 7 días" }}) · Visible solo en tu tienda.
@@ -24,9 +35,13 @@
     </div>
   }
 
-  <!-- Tarjeta Formulario de Configuración -->
+  <!-- Tarjeta Formulario de Configuración (Desplegable bajo demanda) -->
+  @if (showCreateForm()) {
   <section class="card form-card" [style.opacity]="isFlashBlocked() ? '0.55' : '1'" [style.pointer-events]="isFlashBlocked() ? 'none' : 'auto'">
-    <h2 class="card-title">Nueva Oferta Flash</h2>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="card-title mb-0">Nueva Oferta Flash</h2>
+      <button type="button" class="btn-close" aria-label="Cerrar" (click)="showCreateForm.set(false)"></button>
+    </div>
 
     <form [formGroup]="form" (ngSubmit)="onSubmit()" class="flash-form">
       <!-- Fila 1: Cascada Producto Maestro -->
@@ -168,6 +183,7 @@
       </div>
     </form>
   </section>
+  }
 
   <!-- Listado de Ofertas Activas y Acciones Masivas -->
   <section class="card table-card">
@@ -191,8 +207,44 @@
       }
     </div>
 
+    <!-- Filtros rápidos y buscador -->
+    <div class="p-2 p-md-3 mb-3 rounded-3 bg-light border">
+      <div class="fs-filter-pills mb-2">
+        <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'all' ? 'btn-dark' : 'btn-white border text-dark bg-white'" (click)="statusFilter.set('all')">Todas ({{ flashSales().length }})</button>
+        <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'active' ? 'btn-dark' : 'btn-white border text-dark bg-white'" (click)="statusFilter.set('active')">Activas ahora</button>
+        <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'expiring' ? 'btn-warning text-dark fw-semibold' : 'btn-white border text-dark bg-white'" (click)="statusFilter.set('expiring')">⏳ Por expirar (≤ 24h)</button>
+        <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'scheduled' ? 'btn-dark' : 'btn-white border text-dark bg-white'" (click)="statusFilter.set('scheduled')">Programadas</button>
+      </div>
+      <div class="input-group input-group-sm">
+        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
+        <input
+          type="text"
+          class="form-control border-start-0 ps-0"
+          placeholder="Buscar oferta por SKU o nombre de producto..."
+          [value]="searchTerm()"
+          (input)="searchTerm.set($any($event.target).value)"
+        />
+        @if (searchTerm()) {
+          <button type="button" class="btn btn-outline-secondary" (click)="searchTerm.set('')">✕</button>
+        }
+      </div>
+    </div>
+
+    @if (filteredFlashSales().length > 0) {
+      <div class="d-lg-none d-flex align-items-center justify-content-between px-2 py-2 mb-2 rounded-3 bg-light border small">
+        <label class="d-flex align-items-center gap-2 mb-0 fw-semibold text-dark">
+          <input
+            type="checkbox"
+            [checked]="isAllActiveSalesSelected()"
+            (change)="toggleSelectAllActiveSales($event)"
+          />
+          <span>Seleccionar todas ({{ flashSales().length }})</span>
+        </label>
+        <span class="text-muted">{{ selectedActiveSaleIds().length }} sel.</span>
+      </div>
+    }
     <div class="table-responsive">
-      <table class="data-table">
+      <table class="data-table flash-sales-table">
         <thead>
           <tr>
             <th class="col-checkbox">
@@ -212,9 +264,9 @@
           </tr>
         </thead>
         <tbody>
-          @for (item of flashSales(); track item.id) {
-            <tr [class.row-selected]="isActiveSaleChecked(item.id)">
-              <td class="col-checkbox">
+          @for (item of filteredFlashSales(); track item.id) {
+            <tr class="fs-row-card" [class.row-selected]="isActiveSaleChecked(item.id)">
+              <td class="col-checkbox fs-col-check">
                 <input
                   type="checkbox"
                   [checked]="isActiveSaleChecked(item.id)"
@@ -222,18 +274,18 @@
                   aria-label="Seleccionar variante"
                 />
               </td>
-              <td>
+              <td class="fs-col-sku">
                 <strong>{{ item.sku }}</strong>
                 <span class="text-muted"> (#{{ item.id }})</span>
                 @if (item.product) {
                   <div class="product-parent-name">{{ item.product.name }}</div>
                 }
               </td>
-              <td>${{ (item.price || item.product?.base_price || 0) | number:'1.4-4' }}</td>
-              <td class="text-danger font-bold">${{ item.flash_price | number:'1.4-4' }}</td>
-              <td>{{ item.flash_starts_at ? (item.flash_starts_at | date:'yyyy-MM-dd HH:mm UTC':'UTC') : 'Inmediato' }}</td>
-              <td>{{ item.flash_ends_at | date:'yyyy-MM-dd HH:mm UTC':'UTC' }}</td>
-              <td>
+              <td class="fs-col-base" data-label="Precio Base">${{ (item.price || item.product?.base_price || 0) | number:'1.2-2' }}</td>
+              <td class="text-danger font-bold fs-col-flash" data-label="Precio Flash">${{ item.flash_price | number:'1.2-2' }}</td>
+              <td class="fs-col-start" data-label="Inicio (UTC)">{{ item.flash_starts_at ? (item.flash_starts_at | date:'yyyy-MM-dd HH:mm UTC':'UTC') : 'Inmediato' }}</td>
+              <td class="fs-col-end" data-label="Fin (UTC)">{{ item.flash_ends_at | date:'yyyy-MM-dd HH:mm UTC':'UTC' }}</td>
+              <td class="fs-col-action">
                 <button
                   type="button"
                   class="btn-danger-outline"
@@ -245,7 +297,7 @@
               </td>
             </tr>
           } @empty {
-            <tr>
+            <tr class="fs-empty-row">
               <td colspan="7" class="text-center empty-state">No hay ofertas flash activas configuradas.</td>
             </tr>
           }

@@ -2,17 +2,17 @@
   <div class="row justify-content-center">
     <div class="col-12 col-xl-11">
       <!-- Encabezado y Botón de Guardado Transaccional -->
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+      <div class="settings-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
         <div>
           <h1 class="h3 fw-bold text-dark mb-1">Configuración Administrativa de la Tienda</h1>
           <p class="text-secondary small mb-0">
             Administra la identidad visual (logo y banner), datos fiscales, impuestos, métodos de cobro y equipo operativo.
           </p>
         </div>
-        <div>
+        <div class="settings-save-cta">
           <button
             type="button"
-            class="btn btn-primary px-4 fw-semibold shadow-sm d-inline-flex align-items-center gap-2"
+            class="btn btn-primary px-4 fw-semibold shadow-sm d-inline-flex align-items-center justify-content-center gap-2"
             [disabled]="!isFormValid() || isSaving() || isLoading()"
             (click)="onSaveSettings()"
           >
@@ -33,7 +33,7 @@
 
       <div *ngIf="!isLoading()">
         <!-- Banner Compacto del Plan de Suscripción -->
-        <div class="card border-0 shadow-sm rounded-4 p-3 px-4 mb-4 plan-banner-card">
+        <div class="card border-0 shadow-sm rounded-4 p-3 px-md-4 mb-3 mb-md-4 plan-banner-card">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div class="d-flex align-items-center gap-3">
               <div class="plan-badge-icon rounded-3 d-flex align-items-center justify-content-center">
@@ -60,7 +60,7 @@
         </div>
 
         <!-- Navegación por Pestañas Limpias -->
-        <ul class="nav nav-tabs mb-4" role="tablist">
+        <ul class="nav nav-tabs settings-tabs mb-3 mb-md-4" role="tablist">
           <li class="nav-item" role="presentation">
             <button
               type="button"
@@ -344,11 +344,11 @@
               </p>
 
               <div class="row g-3 mb-3">
-                <div class="col-6">
+                <div class="col-12 col-sm-6">
                   <label for="storeCurrency" class="form-label small fw-semibold">Moneda Base</label>
                   <input id="storeCurrency" type="text" class="form-control bg-light" [value]="currency()" readonly />
                 </div>
-                <div class="col-6">
+                <div class="col-12 col-sm-6">
                   <label for="storeTaxRate" class="form-label small fw-semibold">Tasa Impositiva IVA (%) *</label>
                   <select
                     id="storeTaxRate"
@@ -671,7 +671,7 @@
             </div>
 
             <div class="table-responsive">
-              <table class="table table-hover align-middle mb-0 small" data-testid="team-members-table">
+              <table class="table table-hover align-middle mb-0 small settings-team-table" data-testid="team-members-table">
                 <thead class="table-light">
                   <tr>
                     <th>Colaborador</th>
@@ -683,12 +683,12 @@
                 </thead>
                 <tbody>
                   @for (member of teamService.teamMembersSignal(); track member.id) {
-                    <tr>
-                      <td>
+                    <tr class="team-row-card">
+                      <td class="tm-col-user">
                         <div class="fw-semibold text-dark">{{ member.name }}</div>
-                        <div class="text-secondary">{{ member.email }}</div>
+                        <div class="text-secondary text-break">{{ member.email }}</div>
                       </td>
-                      <td>
+                      <td class="tm-col-role" data-label="Rol">
                         <select
                           class="form-select form-select-sm"
                           style="width: auto;"
@@ -702,12 +702,12 @@
                         }
                         </select>
                       </td>
-                      <td>
+                      <td class="tm-col-status">
                         <span class="badge" [ngClass]="member.is_active ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'">
                           {{ member.is_active ? 'Activo' : 'Inactivo' }}
                         </span>
                       </td>
-                                            <td>
+                                            <td class="tm-col-pos" data-label="Caja POS">
                         @if (member.role === 'owner' || member.role === 'manager') {
                           <span class="badge bg-success-subtle text-success border border-success-subtle">Incluido</span>
                         } @else {
@@ -726,8 +726,8 @@
                           </div>
                         }
                       </td>
-                      <td class="text-end">
-                        <div class="d-inline-flex gap-1">
+                      <td class="text-end tm-col-actions">
+                        <div class="d-inline-flex gap-1 team-actions-group">
                           <button type="button" class="btn btn-sm btn-outline-warning" (click)="onToggleMemberStatus(member)" [title]="member.is_active ? 'Desactivar' : 'Activar'">
                             {{ member.is_active ? '⏸️' : '▶️' }}
                           </button>
