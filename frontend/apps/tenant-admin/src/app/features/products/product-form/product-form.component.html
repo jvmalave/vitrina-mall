@@ -1,8 +1,8 @@
-<div class="product-form-container container-fluid py-4">
+<div class="product-form-container container-fluid py-3 py-md-4">
   <div class="row justify-content-center">
     <div class="col-12 col-xl-11">
       <!-- Encabezado de Página -->
-      <div class="d-flex justify-content-between align-items-center mb-4">
+      <div class="product-form-header d-flex flex-column flex-lg-row justify-content-between align-items-stretch align-items-lg-center gap-3 mb-3 mb-md-4">
         <div>
           <h1 class="h3 fw-bold text-primary mb-1">
             {{ isEditMode() ? 'Editar Ficha de Producto' : 'Registrar Nuevo Producto' }}
@@ -11,14 +11,14 @@
             {{ isEditMode() ? 'Modifica precios, stock de variantes o complementa fotografías.' : 'Define la ficha comercial, fotografías obligatorias y la matriz combinatoria de variantes.' }}
           </p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="product-form-header-actions d-flex flex-wrap gap-2">
           <button type="button" class="btn btn-outline-dark px-3" (click)="showBuyerPreview.set(true)">👁️ Vista Previa</button>
           <button type="button" class="btn btn-outline-secondary px-3" (click)="cancel()">
             Cancelar
           </button>
           <button
             type="button"
-            class="btn btn-primary px-4 fw-semibold"
+            class="btn btn-primary px-4 fw-semibold btn-submit-product"
             [disabled]="!isFormSubmitReady()"
             (click)="onSubmit()"
           >
@@ -40,7 +40,7 @@
         <!-- Columna Izquierda: Ficha Maestra y Zona Multimedia -->
         <div class="col-12 col-lg-5">
           <!-- Tarjeta 1: Ficha del Producto -->
-          <div class="card border-subtle shadow-sm p-4 mb-4">
+          <div class="card border-subtle shadow-sm p-3 p-md-4 mb-3 mb-md-4">
             <h2 class="h5 fw-bold text-primary mb-3">1. Ficha del Producto Maestro</h2>
 
             <!-- Nombre -->
@@ -138,7 +138,7 @@
             <div class="mb-0">
               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                 <label for="prodDesc" class="form-label small fw-semibold text-primary mb-0">Descripción Comercial</label>
-                <div class="d-flex align-items-center gap-2">
+                <div class="product-ai-actions d-flex flex-wrap align-items-center gap-2">
                   <span *ngIf="aiCredits() as credits" class="badge bg-light text-dark border" style="font-size: 0.72rem;">
                     ⚡ {{ credits.remaining_credits }} créditos IA
                   </span>
@@ -187,8 +187,8 @@
           </div>
 
           <!-- Tarjeta 2: Multimedia Obligatoria y Galería -->
-          <div class="card border-subtle shadow-sm p-4">
-            <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="card border-subtle shadow-sm p-3 p-md-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
               <div>
                 <h2 class="h5 fw-bold text-primary mb-0">2. Multimedia y Fotografías *</h2>
                 <small class="text-secondary">Obligatorio al menos 1 imagen de portada (WebP máx 2MB)</small>
@@ -205,7 +205,7 @@
             <div *ngIf="existingImages().length > 0" class="mb-3">
               <span class="small fw-semibold text-secondary d-block mb-2">Imágenes activas en la tienda:</span>
               <div class="row g-2">
-                <div *ngFor="let img of existingImages()" class="col-4">
+                <div *ngFor="let img of existingImages()" class="col-6 col-sm-4">
                   <div class="preview-card position-relative border rounded-3 overflow-hidden p-1 bg-light text-center">
                     <img [src]="img.thumbnail_url || img.url" class="img-fluid rounded w-100 preview-img" alt="Foto guardada" />
 
@@ -270,7 +270,7 @@
 
             <!-- Previsualización de Nuevas Fotos Pendientes -->
             <div *ngIf="pendingImages().length > 0" class="row g-2">
-              <div *ngFor="let img of pendingImages(); let i = index" class="col-4">
+              <div *ngFor="let img of pendingImages(); let i = index" class="col-6 col-sm-4">
                 <div class="preview-card position-relative border rounded-3 overflow-hidden p-1 bg-light text-center">
                   <img [src]="img.previewUrl" class="img-fluid rounded w-100 preview-img" alt="Previsualización" />
 
@@ -307,8 +307,8 @@
 
         <!-- Columna Derecha: Atributos y Matriz Cartesiana -->
         <div class="col-12 col-lg-7">
-          <div class="card border-subtle shadow-sm p-4 mb-4">
-            <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="card border-subtle shadow-sm p-3 p-md-4 mb-3 mb-md-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
               <h2 class="h5 fw-bold text-primary mb-0">3. Selección de Atributos y Opciones</h2>
               <a routerLink="/attributes" class="small text-decoration-none">+ Gestionar atributos</a>
             </div>
@@ -334,7 +334,7 @@
             </div>
 
             <!-- Acciones de Generación e Inclusión -->
-            <div class="d-flex flex-wrap gap-2 pt-2 mb-4">
+            <div class="product-variant-actions d-flex flex-wrap gap-2 pt-2 mb-4">
               <button
                 type="button"
                 class="btn btn-sm btn-dark px-3"
@@ -358,7 +358,7 @@
 
               <button
                 type="button"
-                class="btn btn-sm btn-outline-secondary px-3 ms-auto"
+                class="btn btn-sm btn-outline-secondary px-3 ms-lg-auto"
                 (click)="addStandardVariant()"
               >
                 + Variante Única / Estándar
@@ -366,7 +366,7 @@
             </div>
 
             <!-- Tabla de la Matriz de Variantes -->
-            <div class="card border-subtle shadow-sm p-4">
+            <div class="card border-subtle shadow-sm p-2 p-sm-3 p-md-4">
               <div class="d-flex justify-content-between align-items-center mb-3">
                 <div>
                   <h2 class="h5 fw-bold text-primary mb-0">4. Matriz de Variantes</h2>
@@ -375,7 +375,7 @@
               </div>
 
               <div *ngIf="variantRows().length > 0" class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
+                <table class="table table-sm align-middle mb-0 variant-matrix-table">
                   <thead class="table-light small">
                     <tr>
                       <th>Combinación</th>
@@ -387,8 +387,8 @@
                     </tr>
                   </thead>
                   <tbody>
-                    <tr *ngFor="let row of variantRows(); let i = index">
-                      <td>
+                    <tr class="variant-matrix-row" *ngFor="let row of variantRows(); let i = index">
+                      <td class="vm-col-combo">
                         <div class="d-flex gap-1 flex-wrap">
                           <span *ngFor="let attrVal of row.attributeValues" class="badge bg-secondary-subtle text-dark border small">
                             {{ attrVal.value }}
@@ -398,7 +398,7 @@
                           </span>
                         </div>
                       </td>
-                      <td>
+                      <td class="vm-col-sku" data-label="SKU *">
                         <input
                           type="text"
                           class="form-control form-control-sm font-monospace"
@@ -407,7 +407,7 @@
                           placeholder="SKU-CODE"
                         />
                       </td>
-                      <td>
+                      <td class="vm-col-price" data-label="Precio ($)">
                         <input
                           type="number"
                           step="0.01"
@@ -418,7 +418,7 @@
                           [placeholder]="basePrice() || '0.00'"
                         />
                       </td>
-                      <td>
+                      <td class="vm-col-cost" data-label="Costo ($)">
                         <input
                           type="number"
                           step="0.01"
@@ -429,7 +429,7 @@
                           [placeholder]="baseCostPrice() || '0.00'"
                         />
                       </td>
-                      <td>
+                      <td class="vm-col-stock" data-label="Stock *">
                         <input
                           type="number"
                           min="0"
@@ -439,7 +439,7 @@
                           (ngModelChange)="updateRowStock(i, $event)"
                         />
                       </td>
-                      <td class="text-center">
+                      <td class="text-center vm-col-action">
                         <button
                           type="button"
                           class="btn btn-sm btn-outline-danger border-0 py-0 px-1"
@@ -465,8 +465,8 @@
   </div>
 
   <!-- Modal: Vista Previa Comprador (Storefront) -->
-  <div *ngIf="showBuyerPreview()" class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3" style="background: rgba(15, 23, 42, 0.65); z-index: 1055;">
-    <div class="card border-0 shadow-lg rounded-4 overflow-hidden" style="max-width: 440px; width: 100%;">
+  <div *ngIf="showBuyerPreview()" class="position-fixed top-0 start-0 w-100 d-flex align-items-center justify-content-center p-2 p-md-3" style="height: 100dvh; background: rgba(15, 23, 42, 0.65); z-index: 1055; overflow-y: auto;" (click)="showBuyerPreview.set(false)">
+    <div class="card border-0 shadow-lg rounded-4 overflow-hidden my-auto" style="max-width: 440px; width: 100%; max-height: 90dvh; overflow-y: auto;" (click)="$event.stopPropagation()">
       <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2 px-3">
         <span class="small fw-semibold">👁️ Vista Previa Comprador — {{ getStoreDisplayName() }}</span>
         <button type="button" class="btn-close btn-close-white btn-sm" (click)="showBuyerPreview.set(false)"></button>

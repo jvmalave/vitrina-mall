@@ -147,12 +147,12 @@ export class ProductListComponent implements OnInit {
 
     const svc = this.notificationService as any;
     if (typeof svc.confirm === 'function') {
-      svc.confirm({
-        title: '¿Eliminar producto?',
-        text: `Esta acción suprimirá la ficha de "${product.name}" y todas sus variantes asociadas.`,
-        confirmButtonText: 'Sí, eliminar',
-        cancelButtonText: 'Cancelar',
-      }).then((result: { isConfirmed: boolean }) => {
+      svc.confirm(
+        '¿Eliminar producto?',
+        `Esta acción suprimirá la ficha de "${product.name}" y todas sus variantes asociadas.`,
+        'Sí, eliminar',
+        true
+      ).then((result: { isConfirmed: boolean }) => {
         if (result?.isConfirmed) {
           confirmAction();
         }
