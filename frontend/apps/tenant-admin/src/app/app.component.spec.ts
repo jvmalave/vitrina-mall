@@ -17,7 +17,7 @@ function buildMockJwt(role: 'owner' | 'manager' | 'staff'): string {
   return `${header}.${payload}.mock-signature`;
 }
 
-describe('AppComponent (Identidad Dinámica Multi-Tenant & Sidebar Segregado por Rol RN-E05-01.1)', () => {
+describe('AppComponent (Identidad Dinámica Multi-Tenant, Sidebar y Shell Móvil PWA RN-E05-01.1)', () => {
   let httpMock: HttpTestingController;
 
   beforeEach(async () => {
@@ -41,15 +41,15 @@ describe('AppComponent (Identidad Dinámica Multi-Tenant & Sidebar Segregado por
     httpMock.verify();
   });
 
-  it('Gherkin 1 (owner): debe hidratar el nombre de la tienda, exponer enlaces administrativos (/orders, /settings) y colapsar el sidebar', () => {
+  it('Gherkin 1 (owner): hidrata tienda, expone navegación gerencial, muestra barra inferior móvil con badge de pedidos y alterna drawer', () => {
     window.localStorage.setItem('saas_tenant_admin_jwt', buildMockJwt('owner'));
 
     const fixture = TestBed.createComponent(AppComponent);
     const app = fixture.componentInstance;
     fixture.detectChanges();
 
-    const req = httpMock.expectOne('/api/v1/tenant/settings');
-    req.flush({
+    const settingsReq = httpMock.expectOne('/api/v1/tenant/settings');
+    settingsReq.flush({
       success: true,
       data: {
         tenant_uuid: '01a1db8f-854c-735a-aa6d-78a3088e46a0',
@@ -60,24 +60,50 @@ describe('AppComponent (Identidad Dinámica Multi-Tenant & Sidebar Segregado por
       },
     });
 
+    const pendingReq = httpMock.expectOne('/api/v1/admin/orders?page=1&status=pending');
+    pendingReq.flush({
+      status: 'success',
+      data: [],
+      meta: { current_page: 1, last_page: 1, per_page: 15, total: 4 },
+    });
+
     fixture.detectChanges();
     expect(app.tenantName()).toBe('Dulcería Dulce Bocado');
     expect(app.communityName()).toBe('Sebucán');
     expect(app.tenantInitials()).toBe('DD');
+    expect(app.pendingOrdersBadge()).toBe('4');
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Dulcería Dulce Bocado');
     expect(compiled.textContent).toContain('Pedidos y Pagos');
     expect(compiled.textContent).toContain('Ajustes de Tienda');
 
-    // Validar toggle reactivo de la barra lateral
+    const bottomNav = compiled.querySelector('.mobile-bottom-nav');
+    expect(bottomNav).not.toBeNull();
+    expect(bottomNav?.textContent).toContain('Inicio');
+    expect(bottomNav?.textContent).toContain('POS');
+    expect(bottomNav?.textContent).toContain('Pedidos');
+    expect(bottomNav?.textContent).toContain('Productos');
+    expect(bottomNav?.textContent).toContain('Más');
+
+    const badge = compiled.querySelector('[data-testid="mobile-orders-badge"]');
+    expect(badge?.textContent?.trim()).toBe('4');
+
+    // Validar toggle del cajón móvil desde botón "Más"
+    expect(app.isMobileDrawerOpen()).toBe(false);
+    const moreBtn = compiled.querySelector('[data-testid="mobile-nav-more"]') as HTMLButtonElement;
+    moreBtn.click();
+    fixture.detectChanges();
+    expect(app.isMobileDrawerOpen()).toBe(true);
+
+    // Validar toggle reactivo de la barra lateral de escritorio
     expect(app.isSidebarCollapsed()).toBe(false);
     app.toggleSidebar();
     fixture.detectChanges();
     expect(app.isSidebarCollapsed()).toBe(true);
   });
 
-  it('Gherkin 2 (staff - RN-E05-01.1): debe ocultar secciones gerenciales (/orders, /settings) y exhibir solo Productos e Inventario Batch', () => {
+  it('Gherkin 2 (staff sin POS - RN-E05-01.1): oculta secciones gerenciales y muestra en barra móvil solo Productos, Inventario, Cuenta y Más', () => {
     window.localStorage.setItem('saas_tenant_admin_jwt', buildMockJwt('staff'));
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -101,5 +127,50 @@ describe('AppComponent (Identidad Dinámica Multi-Tenant & Sidebar Segregado por
     expect(compiled.textContent).toContain('Inventario Batch');
     expect(compiled.textContent).not.toContain('Pedidos y Pagos');
     expect(compiled.textContent).not.toContain('Ajustes de Tienda');
+
+    const bottomNav = compiled.querySelector('.mobile-bottom-nav');
+    expect(bottomNav).not.toBeNull();
+    expect(bottomNav?.textContent).toContain('Productos');
+    expect(bottomNav?.textContent).toContain('Inventario');
+    expect(bottomNav?.textContent).toContain('Cuenta');
+    expect(bottomNav?.textContent).not.toContain('Inicio');
+    expect(bottomNav?.textContent).not.toContain('Pedidos');
+    expect(bottomNav?.textContent).not.toContain('POS');
+  });
+
+  it('Gherkin 3 (staff con permiso canOperatePos): incluye acceso directo POS en la barra inferior móvil', () => {
+    window.localStorage.setItem(
+      'saas_tenant_admin_user_meta',
+      JSON.stringify({
+        name: 'Cajero Mostrador',
+        email: 'cajero@calzados.local',
+        mustChangePassword: false,
+        passwordChangedAt: null,
+        canOperatePos: true,
+      })
+    );
+    window.localStorage.setItem('saas_tenant_admin_jwt', buildMockJwt('staff'));
+
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+
+    const req = httpMock.expectOne('/api/v1/tenant/settings');
+    req.flush({
+      success: true,
+      data: {
+        tenant_uuid: '01a1db8f-854c-735a-aa6d-78a3088e46a0',
+        name: 'Calzados El Encantado',
+        slug: 'calzados',
+        community_name: 'El Encantado',
+        community_slug: 'elencantado',
+      },
+    });
+
+    fixture.detectChanges();
+    const bottomNav = (fixture.nativeElement as HTMLElement).querySelector('.mobile-bottom-nav');
+    expect(bottomNav?.textContent).toContain('POS');
+    expect(bottomNav?.textContent).toContain('Productos');
+    expect(bottomNav?.textContent).toContain('Inventario');
+    expect(bottomNav?.textContent).not.toContain('Pedidos');
   });
 });

@@ -1,11 +1,14 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
-import { effect } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { filter } from 'rxjs/operators';
 import { AuthClientService } from './core/services/auth-client.service';
-import { TenantSettingsClientService } from './core/services/tenant-settings-client.service';
+import { OrderAdminService } from './core/services/order-admin.service';
+import { PwaAdminInstallService } from './core/services/pwa-admin-install.service';
 import { PwaUpdateService } from './core/services/pwa-update.service';
+import { TenantSettingsClientService } from './core/services/tenant-settings-client.service';
 import { ForcePasswordChangeModalComponent } from './features/auth/security/force-password-change-modal.component';
 
 interface TenantPublicSettingsResponse {
@@ -31,18 +34,42 @@ interface TenantPublicSettingsResponse {
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.scss'],
 })
-export class AppComponent implements OnInit {
+export class AppComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   readonly authService = inject(AuthClientService);
+  readonly orderAdminService = inject(OrderAdminService);
   readonly pwaUpdate = inject(PwaUpdateService);
+  readonly pwaInstall = inject(PwaAdminInstallService);
   private readonly tenantSettingsClient = inject(TenantSettingsClientService);
+  private readonly subscriptions = new Subscription();
+  private lastOrdersSyncUserKey = '';
 
   constructor() {
     effect(() => {
       const updated = this.tenantSettingsClient.settingsState();
       if (updated?.name) {
         this.tenantName.set(updated.name);
+      }
+    });
+
+    effect(() => {
+      const authenticated = this.authService.isAuthenticated();
+      const role = this.authService.currentRole();
+      const userId = this.authService.currentUserId();
+
+      if (!authenticated) {
+        this.lastOrdersSyncUserKey = '';
+        this.orderAdminService.resetPendingCount();
+        return;
+      }
+
+      if (role === 'owner' || role === 'manager') {
+        const syncKey = `${userId}:${role}`;
+        if (this.lastOrdersSyncUserKey !== syncKey) {
+          this.lastOrdersSyncUserKey = syncKey;
+          this.orderAdminService.refreshPendingCount().subscribe();
+        }
       }
     });
   }
@@ -54,9 +81,26 @@ export class AppComponent implements OnInit {
   readonly communityName = signal<string>('');
   readonly storefrontUrl = signal<string>('http://calzados.elencantado.mall.local');
 
-  // Estado reactivo de la barra lateral (Expandida vs Contraída Mini-Rail)
+  // Estado reactivo de la barra lateral (Expandida vs Contraída Mini-Rail) y cajón móvil
   readonly isSidebarCollapsed = signal<boolean>(false);
   readonly isMobileDrawerOpen = signal<boolean>(false);
+
+  // Permisos derivados para navegación inferior móvil
+  readonly isManagementRole = computed(
+    () => this.authService.currentRole() === 'owner' || this.authService.currentRole() === 'manager'
+  );
+
+  readonly showMobileBottomNav = computed(
+    () => this.authService.isAuthenticated() && !this.authService.mustChangePassword()
+  );
+
+  readonly pendingOrdersBadge = computed(() => {
+    const count = this.orderAdminService.pendingOrdersCount();
+    if (count <= 0) {
+      return '';
+    }
+    return count > 99 ? '99+' : String(count);
+  });
 
   // Calcula dinámicamente las iniciales del comercio (ej. "Dulcería Dulce Bocado" -> "DD")
   readonly tenantInitials = computed(() => {
@@ -73,9 +117,22 @@ export class AppComponent implements OnInit {
 
   ngOnInit(): void {
     this.pwaUpdate.init();
+    this.pwaInstall.init();
     this.restoreSidebarPreference();
     this.resolveFallbackFromHostname();
     this.loadTenantIdentity();
+
+    this.subscriptions.add(
+      this.router.events
+        .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+        .subscribe(() => {
+          this.closeMobileDrawer();
+        })
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
   toggleSidebar(): void {
@@ -92,6 +149,10 @@ export class AppComponent implements OnInit {
 
   closeMobileDrawer(): void {
     this.isMobileDrawerOpen.set(false);
+  }
+
+  async installPwaApp(): Promise<void> {
+    await this.pwaInstall.triggerInstall();
   }
 
   /**

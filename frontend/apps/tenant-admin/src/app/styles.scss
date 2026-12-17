@@ -9,9 +9,12 @@
   --mall-primary: #0f172a;
 }
 
+html,
 body {
   background-color: var(--surface-ground);
   color: var(--text-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   margin: 0;
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
 }
