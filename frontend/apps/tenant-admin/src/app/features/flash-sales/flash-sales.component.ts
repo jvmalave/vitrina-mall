@@ -69,6 +69,33 @@ export class FlashSalesComponent implements OnInit {
 
   // Señales reactivas para revocación masiva en tabla inferior
   public readonly selectedActiveSaleIds = signal<number[]>([]);
+  public readonly showCreateForm = signal<boolean>(false);
+  public readonly searchTerm = signal<string>('');
+  public readonly statusFilter = signal<'all' | 'active' | 'expiring' | 'scheduled'>('all');
+
+  public readonly filteredFlashSales = computed(() => {
+    const term = this.searchTerm().trim().toLowerCase();
+    const filter = this.statusFilter();
+    const now = Date.now();
+    const in24h = now + 24 * 60 * 60 * 1000;
+
+    return this.flashSales().filter((item: any) => {
+      const startsAt = item.flash_starts_at ? new Date(item.flash_starts_at).getTime() : 0;
+      const endsAt = item.flash_ends_at ? new Date(item.flash_ends_at).getTime() : 0;
+
+      if (filter === 'scheduled' && !(startsAt > now)) return false;
+      if (filter === 'active' && startsAt > now) return false;
+      if (filter === 'expiring' && !(endsAt > now && endsAt <= in24h)) return false;
+
+      if (!term) return true;
+      return [item.sku, item.product?.name, item.id]
+        .some((v) => String(v ?? '').toLowerCase().includes(term));
+    });
+  });
+
+  public toggleCreateForm(): void {
+    this.showCreateForm.update((v) => !v);
+  }
 
   public readonly isAllActiveSalesSelected = computed<boolean>(() => {
     const active = this.flashSales();

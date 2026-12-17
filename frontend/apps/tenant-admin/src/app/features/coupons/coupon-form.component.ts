@@ -76,6 +76,45 @@ export class CouponFormComponent implements OnInit {
 
   // Selección múltiple para revocación masiva
   public readonly selectedCouponIds = signal<Set<number | string>>(new Set());
+  public readonly showCreateForm = signal<boolean>(false);
+  public readonly searchTerm = signal<string>('');
+  public readonly statusFilter = signal<'all' | 'active' | 'expiring' | 'expired' | 'inactive'>('all');
+
+  public isCouponExpired(coupon: any): boolean {
+    if (!coupon?.expires_at) return false;
+    const exp = new Date(coupon.expires_at).getTime();
+    return !Number.isNaN(exp) && exp < Date.now();
+  }
+
+  public isCouponActive(coupon: any): boolean {
+    return (coupon?.status === 'active' || !!coupon?.is_active) && !this.isCouponExpired(coupon);
+  }
+
+  public readonly filteredCoupons = computed(() => {
+    const term = this.searchTerm().trim().toLowerCase();
+    const filter = this.statusFilter();
+    const now = Date.now();
+    const in72h = now + 72 * 60 * 60 * 1000;
+
+    return this.couponService.coupons().filter((c: any) => {
+      const expired = this.isCouponExpired(c);
+      const active = this.isCouponActive(c);
+      const exp = c.expires_at ? new Date(c.expires_at).getTime() : 0;
+
+      if (filter === 'active' && !active) return false;
+      if (filter === 'expired' && !expired) return false;
+      if (filter === 'inactive' && (active || expired)) return false;
+      if (filter === 'expiring' && !(active && exp > now && exp <= in72h)) return false;
+
+      if (!term) return true;
+      return [c.code, c.scope, c.type]
+        .some((v) => String(v ?? '').toLowerCase().includes(term));
+    });
+  });
+
+  public toggleCreateForm(): void {
+    this.showCreateForm.update((v) => !v);
+  }
 
   public readonly isAllSelected = computed(() => {
     const list = this.couponService.coupons();

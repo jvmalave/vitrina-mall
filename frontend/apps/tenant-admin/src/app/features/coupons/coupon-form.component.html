@@ -1,13 +1,22 @@
-<div class="container-fluid py-4">
-  <div class="row mb-4">
-    <div class="col-12">
+<div class="coupons-page container-fluid py-3 py-md-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-3 mb-4">
+    <div>
       <h1 class="h3 font-weight-bold text-gray-900 mb-1">Motor de Promociones y Cupones</h1>
       <p class="text-muted small mb-0">Parametrización de beneficios comerciales locales con segmentación granular para la tienda.</p>
     </div>
+    <button
+      type="button"
+      class="btn fw-semibold px-3 py-2"
+      [ngClass]="showCreateForm() ? 'btn-outline-secondary' : 'btn-dark'"
+      [disabled]="isCouponsBlocked()"
+      (click)="toggleCreateForm()"
+    >
+      {{ showCreateForm() ? '✕ Cerrar Formulario' : '+ Nuevo Cupón de Descuento' }}
+    </button>
   </div>
 
   @if (isCouponsBlocked()) {
-    <div class="alert alert-warning d-flex align-items-center justify-content-between gap-3 rounded-3 border-warning mb-4" role="alert">
+    <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-3 border-warning mb-4" role="alert">
       <div>
         <strong>🔒 Módulo no incluido en {{ currentPlanName() }}</strong>
         <div class="small">Los cupones promocionales están disponibles a partir del <strong>Plan Emprendedor (Nivel 1)</strong>.</div>
@@ -15,7 +24,7 @@
       <span class="badge bg-warning text-dark">Desde Plan Emprendedor</span>
     </div>
   } @else if (couponsMode() === 'basic') {
-    <div class="alert d-flex align-items-center justify-content-between gap-2 rounded-3 mb-4" [ngClass]="isCouponsLimitReached() ? 'alert-warning border-warning' : 'alert-info border-info'">
+    <div class="alert d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-3 mb-4" [ngClass]="isCouponsLimitReached() ? 'alert-warning border-warning' : 'alert-info border-info'">
       <div class="small">
         <strong>🎟️ Cupo de Cupones ({{ currentPlanName() }}):</strong>
         {{ activeCouponsCount() }} / {{ maxCoupons() }} cupones activos simultáneamente.
@@ -30,13 +39,15 @@
   }
 
   <div class="row">
-    <!-- Formulario de Creación -->
+    <!-- Formulario de Creación (Desplegable bajo demanda) -->
+    @if (showCreateForm()) {
     <div class="col-lg-5 mb-4">
       <div class="card border-0 shadow-sm rounded-lg" [style.opacity]="isCouponsBlocked() ? '0.55' : '1'" [style.pointer-events]="isCouponsBlocked() ? 'none' : 'auto'">
-        <div class="card-header bg-white border-bottom py-3">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
           <h2 class="h6 font-weight-bold text-gray-800 mb-0">Nuevo Cupón de Descuento</h2>
+          <button type="button" class="btn-close" aria-label="Cerrar" (click)="showCreateForm.set(false)"></button>
         </div>
-        <div class="card-body p-4">
+        <div class="card-body p-3 p-md-4">
           <form [formGroup]="couponForm" (ngSubmit)="onSubmit()">
             <!-- Código Alfanumérico -->
             <div class="form-group mb-3">
@@ -178,7 +189,7 @@
             </div>
 
             <!-- Botones de Acción -->
-            <div class="d-flex justify-content-end gap-2">
+            <div class="coupon-form-actions d-flex flex-wrap justify-content-end gap-2">
               <button type="button" class="btn btn-outline-secondary btn-sm" (click)="resetForm()" [disabled]="couponService.loading()">
                 Limpiar
               </button>
@@ -192,12 +203,12 @@
       </div>
     </div>
 
+    }
+
     <!-- Tabla Reactiva de Cupones Emitidos -->
-  
-    <!-- Columna Derecha: Cupones Registrados de la Tienda -->
-    <div class="col-lg-7">
+    <div [ngClass]="showCreateForm() ? 'col-lg-7' : 'col-12'">
       <div class="card p-3 shadow-sm border-0">
-        <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div class="d-flex align-items-center gap-2">
             <h5 class="mb-0 fw-bold">Cupones Registrados</h5>
             <span class="badge bg-secondary">Total: {{ couponService.coupons().length }}</span>
@@ -219,13 +230,49 @@
           }
         </div>
 
-        @if (couponService.coupons().length === 0) {
+        <!-- Filtros rápidos y buscador -->
+        <div class="p-2 p-md-3 mb-3 rounded-3 bg-light border">
+          <div class="cp-filter-pills mb-2">
+            <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'all' ? 'btn-dark' : 'btn-light border text-dark'" (click)="statusFilter.set('all')">Todos ({{ couponService.coupons().length }})</button>
+            <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'active' ? 'btn-dark' : 'btn-light border text-dark'" (click)="statusFilter.set('active')">Activos</button>
+            <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'inactive' ? 'btn-dark' : 'btn-light border text-dark'" (click)="statusFilter.set('inactive')">Inactivos</button>
+            <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'expiring' ? 'btn-warning text-dark fw-semibold' : 'btn-light border text-dark'" (click)="statusFilter.set('expiring')">⏳ Por expirar (≤ 72h)</button>
+            <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'expired' ? 'btn-danger' : 'btn-light border text-dark'" (click)="statusFilter.set('expired')">Expirados</button>
+          </div>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
+            <input
+              type="text"
+              class="form-control border-start-0 ps-0"
+              placeholder="Buscar cupón por código o ámbito..."
+              [value]="searchTerm()"
+              (input)="searchTerm.set($any($event.target).value)"
+            />
+            @if (searchTerm()) {
+              <button type="button" class="btn btn-outline-secondary" (click)="searchTerm.set('')">✕</button>
+            }
+          </div>
+        </div>
+
+        @if (filteredCoupons().length === 0) {
           <div class="alert alert-light text-center border py-4">
             No se han emitido cupones en esta tienda todavía.
           </div>
         } @else {
+          <div class="d-lg-none d-flex align-items-center justify-content-between px-2 py-2 mb-2 rounded-3 bg-light border small">
+            <label class="d-flex align-items-center gap-2 mb-0 fw-semibold text-dark">
+              <input
+                type="checkbox"
+                class="form-check-input mt-0"
+                [checked]="isAllSelected()"
+                (change)="toggleSelectAll($event)"
+              />
+              <span>Seleccionar todos ({{ couponService.coupons().length }})</span>
+            </label>
+            <span class="text-muted">{{ selectedCouponIds().size }} sel.</span>
+          </div>
           <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle mb-0 coupons-table">
               <thead class="table-light">
                 <tr>
                   <th style="width: 40px;" class="text-center">
@@ -247,9 +294,9 @@
                 </tr>
               </thead>
               <tbody>
-                @for (coupon of couponService.coupons(); track coupon.id) {
-                  <tr>
-                    <td class="text-center">
+                @for (coupon of filteredCoupons(); track coupon.id) {
+                  <tr class="coupon-row-card" [class.coupon-selected]="isCouponSelected(coupon.id)">
+                    <td class="text-center cp-col-check">
                       <input
                         type="checkbox"
                         class="form-check-input"
@@ -257,31 +304,31 @@
                         (change)="toggleSelectCoupon(coupon.id, $event)"
                       />
                     </td>
-                    <td><strong>{{ coupon.code }}</strong></td>
-                    <td>
+                    <td class="cp-col-code"><strong>{{ coupon.code }}</strong></td>
+                    <td class="cp-col-scope" data-label="Ámbito">
                       <span class="badge bg-light text-dark border">
                         {{ coupon.scope ?? 'GLOBAL' }}
                       </span>
                     </td>
-                    <td>
-                      {{ coupon.type === 'percentage' ? coupon.value + '%' : '$' + coupon.value }}
+                    <td class="cp-col-value fw-bold" data-label="Beneficio">
+                      {{ coupon.type === 'percentage' ? ((coupon.value | number:'1.0-2') + '%') : ('$' + (coupon.value | number:'1.2-2')) }}
                     </td>
-                    <td>
+                    <td class="cp-col-uses" data-label="Canjes">
                       {{ coupon.times_used ?? coupon.used_count ?? 0 }} / {{ coupon.usage_limit_global ?? coupon.usage_limit ?? '∞' }}
                     </td>
-                    <td>
-                      <span
-                        class="badge"
-                        [class.bg-success]="coupon.status === 'active' || coupon.is_active"
-                        [class.bg-secondary]="coupon.status !== 'active' && !coupon.is_active"
-                      >
-                        {{ (coupon.status === 'active' || coupon.is_active) ? 'ACTIVO' : 'INACTIVO' }}
-                      </span>
+                    <td class="cp-col-status">
+                      @if (isCouponExpired(coupon)) {
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">EXPIRADO</span>
+                      } @else if (isCouponActive(coupon)) {
+                        <span class="badge bg-success">ACTIVO</span>
+                      } @else {
+                        <span class="badge bg-secondary">INACTIVO</span>
+                      }
                     </td>
-                    <td class="small text-muted">
+                    <td class="small text-muted cp-col-expires" data-label="Vence">
                       {{ coupon.expires_at | date:'dd/MM/yyyy HH:mm' }}
                     </td>
-                    <td class="text-end">
+                    <td class="text-end cp-col-action">
                       <button
                         type="button"
                         class="btn btn-sm"

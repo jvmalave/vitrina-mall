@@ -28,7 +28,7 @@ import {
 
       <!-- Tarjeta de Estado de Vigencia -->
       <div class="card border-0 shadow-sm rounded-4 mb-4">
-        <div class="card-body p-4">
+        <div class="card-body p-3 p-md-4">
           <div class="row g-3 align-items-center">
             <div class="col-md-8">
               <h6 class="fw-bold text-dark mb-1">Política de Rotación y Enfriamiento (24h UTC)</h6>
@@ -42,7 +42,7 @@ import {
                 </strong>
               </div>
             </div>
-            <div class="col-md-4 text-md-end">
+            <div class="col-12 col-md-4 d-grid d-md-block text-md-end">
               <button
                 type="button"
                 class="btn btn-primary px-3 fw-semibold"
@@ -68,7 +68,7 @@ import {
           <h6 class="fw-bold text-dark mb-0">Actualizar Contraseña con PIN de Verificación</h6>
         </div>
 
-        <div class="card-body p-4">
+        <div class="card-body p-3 p-md-4">
           @if (errorMessage()) {
             <div class="alert alert-danger py-2 px-3 small mb-3">
               {{ errorMessage() }}
@@ -134,7 +134,7 @@ import {
 
           <app-password-checklist [password]="newPassword()" />
 
-          <div class="d-flex justify-content-end mt-4">
+          <div class="d-grid d-md-flex justify-content-md-end mt-4">
             <button
               type="button"
               class="btn btn-warning fw-semibold px-4"
