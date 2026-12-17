@@ -1,4 +1,8 @@
-<div class="admin-shell" [class.sidebar-collapsed]="isSidebarCollapsed()">
+<div
+  class="admin-shell"
+  [class.sidebar-collapsed]="isSidebarCollapsed()"
+  [class.has-mobile-bottom-nav]="showMobileBottomNav()"
+>
   <!-- Modal Bloqueante de Primer Ingreso (US-E01-05) -->
   @if (authService.isAuthenticated() && authService.mustChangePassword()) {
     <app-force-password-change-modal />
@@ -45,12 +49,12 @@
   }
 
   <!-- Barra Superior Institucional (Topbar) -->
-  <header class="admin-topbar bg-mall-primary text-white px-3 py-2 border-bottom shadow-sm d-flex align-items-center justify-content-between">
-    <div class="d-flex align-items-center gap-2">
+  <header class="admin-topbar bg-mall-primary text-white px-2 px-md-3 py-2 border-bottom shadow-sm d-flex align-items-center justify-content-between gap-2">
+    <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
       <!-- Botón Colapsar/Expandir Sidebar (Desktop) -->
       <button
         type="button"
-        class="btn btn-sm btn-topbar-toggle d-none d-lg-inline-flex align-items-center justify-content-center"
+        class="btn btn-sm btn-topbar-toggle d-none d-lg-inline-flex align-items-center justify-content-center flex-shrink-0"
         (click)="toggleSidebar()"
         [title]="isSidebarCollapsed() ? 'Expandir menú lateral' : 'Contraer menú lateral'"
       >
@@ -60,8 +64,10 @@
       <!-- Botón Drawer (Móvil / Tablet) -->
       <button
         type="button"
-        class="btn btn-sm btn-topbar-toggle d-inline-flex d-lg-none align-items-center justify-content-center"
+        class="btn btn-sm btn-topbar-toggle d-inline-flex d-lg-none align-items-center justify-content-center flex-shrink-0"
         (click)="toggleMobileDrawer()"
+        [attr.aria-expanded]="isMobileDrawerOpen()"
+        aria-label="Abrir menú completo"
         title="Abrir menú de navegación"
       >
         <span class="fs-5 lh-1">☰</span>
@@ -69,24 +75,36 @@
 
       <!-- Identidad Dinámica de la Tienda (Inquilino) -->
       <a
-        class="navbar-brand d-flex align-items-center gap-2 text-white text-decoration-none m-0"
+        class="navbar-brand d-flex align-items-center gap-2 text-white text-decoration-none m-0 min-w-0"
         [routerLink]="authService.currentRole() === 'staff' ? '/products' : '/dashboard'"
       >
-        <span class="brand-badge">{{ tenantInitials() }}</span>
-        <div class="d-flex flex-column lh-1">
-          <span class="fw-bold fs-6">
+        <span class="brand-badge flex-shrink-0">{{ tenantInitials() }}</span>
+        <div class="d-flex flex-column lh-1 min-w-0">
+          <span class="fw-bold fs-6 text-truncate">
             {{ tenantName() }}
             <span class="fw-light opacity-75 d-none d-sm-inline">| Backoffice</span>
           </span>
-          <small *ngIf="communityName()" class="text-white-50 fw-normal" style="font-size: 0.68rem;">
-            Comunidad: {{ communityName() }} · Ecosistema Vitrina Mall
+          <small *ngIf="communityName()" class="text-white-50 fw-normal text-truncate" style="font-size: 0.68rem;">
+            Comunidad: {{ communityName() }} <span class="d-none d-sm-inline">· Ecosistema Vitrina Mall</span>
           </small>
         </div>
       </a>
     </div>
 
     <!-- Acciones Rápidas Derecha -->
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex align-items-center gap-1 gap-sm-2 flex-shrink-0">
+      @if (pwaInstall.canShowInstallAction()) {
+        <button
+          type="button"
+          class="btn btn-sm btn-info text-dark fw-semibold d-inline-flex align-items-center gap-1 py-1 px-2"
+          (click)="installPwaApp()"
+          title="Instalar Backoffice como aplicación móvil"
+        >
+          <i class="bi bi-download"></i>
+          <span class="small d-none d-sm-inline">Instalar</span>
+        </button>
+      }
+
       @if (authService.isAuthenticated()) {
         <div
           class="d-none d-sm-flex align-items-center gap-2 px-2 py-1 rounded-3 border border-light border-opacity-25 bg-white bg-opacity-10"
@@ -119,7 +137,8 @@
         (click)="logout()"
         title="Cerrar sesión en esta tienda"
       >
-        Salir
+        <i class="bi bi-box-arrow-right d-inline d-sm-none"></i>
+        <span class="d-none d-sm-inline">Salir</span>
       </button>
     </div>
   </header>
@@ -133,30 +152,69 @@
       (click)="closeMobileDrawer()"
     ></div>
 
-    <!-- Barra Lateral Colapsable (Sidebar) -->
+    <!-- Barra Lateral Colapsable (Desktop) / Cajón Deslizable "Más" (Móvil) -->
     <aside
       class="admin-sidebar"
       [class.collapsed]="isSidebarCollapsed()"
       [class.mobile-open]="isMobileDrawerOpen()"
+      aria-label="Menú principal del backoffice"
     >
-      <div class="sidebar-nav-scroll py-3 px-2 d-flex flex-column h-100">
-        <!-- Acceso POS para Staff con permiso granular de Caja -->
-      @if (authService.currentRole() === 'staff' && authService.canOperatePos()) {
-        <div class="sidebar-section-label px-2 mb-1">Operaciones</div>
-        <a
-          routerLink="/pos"
-          routerLinkActive="active"
-          class="sidebar-link"
+      <!-- Cabecera móvil del Cajón Lateral -->
+      <div class="mobile-drawer-header d-flex d-lg-none align-items-center justify-content-between px-3 py-3 border-bottom border-secondary border-opacity-25">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <span class="brand-badge flex-shrink-0">{{ tenantInitials() }}</span>
+          <div class="d-flex flex-column lh-sm min-w-0">
+            <span class="fw-bold text-white small text-truncate">{{ tenantName() }}</span>
+            @if (authService.isAuthenticated()) {
+              <div class="d-flex align-items-center gap-1 mt-1">
+                <span class="text-white-50 text-truncate" style="font-size: 0.72rem;">
+                  {{ authService.currentUserName() || authService.currentUserEmail() || 'Sesión activa' }}
+                </span>
+                <span class="badge bg-primary text-uppercase" style="font-size: 0.6rem;">
+                  {{ authService.currentRole() }}
+                </span>
+              </div>
+            }
+          </div>
+        </div>
+        <button
+          type="button"
+          class="btn btn-sm btn-topbar-toggle flex-shrink-0"
           (click)="closeMobileDrawer()"
-          title="Punto de Venta Rápido de Mostrador"
+          aria-label="Cerrar menú"
         >
-          <span class="sidebar-icon">🛒</span>
-          <span class="sidebar-text">Venta Rápida (POS)</span>
-        </a>
-      }
+          ✕
+        </button>
+      </div>
 
-      <!-- Grupo 1: Operaciones y Ventas (Exclusivo owner y manager) -->
-        @if (authService.currentRole() === 'owner' || authService.currentRole() === 'manager') {
+      <div class="sidebar-nav-scroll py-3 px-2 d-flex flex-column flex-grow-1">
+        <!-- Guía de instalación iOS Safari si el usuario la activó -->
+        @if (pwaInstall.showIosInstructions()) {
+          <div class="mx-2 mb-3 p-2 rounded-3 bg-info bg-opacity-10 border border-info border-opacity-25 text-white small d-lg-none">
+            <div class="fw-semibold mb-1"><i class="bi bi-phone me-1"></i>Instalar en iPhone / iPad</div>
+            <div class="text-white-50" style="font-size: 0.75rem;">
+              Toca el botón <strong>Compartir</strong> en Safari y selecciona <strong>Agregar a inicio</strong>.
+            </div>
+          </div>
+        }
+
+        <!-- Acceso POS para Staff con permiso granular de Caja -->
+        @if (authService.currentRole() === 'staff' && authService.canOperatePos()) {
+          <div class="sidebar-section-label px-2 mb-1">Operaciones</div>
+          <a
+            routerLink="/pos"
+            routerLinkActive="active"
+            class="sidebar-link"
+            (click)="closeMobileDrawer()"
+            title="Punto de Venta Rápido de Mostrador"
+          >
+            <span class="sidebar-icon">🛒</span>
+            <span class="sidebar-text">Venta Rápida (POS)</span>
+          </a>
+        }
+
+        <!-- Grupo 1: Operaciones y Ventas (Exclusivo owner y manager) -->
+        @if (isManagementRole()) {
           <div class="sidebar-section-label px-2 mb-1">Operaciones</div>
           <a
             routerLink="/dashboard"
@@ -191,19 +249,24 @@
           <a
             routerLink="/orders"
             routerLinkActive="active"
-            class="sidebar-link"
+            class="sidebar-link justify-content-between"
             (click)="closeMobileDrawer()"
             title="Gestión y Verificación de Pedidos"
           >
-            <span class="sidebar-icon">🧾</span>
-            <span class="sidebar-text">Pedidos y Pagos</span>
+            <span class="d-flex align-items-center gap-3 min-w-0">
+              <span class="sidebar-icon">🧾</span>
+              <span class="sidebar-text">Pedidos y Pagos</span>
+            </span>
+            @if (pendingOrdersBadge()) {
+              <span class="badge rounded-pill bg-danger sidebar-badge">{{ pendingOrdersBadge() }}</span>
+            }
           </a>
         }
 
         <!-- Grupo 2: Catálogo e Inventario (Productos e Inventario habilitados para staff) -->
         <div
           class="sidebar-section-label px-2 mb-1"
-          [class.mt-3]="authService.currentRole() !== 'staff'"
+          [class.mt-3]="authService.currentRole() !== 'staff' || authService.canOperatePos()"
         >
           Catálogo
         </div>
@@ -228,7 +291,7 @@
           <span class="sidebar-text">Inventario Batch</span>
         </a>
 
-        @if (authService.currentRole() === 'owner' || authService.currentRole() === 'manager') {
+        @if (isManagementRole()) {
           <a
             routerLink="/categories"
             routerLinkActive="active"
@@ -326,6 +389,42 @@
           <span class="sidebar-text">Mi Contraseña</span>
         </a>
 
+        <!-- Acciones móviles adicionales en el Cajón (Ver Tienda / Instalar / Salir) -->
+        <div class="mt-3 pt-3 border-top border-secondary border-opacity-25 d-lg-none">
+          <a
+            [href]="storefrontUrl()"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="sidebar-link"
+            (click)="closeMobileDrawer()"
+          >
+            <span class="sidebar-icon">🏪</span>
+            <span class="sidebar-text">Ver Tienda Pública</span>
+          </a>
+
+          @if (pwaInstall.canShowInstallAction()) {
+            <button
+              type="button"
+              class="sidebar-link w-100 border-0 bg-transparent text-start text-info"
+              (click)="installPwaApp()"
+            >
+              <span class="sidebar-icon">📲</span>
+              <span class="sidebar-text">Instalar App en Inicio</span>
+            </button>
+          }
+
+          @if (authService.isAuthenticated()) {
+            <button
+              type="button"
+              class="sidebar-link w-100 border-0 bg-transparent text-start text-danger-emphasis"
+              (click)="logout()"
+            >
+              <span class="sidebar-icon">🚪</span>
+              <span class="sidebar-text">Cerrar Sesión</span>
+            </button>
+          }
+        </div>
+
         <!-- Pie de Sidebar: Botón para contraer/expandir en escritorio -->
         <div class="mt-auto pt-3 border-top border-secondary border-opacity-25 d-none d-lg-block">
           <button
@@ -342,8 +441,116 @@
     </aside>
 
     <!-- Área de Contenido Principal (Efecto Galería de Arte) -->
-    <main class="admin-main-viewport px-3 px-md-4 py-3">
+    <main class="admin-main-viewport px-2 px-sm-3 px-md-4 py-3">
       <router-outlet></router-outlet>
     </main>
   </div>
+
+  <!-- Barra de Navegación Inferior Móvil PWA (< 992px, Segregada por Rol RN-E05-01.1) -->
+  @if (showMobileBottomNav()) {
+    <nav class="mobile-bottom-nav d-lg-none" aria-label="Navegación principal móvil">
+      @if (isManagementRole()) {
+        <a
+          routerLink="/dashboard"
+          routerLinkActive="active"
+          class="mobile-nav-item"
+          (click)="closeMobileDrawer()"
+        >
+          <span class="mobile-nav-icon"><i class="bi bi-speedometer2"></i></span>
+          <span class="mobile-nav-label">Inicio</span>
+        </a>
+
+        <a
+          routerLink="/pos"
+          routerLinkActive="active"
+          class="mobile-nav-item nav-pos"
+          (click)="closeMobileDrawer()"
+        >
+          <span class="mobile-nav-icon"><i class="bi bi-cart-check-fill"></i></span>
+          <span class="mobile-nav-label">POS</span>
+        </a>
+
+        <a
+          routerLink="/orders"
+          routerLinkActive="active"
+          class="mobile-nav-item"
+          (click)="closeMobileDrawer()"
+        >
+          <span class="mobile-nav-icon position-relative">
+            <i class="bi bi-receipt-cutoff"></i>
+            @if (pendingOrdersBadge()) {
+              <span class="mobile-nav-badge" data-testid="mobile-orders-badge">{{ pendingOrdersBadge() }}</span>
+            }
+          </span>
+          <span class="mobile-nav-label">Pedidos</span>
+        </a>
+
+        <a
+          routerLink="/products"
+          routerLinkActive="active"
+          class="mobile-nav-item"
+          (click)="closeMobileDrawer()"
+        >
+          <span class="mobile-nav-icon"><i class="bi bi-box-seam"></i></span>
+          <span class="mobile-nav-label">Productos</span>
+        </a>
+      } @else {
+        @if (authService.canOperatePos()) {
+          <a
+            routerLink="/pos"
+            routerLinkActive="active"
+            class="mobile-nav-item nav-pos"
+            (click)="closeMobileDrawer()"
+          >
+            <span class="mobile-nav-icon"><i class="bi bi-cart-check-fill"></i></span>
+            <span class="mobile-nav-label">POS</span>
+          </a>
+        }
+
+        <a
+          routerLink="/products"
+          routerLinkActive="active"
+          class="mobile-nav-item"
+          (click)="closeMobileDrawer()"
+        >
+          <span class="mobile-nav-icon"><i class="bi bi-box-seam"></i></span>
+          <span class="mobile-nav-label">Productos</span>
+        </a>
+
+        <a
+          routerLink="/inventory"
+          routerLinkActive="active"
+          class="mobile-nav-item"
+          (click)="closeMobileDrawer()"
+        >
+          <span class="mobile-nav-icon"><i class="bi bi-clipboard-check"></i></span>
+          <span class="mobile-nav-label">Inventario</span>
+        </a>
+
+        @if (!authService.canOperatePos()) {
+          <a
+            routerLink="/security"
+            routerLinkActive="active"
+            class="mobile-nav-item"
+            (click)="closeMobileDrawer()"
+          >
+            <span class="mobile-nav-icon"><i class="bi bi-shield-lock"></i></span>
+            <span class="mobile-nav-label">Cuenta</span>
+          </a>
+        }
+      }
+
+      <button
+        type="button"
+        class="mobile-nav-item border-0 bg-transparent"
+        [class.active]="isMobileDrawerOpen()"
+        (click)="toggleMobileDrawer()"
+        [attr.aria-expanded]="isMobileDrawerOpen()"
+        data-testid="mobile-nav-more"
+      >
+        <span class="mobile-nav-icon"><i class="bi bi-grid-fill"></i></span>
+        <span class="mobile-nav-label">Más</span>
+      </button>
+    </nav>
+  }
 </div>
