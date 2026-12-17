@@ -99,6 +99,20 @@ export class AuthClientService {
     );
   }
 
+  completeSessionFromResponse(response: LoginResponse): void {
+    const mustChange = Boolean(
+      response.must_change_password ?? response.user?.must_change_password ?? false
+    );
+    this.saveUserMeta({
+      name: response.user?.name || '',
+      email: response.user?.email || '',
+      mustChangePassword: mustChange,
+      passwordChangedAt: response.user?.password_changed_at ?? null,
+      canOperatePos: Boolean(response.user?.can_operate_pos ?? false),
+    });
+    this.setToken(response.access_token);
+  }
+
   forceChangePassword(payload: {
     new_password: string;
     new_password_confirmation: string;

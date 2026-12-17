@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\V1\SaaS\ExchangeRateAdminController;
 use App\Http\Controllers\Api\V1\SaaS\TaxRateAdminController;
 
 use App\Http\Controllers\Api\V1\Admin\PushSubscriptionController;
+use App\Http\Controllers\Api\V1\WebAuthnController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function () {
@@ -39,6 +40,8 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
     // Autenticación Desacoplada y Sesión (US-E01-04)
     // ------------------------------------------------------------------------
     Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/webauthn/login/options', [WebAuthnController::class, 'loginOptions']);
+    Route::post('/auth/webauthn/login/verify', [WebAuthnController::class, 'loginVerify']);
     Route::post('/auth/forgot-password/request-pin', [AuthController::class, 'requestForgotPasswordPin']);
     Route::post('/auth/forgot-password/reset', [AuthController::class, 'resetForgottenPassword']);
 
@@ -133,6 +136,14 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
         Route::post('auth/password/request-pin', [AuthController::class, 'requestPasswordPin']);
         Route::post('auth/password/change', [AuthController::class, 'changePasswordWithPin']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
+
+        // Autenticación Biométrica WebAuthn / Passkeys
+        Route::prefix('auth/webauthn')->group(function () {
+            Route::get('/credentials', [WebAuthnController::class, 'listCredentials']);
+            Route::post('/register/options', [WebAuthnController::class, 'registerOptions']);
+            Route::post('/register/verify', [WebAuthnController::class, 'registerVerify']);
+            Route::delete('/credentials/{id}', [WebAuthnController::class, 'deleteCredential']);
+        });
 
         // Gestión taxonómica de categorías multinivel (US-E04-01)
         Route::get('categories', [CategoryController::class, 'index']);
