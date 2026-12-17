@@ -49,3 +49,35 @@
     opacity: 1;
   }
 }
+
+
+/* === PWA Responsive Pedidos (Hito 1.3) === */
+.order-touch-btn {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 991.98px) {
+  .orders-admin-page h2 {
+    font-size: 1.3rem;
+  }
+
+  .orders-filter-group {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+
+    .btn {
+      min-height: 40px;
+      padding: 0.35rem 0.25rem;
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+  }
+
+  .order-mobile-card {
+    border: 1px solid #e2e8f0 !important;
+  }
+}

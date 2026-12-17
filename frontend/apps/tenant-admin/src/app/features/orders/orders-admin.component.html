@@ -1,10 +1,10 @@
-<div class="orders-admin-page position-relative p-4 bg-light min-vh-100">
-  <div class="d-flex justify-content-between align-items-center mb-4">
+<div class="orders-admin-page position-relative p-2 p-md-4 bg-light min-vh-100">
+  <div class="orders-header d-flex flex-column flex-lg-row justify-content-between align-items-stretch align-items-lg-center gap-3 mb-3 mb-md-4">
     <div>
       <h2 class="fw-bold text-dark mb-1">Gestión y Verificación de Pedidos</h2>
       <p class="text-muted small mb-0">Inspección de comprobantes bancarios, liquidación manual de Pago Móvil y control de órdenes.</p>
     </div>
-    <div class="btn-group shadow-sm">
+    <div class="orders-filter-group btn-group shadow-sm">
       <button type="button" class="btn btn-sm" [class.btn-primary]="filterStatus() === ''" [class.btn-outline-secondary]="filterStatus() !== ''" (click)="onFilterChange('')">Todos</button>
       <button type="button" class="btn btn-sm" [class.btn-primary]="filterStatus() === 'pending'" [class.btn-outline-secondary]="filterStatus() !== 'pending'" (click)="onFilterChange('pending')">Pendientes</button>
       <button type="button" class="btn btn-sm" [class.btn-primary]="filterStatus() === 'paid'" [class.btn-outline-secondary]="filterStatus() !== 'paid'" (click)="onFilterChange('paid')">Pagados</button>
@@ -12,8 +12,8 @@
     </div>
   </div>
 
-  <!-- Tabla de Órdenes -->
-  <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+  <!-- Tabla de Órdenes (Escritorio >= 992px) -->
+  <div class="card border-0 shadow-sm rounded-4 overflow-hidden d-none d-lg-block">
     <div class="table-responsive">
       <table class="table align-middle table-hover mb-0">
         <thead class="table-light text-muted small text-uppercase">
@@ -89,7 +89,7 @@
                   <span class="text-muted small">{{ order.payment_method?.startsWith('pos_') ? 'Venta presencial en Mostrador (POS)' : 'Automatizado vía Pasarela' }}</span>
                 }
               </td>
-              <td class="fw-bold font-monospace text-dark">${{ order.grand_total }}</td>
+              <td class="fw-bold font-monospace text-dark">${{ order.grand_total | number:'1.2-2' }}</td>
               <td>
                 <span
                   class="badge px-2 py-1"
@@ -124,11 +124,126 @@
     </div>
   </div>
 
+
+  <!-- Vista de Tarjetas Táctiles de Órdenes (Móvil / Tablet < 992px) -->
+  <div class="orders-mobile-list d-flex flex-column gap-3 d-lg-none">
+    @for (order of orderService.orders(); track order.id) {
+      <article class="card border-0 shadow-sm rounded-4 order-mobile-card">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <div class="min-w-0">
+              <button
+                type="button"
+                class="btn btn-link p-0 text-decoration-none fw-bold text-dark font-monospace text-start"
+                (click)="openOrderDetail(order)"
+              >
+                {{ order.order_number || ('#' + order.id) }}
+              </button>
+              <div class="text-muted" style="font-size: 0.75rem;">
+                {{ order.created_at | date:'dd/MM/yyyy HH:mm' }}
+              </div>
+            </div>
+            <span
+              class="badge px-2 py-1 flex-shrink-0"
+              [class.bg-warning]="order.status === 'pending' || order.status === 'credit_pending'"
+              [class.text-dark]="order.status === 'pending' || order.status === 'credit_pending'"
+              [class.bg-success]="order.status === 'paid'"
+              [class.bg-danger]="order.status === 'rejected'"
+            >
+              {{ order.status | uppercase }}
+            </span>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-end gap-2 mb-2">
+            <div class="min-w-0">
+              <div class="fw-semibold text-dark text-truncate">{{ order.customer_name }}</div>
+              @if (order.customer_phone) {
+                <div class="text-muted small font-monospace">{{ order.customer_phone }}</div>
+              } @else if (order.customer_email) {
+                <div class="text-muted small text-truncate">{{ order.customer_email }}</div>
+              }
+            </div>
+            <div class="text-end flex-shrink-0">
+              <div class="fw-bolder fs-5 font-monospace text-dark lh-1">${{ order.grand_total | number:'1.2-2' }}</div>
+            </div>
+          </div>
+
+          <div class="mb-2">
+            <span class="badge rounded-pill bg-light text-dark border px-2 py-1">
+              {{
+                order.payment_method === 'pago_movil' ? 'Pago Móvil' :
+                order.payment_method === 'pos_cash_usd' ? 'POS · Efectivo ($)' :
+                order.payment_method === 'pos_cash_ves' ? 'POS · Efectivo (Bs.)' :
+                order.payment_method === 'pos_pago_movil' ? 'POS · Pago Móvil' :
+                order.payment_method === 'pos_debit_card' ? 'POS · Punto / Biopago' :
+                order.payment_method === 'pos_zelle' ? 'POS · Zelle' :
+                order.payment_method === 'pos_binance' ? 'POS · Binance Pay' :
+                order.payment_method === 'pos_credit' ? 'POS · Crédito / Fiado' :
+                order.payment_method === 'pos_mixed' ? 'POS · Pago Mixto' :
+                'Stripe (Pro)'
+              }}
+            </span>
+          </div>
+
+          @if (order.payment_method === 'pago_movil' && order.pago_movil) {
+            <div class="p-2 rounded-3 bg-light border small mb-3">
+              <div class="d-flex flex-wrap gap-x-3 gap-y-1">
+                <span><strong>Ref:</strong> <span class="font-monospace">{{ order.pago_movil.reference }}</span></span>
+                <span><strong>Banco:</strong> {{ order.pago_movil.bank_code }}</span>
+                <span><strong>CI:</strong> {{ order.pago_movil.id_number }}</span>
+              </div>
+              @if (order.pago_movil.receipt_url) {
+                <button
+                  type="button"
+                  class="btn btn-outline-primary btn-sm w-100 mt-2 fw-semibold d-inline-flex align-items-center justify-content-center gap-1"
+                  (click)="openReceiptModal(order.pago_movil.receipt_url)"
+                >
+                  <i class="bi bi-eye"></i>
+                  Ver Capture Bancario
+                </button>
+              }
+            </div>
+          }
+
+          <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm flex-grow-1 order-touch-btn"
+              (click)="openOrderDetail(order)"
+            >
+              Ver Detalle
+            </button>
+            @if (order.status === 'pending') {
+              <button
+                type="button"
+                class="btn btn-success text-white btn-sm flex-grow-1 fw-semibold order-touch-btn"
+                (click)="onApprovePayment(order)"
+              >
+                Aprobar
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline-danger btn-sm flex-grow-1 fw-semibold order-touch-btn"
+                (click)="onRejectPayment(order)"
+              >
+                Rechazar
+              </button>
+            }
+          </div>
+        </div>
+      </article>
+    } @empty {
+      <div class="card border-0 shadow-sm rounded-4 p-4 text-center text-muted">
+        No hay pedidos registrados en este momento.
+      </div>
+    }
+  </div>
+
   <!-- MODAL 1: DETALLE DEL PEDIDO (Estilos en línea fijos con z-index superior) -->
   @if (selectedOrderDetail()) {
     <div
       class="d-flex align-items-center justify-content-center p-3"
-      style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(15, 23, 42, 0.75); z-index: 10000; overflow-y: auto;"
+      style="position: fixed; inset: 0; width: 100vw; height: 100dvh; background-color: rgba(15, 23, 42, 0.75); z-index: 10000; overflow-y: auto;"
       (click)="closeOrderDetail()"
     >
       <div
@@ -137,16 +252,16 @@
         (click)="$event.stopPropagation()"
       >
         <!-- Cabecera -->
-        <div class="d-flex justify-content-between align-items-center bg-light px-4 py-3 border-bottom">
-          <div>
+        <div class="d-flex justify-content-between align-items-center bg-light px-3 px-md-4 py-3 border-bottom gap-2">
+          <div class="min-w-0">
             <h5 class="fw-bold mb-0 text-dark">Detalle del Pedido</h5>
-            <span class="font-monospace text-muted small">#{{ selectedOrderDetail()?.id }}</span>
+            <span class="font-monospace text-muted small text-break">{{ selectedOrderDetail()?.order_number || ('#' + selectedOrderDetail()?.id) }}</span>
           </div>
-          <button type="button" class="btn-close" (click)="closeOrderDetail()"></button>
+          <button type="button" class="btn-close flex-shrink-0" (click)="closeOrderDetail()"></button>
         </div>
 
         <!-- Contenido -->
-        <div class="px-4 py-3" style="overflow-y: auto;">
+        <div class="px-3 px-md-4 py-3" style="overflow-y: auto;">
           <div class="row g-3 mb-4">
             <div class="col-md-6">
               <div class="p-3 bg-light rounded-3 border">
@@ -194,8 +309,35 @@
           @if (selectedOrderDetail()?.payment_breakdown?.length) {
             <div class="mb-4">
               <h6 class="fw-bold mb-2 text-dark small text-uppercase">Desglose de Pagos</h6>
-              <div class="table-responsive border rounded-3">
-                <table class="table table-sm mb-0 align-middle small" style="table-layout: fixed; width: 100%;">
+              <div class="order-payment-breakdown-mobile d-md-none d-flex flex-column gap-2">
+                @for (p of selectedOrderDetail()?.payment_breakdown; track $index) {
+                  <div class="p-2 rounded-3 border bg-light-subtle small">
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                      <span class="fw-semibold text-dark">
+                        {{ p.label }}
+                        @if (p.is_initial) {
+                          <span class="badge bg-info-subtle text-info-emphasis ms-1">Inicial</span>
+                        }
+                      </span>
+                      <span class="font-monospace text-end">
+                        @if ((p.method === 'pos_pago_movil' || p.method === 'pos_debit_card' || p.method === 'pos_cash_ves') && p.amount_ves > 0) {
+                          <strong class="text-dark">Bs. {{ p.amount_ves | number:'1.2-2' }}</strong>
+                          <span class="text-muted d-block" style="font-size: 0.72rem;">(${{ p.amount_usd | number:'1.2-2' }})</span>
+                        } @else if (p.method === 'pos_binance') {
+                          <strong class="text-dark">{{ p.amount_usd | number:'1.2-2' }} USDT</strong>
+                        } @else {
+                          <strong class="text-dark">${{ p.amount_usd | number:'1.2-2' }}</strong>
+                        }
+                      </span>
+                    </div>
+                    @if (p.reference) {
+                      <div class="text-muted font-monospace mt-1 text-break" style="font-size: 0.74rem;">Ref: {{ p.reference }}</div>
+                    }
+                  </div>
+                }
+              </div>
+              <div class="table-responsive border rounded-3 d-none d-md-block">
+                <table class="table table-sm mb-0 align-middle small" style="min-width: 440px; width: 100%;">
                   <thead class="table-light text-secondary text-uppercase" style="font-size: 0.72rem;">
                     <tr>
                       <th class="ps-3 py-2" style="width: 38%;">Medio de Pago</th>
@@ -259,7 +401,28 @@
                 </div>
               </div>
               @if (credit.installments.length > 0) {
-                <div class="table-responsive bg-white border rounded-2 mt-2">
+                <div class="order-credit-installments-mobile d-md-none d-flex flex-column gap-2 mt-2">
+                  @for (inst of credit.installments; track inst.number) {
+                    <div class="p-2 bg-white border rounded-2 d-flex justify-content-between align-items-center gap-2 small">
+                      <div>
+                        <div class="fw-semibold text-dark">Cuota #{{ inst.number }}</div>
+                        <div class="text-muted" style="font-size: 0.74rem;">Vence: {{ inst.due_date ? (inst.due_date | date:'dd/MM/yyyy') : '—' }}</div>
+                      </div>
+                      <div class="text-end">
+                        <div class="font-monospace fw-bold text-dark">${{ inst.amount | number:'1.2-2' }}</div>
+                        <span
+                          class="badge"
+                          [class.bg-success]="inst.status === 'paid'"
+                          [class.bg-warning]="inst.status !== 'paid'"
+                          [class.text-dark]="inst.status !== 'paid'"
+                        >
+                          {{ inst.status === 'paid' ? 'PAGADA' : 'PENDIENTE' }}
+                        </span>
+                      </div>
+                    </div>
+                  }
+                </div>
+                <div class="table-responsive bg-white border rounded-2 mt-2 d-none d-md-block">
                   <table class="table table-sm mb-0 align-middle small">
                     <thead class="table-light text-secondary">
                       <tr>
@@ -295,7 +458,28 @@
           }
 
 <h6 class="fw-bold mb-2 text-dark small text-uppercase">Artículos Solicitados</h6>
-          <div class="table-responsive border rounded-3 mb-4">
+          <div class="order-items-mobile d-md-none d-flex flex-column gap-2 mb-4">
+            @for (item of selectedOrderDetail()?.items; track item.id || item.sku) {
+              <div class="p-2 rounded-3 border bg-light-subtle small">
+                <div class="fw-semibold text-dark">{{ item.product_name }}</div>
+                <div class="text-muted font-monospace d-flex align-items-center gap-1 flex-wrap mt-1" style="font-size: 0.74rem;">
+                  <span class="text-break">SKU: {{ item.sku }}</span>
+                  @if (+(item.tax_rate ?? 0) > 0) {
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">IVA {{ item.tax_rate }}%</span>
+                  } @else {
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">Exento (E)</span>
+                  }
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                  <span class="text-muted">{{ item.quantity }} × ${{ item.unit_price | number:'1.2-2' }}</span>
+                  <strong class="font-monospace text-dark">${{ (item.line_subtotal || (+item.unit_price * item.quantity)) | number:'1.2-2' }}</strong>
+                </div>
+              </div>
+            } @empty {
+              <div class="p-3 border rounded-3 text-center text-muted small">No se registran líneas en este pedido.</div>
+            }
+          </div>
+          <div class="table-responsive border rounded-3 mb-4 d-none d-md-block">
             <table class="table align-middle mb-0">
               <thead class="table-light small">
                 <tr>
@@ -397,7 +581,32 @@
           <!-- Auditoría de Notificaciones Multicanal (US-E08-03) -->
           <div class="mt-4 pt-3 border-top">
             <h6 class="fw-bold mb-2 text-dark small text-uppercase">Auditoría de Notificaciones Multicanal</h6>
-            <div class="table-responsive border rounded-3">
+            <div class="order-notifications-mobile d-md-none d-flex flex-column gap-2">
+              @for (log of selectedOrderDetail()?.notification_logs; track log.id) {
+                <div class="p-2 rounded-3 border bg-light-subtle small">
+                  <div class="d-flex justify-content-between align-items-center gap-2">
+                    <span class="fw-semibold text-dark">{{ log.channel === 'email' ? 'Correo + Factura PDF' : 'WhatsApp Cloud API' }}</span>
+                    <span
+                      class="badge"
+                      [class.bg-success]="log.status === 'sent'"
+                      [class.bg-danger]="log.status === 'failed'"
+                    >
+                      {{ log.status | uppercase }}
+                    </span>
+                  </div>
+                  <div class="font-monospace text-dark text-break mt-1" style="font-size: 0.78rem;">{{ log.recipient }}</div>
+                  @if (log.external_message_id) {
+                    <div class="font-monospace text-muted text-break" style="font-size: 0.72rem;">ID: {{ log.external_message_id }}</div>
+                  }
+                  <div class="text-muted mt-1" style="font-size: 0.72rem;">{{ log.sent_at | date:'dd/MM/yyyy HH:mm:ss':'UTC' }} UTC</div>
+                </div>
+              } @empty {
+                <div class="p-3 border rounded-3 text-center text-muted small">
+                  Sin notificaciones registradas aún (pendiente de pago o en proceso en Redis).
+                </div>
+              }
+            </div>
+            <div class="table-responsive border rounded-3 d-none d-md-block">
               <table class="table table-sm align-middle mb-0">
                 <thead class="table-light small">
                   <tr>
@@ -441,7 +650,7 @@
         </div>
 
         <!-- Footer -->
-        <div class="d-flex justify-content-between align-items-center bg-light px-4 py-3 border-top">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 bg-light px-3 px-md-4 py-3 border-top">
           @if (selectedOrderDetail()?.pago_movil?.receipt_url) {
             <button
               type="button"
@@ -469,7 +678,7 @@
   @if (previewReceiptUrl()) {
     <div
       class="d-flex align-items-center justify-content-center p-3"
-      style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(15, 23, 42, 0.8); z-index: 10010; overflow-y: auto;"
+      style="position: fixed; inset: 0; width: 100vw; height: 100dvh; background-color: rgba(15, 23, 42, 0.8); z-index: 10010; overflow-y: auto;"
       (click)="closeReceiptModal()"
     >
       <div
@@ -477,11 +686,11 @@
         style="width: 100%; max-width: 650px;"
         (click)="$event.stopPropagation()"
       >
-        <div class="d-flex justify-content-between align-items-center bg-light px-4 py-3 border-bottom">
+        <div class="d-flex justify-content-between align-items-center bg-light px-3 px-md-4 py-3 border-bottom">
           <h5 class="fw-bold mb-0 text-dark">Comprobante de Pago Bancario</h5>
           <button type="button" class="btn-close" (click)="closeReceiptModal()"></button>
         </div>
-        <div class="p-4 text-center bg-dark">
+        <div class="p-3 p-md-4 text-center bg-dark">
           <img
             [src]="previewReceiptUrl()"
             alt="Capture Bancario"

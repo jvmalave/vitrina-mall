@@ -270,7 +270,32 @@
               </div>
             </div>
             <div class="col-12 col-md-8">
-              <div class="table-responsive">
+              <div class="tax-rates-mobile-list d-lg-none d-flex flex-column gap-2">
+                @for (r of tax.by_rate; track r.tax_rate) {
+                  <div class="mobile-data-card">
+                    <div class="fw-semibold text-dark small mb-2">{{ r.label }}</div>
+                    <div class="mobile-data-grid">
+                      <div>
+                        <span class="mobile-data-label">Base Imponible</span>
+                        <span class="mobile-data-val font-monospace">${{ r.base_usd }}</span>
+                      </div>
+                      <div>
+                        <span class="mobile-data-label">IVA Causado ($)</span>
+                        <span class="mobile-data-val font-monospace fw-bold">${{ r.tax_usd }}</span>
+                      </div>
+                      <div class="grid-span-2 pt-1 border-top">
+                        <div class="d-flex justify-content-between align-items-center small">
+                          <span class="text-secondary">IVA Causado (Bs.)</span>
+                          <strong class="font-monospace text-dark">Bs. {{ r.tax_ves }}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="text-center text-muted small py-2">Sin movimientos gravados o exentos registrados en el período.</div>
+                }
+              </div>
+              <div class="table-responsive d-none d-lg-block">
                 <table class="alerts-table mb-0">
                   <thead>
                     <tr>
@@ -318,7 +343,43 @@
             <p class="no-alerts-text">No hay movimientos por categoría en el rango seleccionado.</p>
           </div>
         } @else {
-          <div class="table-responsive">
+          <div class="category-breakdown-mobile-list d-lg-none d-flex flex-column gap-2">
+            @for (cat of categoryBreakdown(); track cat.category_name) {
+              <div class="mobile-data-card">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
+                  <span class="fw-bold text-dark">{{ cat.category_name }}</span>
+                  <span class="badge bg-success-subtle text-success border border-success-subtle">Margen {{ cat.margin_pct || '0.00' }}%</span>
+                </div>
+                <div class="mobile-data-grid">
+                  <div>
+                    <span class="mobile-data-label">Venta Neta</span>
+                    <span class="mobile-data-val fw-semibold">${{ cat.sales_usd | number:'1.2-2' }}</span>
+                  </div>
+                  <div>
+                    <span class="mobile-data-label">Ganancia</span>
+                    <span class="mobile-data-val text-profit fw-bold">${{ cat.profit_usd | number:'1.2-2' }}</span>
+                  </div>
+                  <div>
+                    <span class="mobile-data-label">Inversión</span>
+                    <span class="mobile-data-val text-cost">${{ cat.cost_usd | number:'1.2-2' }}</span>
+                  </div>
+                  <div>
+                    <span class="mobile-data-label">Unid. Vendidas</span>
+                    <span class="mobile-data-val">{{ cat.units_sold }}</span>
+                  </div>
+                  <div>
+                    <span class="mobile-data-label">Stock Actual</span>
+                    <span class="mobile-data-val">{{ cat.remaining_units }} unid.</span>
+                  </div>
+                  <div>
+                    <span class="mobile-data-label">Inv. Restante (Costo)</span>
+                    <span class="mobile-data-val">${{ cat.remaining_cost_value | number:'1.2-2' }}</span>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+          <div class="table-responsive d-none d-lg-block">
             <table class="alerts-table">
               <thead>
                 <tr>
@@ -354,16 +415,16 @@
       <!-- MODAL LIBRO FISCAL: Detalle de Ventas (Débito) y Compras (Crédito) -->
       @if (showFiscalLedgerModal() && summary.tax_summary; as tax) {
         <div
-          class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
-          style="background: rgba(15, 23, 42, 0.55); z-index: 1060;"
+          class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-end align-items-md-center justify-content-center p-2 p-md-3"
+          style="background: rgba(15, 23, 42, 0.55); z-index: 1060; height: 100dvh;"
           (click)="showFiscalLedgerModal.set(false)"
         >
           <div
             class="bg-white rounded-4 shadow-lg w-100 d-flex flex-column"
-            style="max-width: 1120px; max-height: 88vh;"
+            style="max-width: 1120px; max-height: 90dvh;"
             (click)="$event.stopPropagation()"
           >
-            <div class="d-flex justify-content-between align-items-start p-4 border-bottom">
+            <div class="d-flex justify-content-between align-items-start p-3 p-md-4 border-bottom gap-2">
               <div>
                 <h3 class="h5 fw-bold mb-1">📘 Libro Fiscal Detallado — {{ periodLabel() }}</h3>
                 <p class="text-secondary small mb-0">
@@ -379,8 +440,8 @@
             </div>
 
             <!-- Pestañas + Resumen rápido -->
-            <div class="px-4 pt-3 pb-2 border-bottom bg-light-subtle d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <div class="btn-group" role="group">
+            <div class="px-3 px-md-4 pt-3 pb-2 border-bottom bg-light-subtle d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div class="fiscal-ledger-tabs btn-group" role="group">
                 <button
                   type="button"
                   class="btn btn-sm"
@@ -410,7 +471,7 @@
             </div>
 
             <!-- Buscador rápido -->
-            <div class="px-4 pt-3 pb-0">
+            <div class="px-3 px-md-4 pt-3 pb-0">
               <input
                 type="search"
                 class="form-control form-control-sm"
@@ -421,9 +482,45 @@
             </div>
 
             <!-- Contenido scrollable -->
-            <div class="p-4 overflow-auto flex-grow-1">
+            <div class="p-3 p-md-4 overflow-auto flex-grow-1">
               @if (fiscalLedgerTab() === 'sales') {
-                <div class="table-responsive">
+                <div class="fiscal-sales-mobile-list d-lg-none d-flex flex-column gap-2">
+                  @for (row of paginatedSalesLedger(); track row.order_number) {
+                    <div class="mobile-data-card">
+                      <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                        <div>
+                          <div class="font-monospace fw-bold text-dark small">{{ row.order_number }}</div>
+                          <div class="text-muted" style="font-size: 0.74rem;">{{ row.date }} · Tasa {{ row.bcv_rate }}</div>
+                        </div>
+                        <span class="badge" [class.bg-success-subtle]="row.modality === 'Contado'" [class.text-success]="row.modality === 'Contado'" [class.bg-warning-subtle]="row.modality === 'Crédito'" [class.text-dark]="row.modality === 'Crédito'">
+                          {{ row.modality }}
+                        </span>
+                      </div>
+                      <div class="small fw-semibold text-dark mb-2">{{ row.customer }}</div>
+                      <div class="mobile-data-grid">
+                        <div>
+                          <span class="mobile-data-label">Exento (Bs.)</span>
+                          <span class="mobile-data-val font-monospace">{{ row.exempt_ves }}</span>
+                        </div>
+                        <div>
+                          <span class="mobile-data-label">Base Grav. (Bs.)</span>
+                          <span class="mobile-data-val font-monospace">{{ row.taxable_ves }}</span>
+                        </div>
+                        <div>
+                          <span class="mobile-data-label">IVA Causado (Bs.)</span>
+                          <span class="mobile-data-val font-monospace fw-bold">{{ row.tax_ves }}</span>
+                        </div>
+                        <div>
+                          <span class="mobile-data-label">Total (Bs.)</span>
+                          <span class="mobile-data-val font-monospace">{{ row.total_ves }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  } @empty {
+                    <div class="text-center text-muted py-4 small">No hay facturas de venta registradas en este período.</div>
+                  }
+                </div>
+                <div class="table-responsive d-none d-lg-block">
                   <table class="table table-sm table-hover align-middle mb-0" style="font-size: 0.85rem;">
                     <thead class="table-light">
                       <tr>
@@ -464,7 +561,40 @@
                   </table>
                 </div>
               } @else {
-                <div class="table-responsive">
+                <div class="fiscal-purchases-mobile-list d-lg-none d-flex flex-column gap-2">
+                  @for (po of paginatedPurchasesLedger(); track po.order_number) {
+                    <div class="mobile-data-card">
+                      <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                        <div>
+                          <div class="font-monospace fw-bold text-dark small">{{ po.invoice_number }}</div>
+                          <div class="text-muted" style="font-size: 0.72rem;">Ctrl: {{ po.control_number }} · {{ po.order_number }}</div>
+                        </div>
+                        <span class="text-muted small text-nowrap">{{ po.invoice_date }}</span>
+                      </div>
+                      <div class="small fw-semibold text-dark">{{ po.supplier_name }}</div>
+                      <div class="text-muted font-monospace mb-2" style="font-size: 0.74rem;">{{ po.supplier_rif }} · Tasa {{ po.bcv_rate }}</div>
+                      <div class="mobile-data-grid">
+                        <div>
+                          <span class="mobile-data-label">Base Imp. (Bs.)</span>
+                          <span class="mobile-data-val font-monospace">{{ po.subtotal_ves }}</span>
+                        </div>
+                        <div>
+                          <span class="mobile-data-label">Crédito Fiscal (Bs.)</span>
+                          <span class="mobile-data-val font-monospace fw-bold text-success">{{ po.tax_ves }}</span>
+                        </div>
+                        <div class="grid-span-2 pt-1 border-top">
+                          <div class="d-flex justify-content-between small">
+                            <span class="text-secondary">Total Factura (Bs.)</span>
+                            <strong class="font-monospace text-dark">{{ po.total_ves }}</strong>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  } @empty {
+                    <div class="text-center text-muted py-4 small">No hay compras con crédito fiscal recibidas en este período.</div>
+                  }
+                </div>
+                <div class="table-responsive d-none d-lg-block">
                   <table class="table table-sm table-hover align-middle mb-0" style="font-size: 0.85rem;">
                     <thead class="table-light">
                       <tr>
@@ -505,7 +635,7 @@
               }
             </div>
 
-            <div class="px-4 py-3 border-top bg-light-subtle d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="dash-modal-footer px-3 px-md-4 py-3 border-top bg-light-subtle d-flex flex-wrap justify-content-between align-items-center gap-2">
               <div class="d-flex align-items-center gap-2 small text-secondary">
                 <span>
                   Página <strong>{{ fiscalPage() }}</strong> de <strong>{{ fiscalTotalPages() }}</strong>
@@ -559,8 +689,8 @@
                 <p class="no-alerts-text">📋 No se registran operaciones comerciales ni abonos dentro del período seleccionado ({{ periodLabel() }}).</p>
               </div>
             } @else {
-              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <div class="btn-group btn-group-sm" role="group">
+              <div class="activity-filter-bar d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="activity-filter-group btn-group btn-group-sm" role="group">
                   <button
                     type="button"
                     class="btn"
@@ -598,7 +728,7 @@
                     Abonos
                   </button>
                 </div>
-                <div class="flex-grow-1" style="max-width: 340px;">
+                <div class="activity-search-box flex-grow-1" style="max-width: 340px;">
                   <input
                     type="search"
                     class="form-control form-control-sm"
@@ -609,7 +739,49 @@
                 </div>
               </div>
 
-              <div class="table-responsive" style="max-height: 55vh;">
+              <div class="activity-mobile-list d-lg-none d-flex flex-column gap-2">
+                @for (act of paginatedActivityLog(); track $index) {
+                  <div class="mobile-data-card">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                      <span
+                        class="badge rounded-pill px-2 py-1"
+                        [ngClass]="{
+                          'bg-success-subtle text-success border border-success-subtle': act.type_code === 'cash_sale',
+                          'bg-warning-subtle text-warning-emphasis border border-warning': act.type_code === 'credit_sale',
+                          'bg-primary-subtle text-primary border border-primary-subtle': act.type_code === 'credit_payment',
+                          'bg-danger-subtle text-danger': act.type_code === 'rejected'
+                        }"
+                      >
+                        {{ act.type_label }}
+                      </span>
+                      <span class="text-muted" style="font-size: 0.72rem;">{{ act.date_formatted }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-end gap-2 mt-2">
+                      <div class="min-w-0">
+                        <div class="font-monospace fw-bold text-dark small text-break">{{ act.reference }}</div>
+                        <div class="fw-semibold text-dark small text-truncate">{{ act.customer_name }}</div>
+                      </div>
+                      <div class="text-end flex-shrink-0">
+                        <div class="font-monospace fw-bold text-dark">${{ act.amount_usd }}</div>
+                        <div class="text-muted" style="font-size: 0.72rem;">Bs. {{ act.amount_ves }}</div>
+                      </div>
+                    </div>
+                    @if (act.detail || act.payment_method) {
+                      <div class="mt-2 pt-2 border-top small text-secondary">
+                        @if (act.detail) {
+                          <div class="text-break">{{ act.detail }}</div>
+                        }
+                        @if (act.payment_method) {
+                          <div class="text-muted mt-1" style="font-size: 0.74rem;">Canal: {{ act.payment_method }}</div>
+                        }
+                      </div>
+                    }
+                  </div>
+                } @empty {
+                  <div class="text-center text-muted py-4 small">No se encontraron movimientos que coincidan con el filtro aplicado.</div>
+                }
+              </div>
+              <div class="table-responsive d-none d-lg-block" style="max-height: 55vh;">
                 <table class="alerts-table">
                   <thead>
                     <tr>
@@ -657,7 +829,7 @@
               </div>
             }
 
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-2 border-top">
+            <div class="dash-modal-footer d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-2 border-top">
               <div class="d-flex align-items-center gap-2 small text-secondary">
                 <span>
                   Página <strong>{{ activityPage() }}</strong> de <strong>{{ activityTotalPages() }}</strong>
@@ -716,7 +888,35 @@
                 <p class="no-alerts-text">✅ Todas las variantes del catálogo cuentan con niveles óptimos de existencias.</p>
               </div>
             } @else {
-              <div class="table-responsive" style="max-height: 62vh;">
+              <div class="stock-alerts-mobile-list d-lg-none d-flex flex-column gap-2">
+                @for (alert of criticalStockAlerts(); track alert.variant_id) {
+                  <div class="mobile-data-card">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                      <div class="min-w-0">
+                        <div class="fw-semibold text-dark small">{{ alert.product_name }}</div>
+                        <code class="small text-secondary">{{ alert.sku }}</code>
+                      </div>
+                      @if (alert.is_depleted) {
+                        <span class="status-badge badge-depleted flex-shrink-0">Agotado</span>
+                      } @else {
+                        <span class="status-badge badge-low flex-shrink-0">Crítico (≤ {{ alert.low_stock_threshold }})</span>
+                      }
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top small">
+                      <span>Existencias: <strong [class.text-danger]="alert.current_stock <= 2">{{ alert.current_stock }}</strong></span>
+                      <a
+                        [routerLink]="['/inventory']"
+                        [queryParams]="{ highlight: alert.sku }"
+                        class="btn btn-sm btn-outline-primary py-1 px-2 fw-semibold"
+                        (click)="showStockAlertsModal.set(false)"
+                      >
+                        Reponer Stock →
+                      </a>
+                    </div>
+                  </div>
+                }
+              </div>
+              <div class="table-responsive d-none d-lg-block" style="max-height: 62vh;">
                 <table class="alerts-table">
                   <thead>
                     <tr>
@@ -761,7 +961,7 @@
               </div>
             }
 
-            <div class="d-flex justify-content-end gap-2 mt-3 pt-2 border-top">
+            <div class="dash-modal-footer d-flex flex-wrap justify-content-end gap-2 mt-3 pt-2 border-top">
               <a routerLink="/inventory" class="btn btn-outline-secondary btn-sm" (click)="showStockAlertsModal.set(false)">
                 Ir a Inventario Batch
               </a>
