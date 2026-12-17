@@ -194,11 +194,13 @@ export class CategoryTreeComponent implements OnInit {
 
     this.notificationService
       .confirm(
+        '¿Eliminar categoría?',
         `¿Está seguro de eliminar la categoría "${category.name}"? Esta acción no se puede deshacer.`,
-        'Confirmar Eliminación'
+        'Sí, eliminar',
+        true
       )
-      .then((confirmed) => {
-        if (confirmed) {
+      .then((result: any) => {
+        if (result?.isConfirmed) {
           this.catalogService.deleteCategory(category.id).subscribe({
             next: () => {
               this.notificationService.success(
@@ -209,7 +211,7 @@ export class CategoryTreeComponent implements OnInit {
             },
             error: (err) => {
               const msg = err.error?.message || err.error?.error || 'No se pudo eliminar la categoría.';
-              this.notificationService.error(msg, 'Restricción de Integridad');
+              this.notificationService.error('No se puede eliminar la categoría', msg);
             },
           });
         }
