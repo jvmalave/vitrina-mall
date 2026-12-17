@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AuthClientService } from '../../../core/services/auth-client.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PwaPushService } from '../../../core/services/pwa-push.service';
+import { PwaBiometricService } from '../../../core/services/pwa-biometric.service';
 import {
   evaluatePasswordPolicy,
   PasswordChecklistComponent,
@@ -80,6 +81,63 @@ import {
               }
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Tarjeta de Acceso Biométrico (Huella / FaceID - WebAuthn) -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-3 p-md-4">
+          <div class="row g-3 align-items-center">
+            <div class="col-12 col-md-7">
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <h6 class="fw-bold text-dark mb-0">👆 Acceso Biométrico (Huella / FaceID)</h6>
+                <span class="badge" [ngClass]="biometricService.credentials().length > 0 ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-light text-secondary border'">
+                  {{ biometricService.credentials().length > 0 ? biometricService.credentials().length + ' activo(s)' : 'Sin configurar' }}
+                </span>
+              </div>
+              <p class="text-muted small mb-1">
+                Inicia sesión en este dispositivo usando tu huella dactilar o reconocimiento facial sin escribir tu contraseña.
+              </p>
+              @if (!biometricService.isSupported()) {
+                <small class="text-warning-emphasis d-block mt-1">
+                  Requiere HTTPS (o localhost) y un dispositivo compatible con WebAuthn / Passkeys.
+                </small>
+              }
+            </div>
+            <div class="col-12 col-md-5 d-grid d-md-flex justify-content-md-end">
+              <button
+                type="button"
+                class="btn btn-dark btn-sm fw-semibold px-3"
+                [disabled]="biometricService.isBusy() || !biometricService.isSupported()"
+                (click)="onRegisterBiometric()"
+              >
+                {{ biometricService.isBusy() ? 'Registrando...' : '+ Registrar este Dispositivo' }}
+              </button>
+            </div>
+          </div>
+
+          @if (biometricService.credentials().length > 0) {
+            <div class="mt-3 pt-3 border-top d-flex flex-column gap-2">
+              @for (cred of biometricService.credentials(); track cred.id) {
+                <div class="d-flex align-items-center justify-content-between gap-2 p-2 rounded-3 bg-light border small">
+                  <div>
+                    <div class="fw-semibold text-dark">{{ cred.device_label || 'Dispositivo Biométrico' }}</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">
+                      Último uso: {{ cred.last_used_at ? (cred.last_used_at | date: 'short') : 'Recién registrado' }}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-outline-danger btn-sm"
+                    [disabled]="biometricService.isBusy()"
+                    (click)="onDeleteBiometric(cred.id)"
+                  >
+                    Revocar
+                  </button>
+                </div>
+              }
+            </div>
+          }
         </div>
       </div>
 
@@ -208,6 +266,7 @@ import {
 })
 export class AccountSecurityComponent implements OnInit {
   readonly pushService = inject(PwaPushService);
+  readonly biometricService = inject(PwaBiometricService);
   readonly authService = inject(AuthClientService);
   private readonly notificationService = inject(NotificationService);
 
@@ -233,6 +292,27 @@ export class AccountSecurityComponent implements OnInit {
   ngOnInit(): void {
     if (this.pushService.isSupported()) {
       void this.pushService.refreshStatus();
+    }
+    if (this.biometricService.isSupported()) {
+      void this.biometricService.refreshCredentials();
+    }
+  }
+
+  async onRegisterBiometric(): Promise<void> {
+    try {
+      await this.biometricService.registerCurrentDevice();
+      this.notificationService.toast('Acceso biométrico activado en este dispositivo', 'success');
+    } catch (err: any) {
+      this.notificationService.warning('Acceso Biométrico', err?.error?.message || err?.message || 'No se pudo registrar la biometría.');
+    }
+  }
+
+  async onDeleteBiometric(id: number): Promise<void> {
+    try {
+      await this.biometricService.deleteCredential(id);
+      this.notificationService.toast('Dispositivo biométrico revocado', 'info');
+    } catch (err: any) {
+      this.notificationService.warning('Acceso Biométrico', err?.error?.message || 'No se pudo revocar el dispositivo.');
     }
   }
 

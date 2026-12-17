@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthClientService } from '../../../core/services/auth-client.service';
+import { PwaBiometricService } from '../../../core/services/pwa-biometric.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import {
   evaluatePasswordPolicy,
@@ -23,6 +24,7 @@ export class LoginComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthClientService);
   private readonly notificationService = inject(NotificationService);
+  readonly biometricService = inject(PwaBiometricService);
 
   email = '';
   password = '';
@@ -119,6 +121,34 @@ export class LoginComponent implements OnInit {
         this.notificationService.warning('Error de Autenticación', errorMsg);
       },
     });
+  }
+
+  async onBiometricLogin(): Promise<void> {
+    if (this.isLoading() || this.biometricService.isBusy()) {
+      return;
+    }
+
+    this.errorMessage.set(null);
+
+    try {
+      const res = await this.biometricService.authenticateWithBiometrics(
+        this.email?.trim() || undefined
+      );
+      this.authService.completeSessionFromResponse(res);
+      const role = res?.user?.role || this.authService.currentRole();
+      const targetUrl = this.resolveLandingUrlByRole(role);
+
+      this.notificationService.success('Bienvenido', 'Sesión biométrica iniciada correctamente.');
+      this.router.navigateByUrl(targetUrl);
+    } catch (err: any) {
+      const errorMsg =
+        err?.error?.error ||
+        err?.error?.message ||
+        err?.message ||
+        'No fue posible verificar tu huella o FaceID.';
+      this.errorMessage.set(errorMsg);
+      this.notificationService.warning('Acceso Biométrico', errorMsg);
+    }
   }
 
   onRequestRecoveryPin(): void {

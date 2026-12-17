@@ -84,6 +84,29 @@
           {{ isLoading() ? 'Autenticando...' : 'Iniciar Sesión' }}
         </button>
       </form>
+
+      @if (biometricService.isSupported()) {
+        <div class="d-flex align-items-center my-3">
+          <hr class="flex-grow-1 m-0" />
+          <span class="px-2 text-muted small">o</span>
+          <hr class="flex-grow-1 m-0" />
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-outline-dark w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2"
+          [disabled]="isLoading() || biometricService.isBusy()"
+          (click)="onBiometricLogin()"
+        >
+          @if (biometricService.isBusy()) {
+            <span class="spinner-border spinner-border-sm" role="status"></span>
+            <span>Verificando biometría...</span>
+          } @else {
+            <span>👆</span>
+            <span>Entrar con Huella / FaceID</span>
+          }
+        </button>
+      }
     }
 
     <!-- MODO 2: SOLICITAR PIN DE RECUPERACIÓN -->
