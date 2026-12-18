@@ -111,7 +111,7 @@ services:
       - ./docker/nginx/conf.d:/etc/nginx/conf.d:ro
       - ./docker/nginx/certs:/etc/nginx/certs:ro
       - storage_data:/var/www/html/storage/app:ro
-      - ./dist/apps:/var/www/apps:ro
+      - ./frontend/dist/apps:/var/www/apps:ro
     depends_on:
       - api
     networks:
