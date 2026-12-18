@@ -5,7 +5,7 @@
 
 .pos-products-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 0.75rem;
   max-height: 68vh;
   overflow-y: auto;
@@ -239,7 +239,7 @@
     max-height: none;
     overflow-y: visible;
     padding-right: 0;
-    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+    grid-template-columns: 1fr;
     gap: 0.65rem;
   }
 
@@ -277,4 +277,12 @@
       font-size: 1rem !important;
     }
   }
+}
+
+/* Wrap seguro para precios USD / Bs. */
+.pos-product-tile > .d-flex.mt-auto,
+.pos-product-tile .mt-auto.d-flex {
+  flex-wrap: wrap;
+  row-gap: 0.2rem;
+  column-gap: 0.5rem;
 }

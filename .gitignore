@@ -33,3 +33,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Certificados SSL locales (mkcert)
+docker/nginx/certs/
