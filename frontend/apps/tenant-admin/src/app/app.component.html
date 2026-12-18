@@ -82,10 +82,10 @@
         <div class="d-flex flex-column lh-1 min-w-0">
           <span class="fw-bold fs-6 text-truncate">
             {{ tenantName() }}
-            <span class="fw-light opacity-75 d-none d-sm-inline">| Backoffice</span>
+            <span class="fw-light opacity-75 d-none d-xl-inline">| Backoffice</span>
           </span>
           <small *ngIf="communityName()" class="text-white-50 fw-normal text-truncate" style="font-size: 0.68rem;">
-            Comunidad: {{ communityName() }} <span class="d-none d-sm-inline">· Ecosistema Vitrina Mall</span>
+            Comunidad: {{ communityName() }} <span class="d-none d-xl-inline">· Ecosistema Vitrina Mall</span>
           </small>
         </div>
       </a>
@@ -101,13 +101,13 @@
           title="Instalar Backoffice como aplicación móvil"
         >
           <i class="bi bi-download"></i>
-          <span class="small d-none d-sm-inline">Instalar</span>
+          <span class="small d-none d-lg-inline">Instalar</span>
         </button>
       }
 
       @if (authService.isAuthenticated()) {
         <div
-          class="d-none d-sm-flex align-items-center gap-2 px-2 py-1 rounded-3 border border-light border-opacity-25 bg-white bg-opacity-10"
+          class="d-none d-lg-flex align-items-center gap-2 px-2 py-1 rounded-3 border border-light border-opacity-25 bg-white bg-opacity-10"
           title="Sesión activa en la tienda"
         >
           <span class="small fw-semibold text-white">
@@ -127,7 +127,7 @@
         title="Abrir la vitrina pública de la tienda en nueva pestaña"
       >
         <span>🏪</span>
-        <span class="small">Ver Tienda</span>
+        <span class="small d-none d-lg-inline">Ver Tienda</span>
       </a>
 
       <button
