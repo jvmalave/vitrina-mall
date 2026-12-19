@@ -490,17 +490,24 @@ class OrderSettlementService
 
         $freshOrder = $order->fresh();
 
-        // Notificar al cliente por WhatsApp y Correo Electrónico
-        $searchPathRow = DB::selectOne('SHOW search_path');
-        $searchPath = (string) ($searchPathRow->search_path ?? '');
-        if (preg_match('/tenant_([a-f0-9\-]+)/i', $searchPath, $matches)) {
-            $tenantUuid = $matches[1];
-            if (! empty($order->customer_phone)) {
-                SendOrderRejectedCustomerWhatsAppJob::dispatch((string) $order->id, $tenantUuid, $notes);
+        // Notificar al cliente por WhatsApp y Correo Electrónico (aislado ante fallos de transporte/cola sync)
+        try {
+            $searchPathRow = DB::selectOne('SHOW search_path');
+            $searchPath = (string) ($searchPathRow->search_path ?? '');
+            if (preg_match('/tenant_([a-f0-9\-]+)/i', $searchPath, $matches)) {
+                $tenantUuid = $matches[1];
+                if (! empty($order->customer_phone)) {
+                    SendOrderRejectedCustomerWhatsAppJob::dispatch((string) $order->id, $tenantUuid, $notes);
+                }
+                if (! empty($order->customer_email)) {
+                    SendOrderRejectedCustomerEmailJob::dispatch((string) $order->id, $tenantUuid, $notes);
+                }
             }
-            if (! empty($order->customer_email)) {
-                SendOrderRejectedCustomerEmailJob::dispatch((string) $order->id, $tenantUuid, $notes);
-            }
+        } catch (Throwable $e) {
+            Log::warning("No se pudo despachar notificación de rechazo para orden #{$orderId}.", [
+                'order_id'  => $orderId,
+                'exception' => $e->getMessage(),
+            ]);
         }
 
         return [
