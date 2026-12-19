@@ -120,3 +120,16 @@
     .btn { padding: 0.35rem 0.75rem; min-height: 32px; }
   }
 }
+
+
+/* fix-mobile-coupon-code */
+@media (max-width: 767.98px) {
+  .coupon-row-card td:nth-child(2) {
+    min-width: 0;
+    font-size: 0.85rem;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

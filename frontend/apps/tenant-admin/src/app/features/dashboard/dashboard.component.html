@@ -243,16 +243,16 @@
               <div class="p-3 rounded-3 border bg-light-subtle h-100 d-flex flex-column justify-content-between">
                 <div>
                   <div class="small text-secondary fw-semibold">Balance de IVA (SENIAT — Bs. Inmutables)</div>
-                  <div class="d-flex justify-content-between small mt-2">
+                  <div class="d-flex justify-content-between align-items-baseline gap-2 small mt-2">
                     <span>Débito Fiscal (Ventas):</span>
-                    <strong class="font-monospace text-dark">Bs. {{ tax.total_tax_ves }}</strong>
+                    <strong class="font-monospace text-dark text-nowrap">Bs. {{ tax.total_tax_ves }}</strong>
                   </div>
                   <div class="d-flex justify-content-between text-muted" style="font-size: 0.76rem;">
                     <span>Contado: ${{ tax.cash_tax_usd }} · Crédito: ${{ tax.credit_tax_usd }}</span>
                   </div>
-                  <div class="d-flex justify-content-between small mt-2">
+                  <div class="d-flex justify-content-between align-items-baseline gap-2 small mt-2">
                     <span>Crédito Fiscal ({{ tax.credit_fiscal_invoices_count || 0 }} compras):</span>
-                    <strong class="font-monospace text-success">-Bs. {{ tax.credit_fiscal_ves || '0.00' }}</strong>
+                    <strong class="font-monospace text-success text-nowrap">-Bs. {{ tax.credit_fiscal_ves || '0.00' }}</strong>
                   </div>
                 </div>
                 <div class="d-flex justify-content-between align-items-center pt-2 mt-2 border-top small">
@@ -263,7 +263,7 @@
                       IVA por Enterar:
                     }
                   </span>
-                  <span class="font-monospace fw-bold" [class.text-success]="tax.is_credit_surplus" [class.text-danger]="!tax.is_credit_surplus">
+                  <span class="font-monospace fw-bold text-nowrap" [class.text-success]="tax.is_credit_surplus" [class.text-danger]="!tax.is_credit_surplus">
                     Bs. {{ tax.net_vat_payable_ves || tax.total_tax_ves }}
                   </span>
                 </div>
@@ -279,14 +279,14 @@
                         <span class="mobile-data-label">Base Imponible</span>
                         <span class="mobile-data-val font-monospace">${{ r.base_usd }}</span>
                       </div>
-                      <div>
+                      <div class="text-end">
                         <span class="mobile-data-label">IVA Causado ($)</span>
-                        <span class="mobile-data-val font-monospace fw-bold">${{ r.tax_usd }}</span>
+                        <span class="mobile-data-val font-monospace fw-bold text-nowrap">${{ r.tax_usd }}</span>
                       </div>
                       <div class="grid-span-2 pt-1 border-top">
                         <div class="d-flex justify-content-between align-items-center small">
                           <span class="text-secondary">IVA Causado (Bs.)</span>
-                          <strong class="font-monospace text-dark">Bs. {{ r.tax_ves }}</strong>
+                          <strong class="font-monospace text-dark text-nowrap">Bs. {{ r.tax_ves }}</strong>
                         </div>
                       </div>
                     </div>

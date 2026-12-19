@@ -236,7 +236,7 @@
             <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'all' ? 'btn-dark' : 'btn-light border text-dark'" (click)="statusFilter.set('all')">Todos ({{ couponService.coupons().length }})</button>
             <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'active' ? 'btn-dark' : 'btn-light border text-dark'" (click)="statusFilter.set('active')">Activos</button>
             <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'inactive' ? 'btn-dark' : 'btn-light border text-dark'" (click)="statusFilter.set('inactive')">Inactivos</button>
-            <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'expiring' ? 'btn-warning text-dark fw-semibold' : 'btn-light border text-dark'" (click)="statusFilter.set('expiring')">⏳ Por expirar (≤ 72h)</button>
+            <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'expiring' ? 'btn-warning text-dark fw-semibold' : 'btn-light border text-dark'" (click)="statusFilter.set('expiring')" style="white-space: normal; line-height: 1.15;"><span class="d-block">⏳ Por Expirar</span><span class="d-block" style="font-size: 0.78em;">(&lt; 72 horas)</span></button>
             <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'expired' ? 'btn-danger' : 'btn-light border text-dark'" (click)="statusFilter.set('expired')">Expirados</button>
           </div>
           <div class="input-group input-group-sm">

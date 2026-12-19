@@ -25,7 +25,7 @@
 
     <!-- MODO 1: INICIO DE SESIÓN ESTÁNDAR -->
     @if (mode() === 'login') {
-      <form (ngSubmit)="onLogin()">
+      <form (ngSubmit)="onLogin()" autocomplete="off">
         <div class="mb-3">
           <label for="email" class="form-label small fw-semibold text-secondary">Correo Electrónico</label>
           <input
@@ -36,7 +36,9 @@
             name="email"
             placeholder="nombre@comercio.local"
             required
-            autocomplete="username"
+            autocomplete="off"
+            readonly
+            (focus)="$any($event.target).removeAttribute('readonly')"
           />
         </div>
 
@@ -51,7 +53,9 @@
               name="password"
               placeholder="••••••••"
               required
-              autocomplete="current-password"
+              autocomplete="new-password"
+              readonly
+              (focus)="$any($event.target).removeAttribute('readonly')"
             />
             <button
               type="button"

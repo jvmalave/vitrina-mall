@@ -14,6 +14,8 @@ use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use App\Jobs\Commerce\SendOrderRejectedCustomerEmailJob;
+use App\Jobs\Commerce\SendOrderRejectedCustomerWhatsAppJob;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -486,11 +488,26 @@ class OrderSettlementService
             'notes'    => $notes,
         ]);
 
+        $freshOrder = $order->fresh();
+
+        // Notificar al cliente por WhatsApp y Correo Electrónico
+        $searchPathRow = DB::selectOne('SHOW search_path');
+        $searchPath = (string) ($searchPathRow->search_path ?? '');
+        if (preg_match('/tenant_([a-f0-9\-]+)/i', $searchPath, $matches)) {
+            $tenantUuid = $matches[1];
+            if (! empty($order->customer_phone)) {
+                SendOrderRejectedCustomerWhatsAppJob::dispatch((string) $order->id, $tenantUuid, $notes);
+            }
+            if (! empty($order->customer_email)) {
+                SendOrderRejectedCustomerEmailJob::dispatch((string) $order->id, $tenantUuid, $notes);
+            }
+        }
+
         return [
             'success'     => true,
             'status_code' => 200,
             'message'     => "La orden #{$orderId} ha sido rechazada.",
-            'data'        => $order->fresh(),
+            'data'        => $freshOrder,
         ];
     }
 

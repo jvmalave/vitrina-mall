@@ -160,6 +160,14 @@ final class EvolutionApiWhatsAppDriver implements WhatsAppProviderInterface
                 $params[1] ?? 'N/A',
                 $params[2] ?? '$0.00',
             ),
+            'order_rejected_customer_v1' => sprintf(
+                "❌ *Pago No Validado — %s*\n\nHola *%s*, lamentamos informarte que tu pedido *#%s* por *%s* fue *rechazado* durante la verificación del comprobante.\n\n📝 *Motivo:* %s\n\nSi consideras que se trata de un error, contáctanos con tu referencia bancaria para revisarlo.",
+                $params[0] ?? 'Vitrina Mall',
+                $params[1] ?? 'Cliente',
+                $params[2] ?? 'N/A',
+                $params[3] ?? '$0.00',
+                $params[4] ?? 'No se pudo confirmar la recepción de los fondos en cuenta.',
+            ),
             'order_created_customer_v1' => sprintf(
                 "🛍️ *Orden Registrada — %s*\n\nHola *%s*, recibimos tu pedido *#%s* por *%s* (Método: *%s*).\n\n⏳ Tu orden se encuentra en estado *pendiente de validación de pago* por el comercio. Te notificaremos apenas sea confirmada.",
                 $params[0] ?? 'Vitrina Mall',
