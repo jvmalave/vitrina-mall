@@ -78,7 +78,15 @@
         class="navbar-brand d-flex align-items-center gap-2 text-white text-decoration-none m-0 min-w-0"
         [routerLink]="authService.currentRole() === 'staff' ? '/products' : '/dashboard'"
       >
-        <span class="brand-badge flex-shrink-0">{{ tenantInitials() }}</span>
+        @if (tenantLogoUrl()) {
+          <img
+            [src]="tenantLogoUrl()!"
+            [alt]="tenantName()"
+            class="brand-badge flex-shrink-0 object-fit-cover bg-white p-0"
+          />
+        } @else {
+          <span class="brand-badge flex-shrink-0">{{ tenantInitials() }}</span>
+        }
         <div class="d-flex flex-column lh-1 min-w-0">
           <span class="fw-bold fs-6 text-truncate">
             {{ tenantName() }}
@@ -160,17 +168,25 @@
       aria-label="Menú principal del backoffice"
     >
       <!-- Cabecera móvil del Cajón Lateral -->
-      <div class="mobile-drawer-header d-flex d-lg-none align-items-center justify-content-between px-3 py-3 border-bottom border-secondary border-opacity-25">
-        <div class="d-flex align-items-center gap-2 min-w-0">
+      <div class="mobile-drawer-header d-flex d-lg-none align-items-center justify-content-between gap-2 px-3 py-3 border-bottom border-secondary border-opacity-25">
+        <div class="d-flex align-items-center gap-2 flex-grow-1 overflow-hidden" style="min-width: 0;">
+          @if (tenantLogoUrl()) {
+          <img
+            [src]="tenantLogoUrl()!"
+            [alt]="tenantName()"
+            class="brand-badge flex-shrink-0 object-fit-cover bg-white p-0"
+          />
+        } @else {
           <span class="brand-badge flex-shrink-0">{{ tenantInitials() }}</span>
-          <div class="d-flex flex-column lh-sm min-w-0">
+        }
+          <div class="d-flex flex-column lh-sm flex-grow-1 overflow-hidden" style="min-width: 0;">
             <span class="fw-bold text-white small text-truncate">{{ tenantName() }}</span>
             @if (authService.isAuthenticated()) {
-              <div class="d-flex align-items-center gap-1 mt-1">
+              <div class="d-flex align-items-center gap-1 mt-1 overflow-hidden" style="min-width: 0;">
                 <span class="text-white-50 text-truncate" style="font-size: 0.72rem;">
                   {{ authService.currentUserName() || authService.currentUserEmail() || 'Sesión activa' }}
                 </span>
-                <span class="badge bg-primary text-uppercase" style="font-size: 0.6rem;">
+                <span class="badge bg-primary text-uppercase flex-shrink-0" style="font-size: 0.6rem;">
                   {{ authService.currentRole() }}
                 </span>
               </div>

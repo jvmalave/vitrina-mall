@@ -51,6 +51,13 @@ export class AppComponent implements OnInit, OnDestroy {
       if (updated?.name) {
         this.tenantName.set(updated.name);
       }
+      if (updated) {
+        const rawLogo =
+          (updated as { branding?: { logo_url?: string | null }; logo_url?: string | null }).branding?.logo_url ??
+          (updated as { logo_url?: string | null }).logo_url ??
+          null;
+        this.tenantLogoUrl.set(typeof rawLogo === 'string' && rawLogo.trim() ? rawLogo : null);
+      }
     });
 
     effect(() => {
@@ -78,6 +85,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   // Estado reactivo de la identidad de la tienda activa (Inquilino)
   readonly tenantName = signal<string>('Cargando tienda...');
+  readonly tenantLogoUrl = signal<string | null>(null);
   readonly communityName = signal<string>('');
   readonly storefrontUrl = signal<string>('http://calzados.elencantado.mall.local');
 
@@ -163,6 +171,7 @@ export class AppComponent implements OnInit, OnDestroy {
       next: (res) => {
         if (res?.data?.name) {
           this.tenantName.set(res.data.name);
+          this.tenantLogoUrl.set(res.data.branding?.logo_url || null);
           this.communityName.set(res.data.community_name || '');
           if (typeof document !== 'undefined') {
             document.title = `${res.data.name} — Backoffice | Vitrina Mall`;

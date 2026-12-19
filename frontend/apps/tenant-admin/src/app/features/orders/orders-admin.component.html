@@ -187,7 +187,7 @@
 
           @if (order.payment_method === 'pago_movil' && order.pago_movil) {
             <div class="p-2 rounded-3 bg-light border small mb-3">
-              <div class="d-flex flex-wrap gap-x-3 gap-y-1">
+              <div class="d-flex flex-wrap column-gap-3 row-gap-1">
                 <span><strong>Ref:</strong> <span class="font-monospace">{{ order.pago_movil.reference }}</span></span>
                 <span><strong>Banco:</strong> {{ order.pago_movil.bank_code }}</span>
                 <span><strong>CI:</strong> {{ order.pago_movil.id_number }}</span>

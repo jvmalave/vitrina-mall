@@ -190,7 +190,7 @@
     <div class="card-header-flex">
       <div class="header-left">
         <h2 class="card-title">Ofertas Flash Activas</h2>
-        <span class="badge-total">Total: {{ flashSales().length }}</span>
+        <span class="badge-total text-nowrap flex-shrink-0" style="white-space: nowrap;">Total: {{ flashSales().length }}</span>
       </div>
 
       @if (selectedActiveSaleIds().length > 0) {
@@ -212,7 +212,7 @@
       <div class="fs-filter-pills mb-2">
         <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'all' ? 'btn-dark' : 'btn-white border text-dark bg-white'" (click)="statusFilter.set('all')">Todas ({{ flashSales().length }})</button>
         <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'active' ? 'btn-dark' : 'btn-white border text-dark bg-white'" (click)="statusFilter.set('active')">Activas ahora</button>
-        <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'expiring' ? 'btn-warning text-dark fw-semibold' : 'btn-white border text-dark bg-white'" (click)="statusFilter.set('expiring')">⏳ Por expirar (≤ 24h)</button>
+        <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'expiring' ? 'btn-warning text-dark fw-semibold' : 'btn-white border text-dark bg-white'" (click)="statusFilter.set('expiring')" style="white-space: normal; line-height: 1.15;"><span class="d-block">⏳ Por Expirar</span><span class="d-block" style="font-size: 0.78em;">(&lt; 24 horas)</span></button>
         <button type="button" class="btn btn-sm" [ngClass]="statusFilter() === 'scheduled' ? 'btn-dark' : 'btn-white border text-dark bg-white'" (click)="statusFilter.set('scheduled')">Programadas</button>
       </div>
       <div class="input-group input-group-sm">
