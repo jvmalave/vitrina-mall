@@ -48,7 +48,7 @@
         <!-- 2. Método de Pago según Plan del Inquilino -->
         <div class="block-title">2. Método de Pago</div>
 
-        @if (paymentTier() === 'pro' && availableMethods().length > 1) {
+        @if (availableMethods().length > 1) {
           <div class="payment-tabs mb-3 d-flex gap-2 flex-wrap">
             @for (method of availableMethods(); track method.id) {
               <button
@@ -59,6 +59,14 @@
               >
                 @if (method.id === 'pago_movil') {
                   📲 Pago Móvil (Bs.)
+                } @else if (method.id === 'cash_usd') {
+                  💵 Efectivo (USD)
+                } @else if (method.id === 'zelle') {
+                  🏦 Zelle (USD)
+                } @else if (method.id === 'binance') {
+                  🪙 Binance Pay
+                } @else if (method.id === 'paypal') {
+                  🌐 PayPal (USD)
                 } @else if (method.id === 'stripe') {
                   💳 Tarjeta / Stripe (USD)
                 } @else {
@@ -145,7 +153,7 @@
               <div class="bank-data-item highlight-ves">
                 <span class="bank-label">Monto Exacto a Transferir (Bs.)</span>
                 <div class="bank-value-row">
-                  <strong class="bank-value font-monospace ves-amount">Bs. {{ grandTotalVes().toFixed(2) }}</strong>
+                  <strong class="bank-value font-monospace ves-amount">Bs. {{ grandTotalVes() | number:'1.2-2' }}</strong>
                   <button
                     type="button"
                     id="btnCopyVesAmount"
@@ -225,7 +233,7 @@
                   formControlName="amount"
                 />
                 <div class="form-hint">
-                  Equivalente exacto a <strong>Bs. {{ grandTotalVes().toFixed(2) }}</strong> (${{ grandTotal().toFixed(2) }} USD a tasa BCV).
+                  Equivalente exacto a <strong>Bs. {{ grandTotalVes() | number:'1.2-2' }}</strong> (${{ grandTotal().toFixed(2) }} USD a tasa BCV).
                 </div>
               </div>
               <div class="form-group">
@@ -241,13 +249,17 @@
 
             <div class="form-group">
               <label for="receipt_file">Capture de Pantalla (Comprobante) *</label>
-              <input
-                id="receipt_file"
-                type="file"
-                class="form-control"
-                accept="image/png, image/jpeg, image/webp"
-                (change)="onFileSelected($event)"
-              />
+              <label for="receipt_file" class="file-upload-zone">
+                <span class="file-upload-btn">📎 Seleccionar comprobante</span>
+                <span class="file-upload-name">{{ receiptFileName() || 'Ningún archivo seleccionado' }}</span>
+                <input
+                  id="receipt_file"
+                  type="file"
+                  class="visually-hidden-file"
+                  accept="image/png, image/jpeg, image/webp"
+                  (change)="onFileSelected($event)"
+                />
+              </label>
               <div class="form-hint">Formatos admitidos: JPG, PNG, WebP (máx. 5 MB).</div>
             </div>
 
@@ -255,6 +267,95 @@
               <div class="receipt-preview-container">
                 <p>Vista previa del comprobante adjunto:</p>
                 <img [src]="receiptImagePreview()" alt="Comprobante bancario" />
+              </div>
+            }
+          </div>
+        }
+
+
+        @if (selectedMethod() === 'cash_usd') {
+          <div class="manual-alt-box">
+            <div class="box-header">💵 Pago en Efectivo (USD)</div>
+            <p class="manual-alt-desc">
+              {{ merchantCashUsd()?.instructions || 'Pague el monto exacto en efectivo al momento de retirar en tienda o recibir su pedido.' }}
+            </p>
+            <div class="manual-alt-amount">
+              Monto a pagar: <strong>${{ grandTotal() | number:'1.2-2' }} USD</strong>
+            </div>
+          </div>
+        }
+
+        @if (selectedMethod() === 'zelle' || selectedMethod() === 'binance') {
+          <div class="manual-alt-box" formGroupName="manual_payment">
+            <div class="box-header">
+              {{ selectedMethod() === 'zelle' ? '🏦 Datos para Transferencia Zelle' : '🪙 Datos para Binance Pay (USDT)' }}
+            </div>
+
+            @if (selectedMethod() === 'zelle') {
+              <div class="manual-alt-meta">
+                @if (merchantZelle()?.email) {
+                  <div><strong>Correo Zelle:</strong> {{ merchantZelle()?.email }}</div>
+                }
+                @if (merchantZelle()?.holder_name) {
+                  <div><strong>Titular:</strong> {{ merchantZelle()?.holder_name }}</div>
+                }
+                <div><strong>Monto exacto:</strong> ${{ grandTotal() | number:'1.2-2' }} USD</div>
+              </div>
+            } @else {
+              <div class="manual-alt-meta">
+                @if (merchantBinance()?.pay_id) {
+                  <div><strong>Binance Pay ID:</strong> {{ merchantBinance()?.pay_id }}</div>
+                }
+                @if (merchantBinance()?.email) {
+                  <div><strong>Correo Binance:</strong> {{ merchantBinance()?.email }}</div>
+                }
+                <div><strong>Monto exacto:</strong> ${{ grandTotal() | number:'1.2-2' }} USDT</div>
+              </div>
+            }
+
+            <div class="form-row mt-2">
+              <div class="form-group">
+                <label for="manual_reference">Número de Referencia / Confirmación *</label>
+                <input
+                  id="manual_reference"
+                  type="text"
+                  class="form-control"
+                  formControlName="reference"
+                  placeholder="Ej: 98472615"
+                />
+              </div>
+              <div class="form-group">
+                <label for="manual_payer">Correo o Titular que Transfiere</label>
+                <input
+                  id="manual_payer"
+                  type="text"
+                  class="form-control"
+                  formControlName="payer_identifier"
+                  placeholder="Ej: juan.perez@email.com"
+                />
+              </div>
+            </div>
+
+            <div class="form-group mt-2">
+              <label for="manual_receipt_file">Comprobante de Pago *</label>
+              <label for="manual_receipt_file" class="file-upload-zone">
+                <span class="file-upload-btn">📎 Seleccionar comprobante</span>
+                <span class="file-upload-name">{{ receiptFileName() || 'Ningún archivo seleccionado' }}</span>
+                <input
+                  id="manual_receipt_file"
+                  type="file"
+                  class="visually-hidden-file"
+                  accept="image/png, image/jpeg, image/webp"
+                  (change)="onFileSelected($event)"
+                />
+              </label>
+              <div class="form-hint">Formatos admitidos: JPG, PNG, WebP (máx. 5 MB).</div>
+            </div>
+
+            @if (receiptImagePreview()) {
+              <div class="receipt-preview-container">
+                <p>Vista previa del comprobante adjunto:</p>
+                <img [src]="receiptImagePreview()" alt="Comprobante de pago" />
               </div>
             }
           </div>
@@ -269,7 +370,15 @@
           @if (checkoutService.isProcessing()) {
             <span class="spinner"></span>
           }
-          {{ selectedMethod() === 'pago_movil' ? 'Confirmar Pedido y Enviar Comprobante (Bs. ' + grandTotalVes().toFixed(2) + ')' : 'Pagar con Tarjeta ($' + grandTotal().toFixed(2) + ' USD)' }}
+          @if (selectedMethod() === 'pago_movil') {
+            Confirmar Pedido y Enviar Comprobante (Bs. {{ grandTotalVes() | number:'1.2-2' }})
+          } @else if (selectedMethod() === 'cash_usd') {
+            Confirmar Pedido en Efectivo (${{ grandTotal() | number:'1.2-2' }} USD)
+          } @else if (selectedMethod() === 'zelle' || selectedMethod() === 'binance') {
+            Confirmar Pedido y Enviar Comprobante (${{ grandTotal() | number:'1.2-2' }} USD)
+          } @else {
+            Pagar con Tarjeta (${{ grandTotal() | number:'1.2-2' }} USD)
+          }
         </button>
       </form>
     </div>
@@ -282,6 +391,13 @@
       <div class="cart-items-preview mb-3">
         @for (item of cartItems(); track item.variant_id) {
           <div class="item-row">
+            <div class="summary-item-thumb-wrap">
+              @if (item.image_url) {
+                <img [src]="item.image_url" [alt]="item.product_name" class="summary-item-thumb" loading="lazy" />
+              } @else {
+                <span class="summary-item-thumb-fallback" aria-hidden="true">🛍️</span>
+              }
+            </div>
             <div class="item-info">
               <div class="item-name">{{ item.product_name }}</div>
               <div class="item-sku">SKU: {{ item.sku }} | Cant: {{ item.quantity }} | {{ (item.tax_rate ?? 16) === 0 ? 'Exento (E)' : 'IVA ' + (item.tax_rate ?? 16) + '%' }}</div>
@@ -379,7 +495,7 @@
       <div class="ves-conversion-box">
         <div class="ves-conversion-row">
           <span class="ves-label">Total a Pagar en Bolívares</span>
-          <strong class="ves-total-value">Bs. {{ grandTotalVes().toFixed(2) }}</strong>
+          <strong class="ves-total-value">Bs. {{ grandTotalVes() | number:'1.2-2' }}</strong>
         </div>
         <div class="ves-rate-meta">
           Calculado a Tasa Oficial BCV: <strong>Bs. {{ exchangeRateVes() }} / USD</strong>
@@ -390,7 +506,7 @@
       </div>
 
       <div class="inmutable-notice">
-        Precios congelados e inmutables garantizados al centavo con precisión BCMath.
+        Total garantizado al centavo según tasa oficial BCV.
       </div>
     </div>
   </div>

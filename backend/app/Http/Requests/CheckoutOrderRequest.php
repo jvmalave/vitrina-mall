@@ -39,13 +39,14 @@ class CheckoutOrderRequest extends FormRequest
 
     public function rules(): array
     {
-        $isPagoMovil = $this->input('payment_tier') === 'single'
-            || $this->input('payment_method') === 'pago_movil';
+        $method = $this->input('payment_method');
+        $isPagoMovil = $method === 'pago_movil' || (empty($method) && $this->input('payment_tier') === 'single');
+        $isManualAlt = in_array($method, ['zelle', 'binance'], true);
 
         return [
             // Modalidad y método de pago
             'payment_tier'   => ['required', 'string', Rule::in(['pro', 'single'])],
-            'payment_method' => ['required', 'string', Rule::in(['stripe', 'mercadopago', 'paypal', 'pago_movil'])],
+            'payment_method' => ['required', 'string', Rule::in(['stripe', 'mercadopago', 'paypal', 'pago_movil', 'cash_usd', 'zelle', 'binance'])],
 
             // Datos del comprador
             'customer_name'  => ['required', 'string', 'min:3', 'max:150'],
@@ -86,6 +87,12 @@ class CheckoutOrderRequest extends FormRequest
             'pago_movil.currency'      => ['nullable', 'string', Rule::in(['VES', 'USD'])],
             'pago_movil.payment_date'  => [Rule::requiredIf($isPagoMovil), 'date', 'before_or_equal:today'],
             'pago_movil.receipt_image' => [Rule::requiredIf($isPagoMovil), 'file', 'image', 'mimes:jpeg,png,webp', 'max:5120'],
+
+            // Reglas condicionales para Zelle / Binance
+            'manual_payment'                  => [Rule::requiredIf($isManualAlt), 'nullable', 'array'],
+            'manual_payment.reference'        => [Rule::requiredIf($isManualAlt), 'string', 'min:4', 'max:80'],
+            'manual_payment.payer_identifier' => ['nullable', 'string', 'max:120'],
+            'manual_payment.receipt_image'    => [Rule::requiredIf($isManualAlt), 'file', 'image', 'mimes:jpeg,png,webp', 'max:5120'],
         ];
     }
 

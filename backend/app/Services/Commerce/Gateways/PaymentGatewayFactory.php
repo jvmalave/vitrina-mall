@@ -11,7 +11,8 @@ class PaymentGatewayFactory
 {
     public function __construct(
         private readonly SinglePagoMovilGatewayService $pagoMovilService,
-        private readonly StripeGatewayService $stripeService
+        private readonly StripeGatewayService $stripeService,
+        private readonly ManualAlternativeGatewayService $manualAlternativeService
     ) {}
 
     /**
@@ -22,7 +23,15 @@ class PaymentGatewayFactory
         $normalizedTier = strtolower(trim($paymentTier));
         $normalizedMethod = strtolower(trim($paymentMethod));
 
-        if ($normalizedTier === 'single' || $normalizedMethod === 'pago_movil') {
+        if ($normalizedMethod === 'pago_movil') {
+            return $this->pagoMovilService;
+        }
+
+        if (in_array($normalizedMethod, ['cash_usd', 'zelle', 'binance'], true)) {
+            return $this->manualAlternativeService;
+        }
+
+        if ($normalizedTier === 'single') {
             return $this->pagoMovilService;
         }
 

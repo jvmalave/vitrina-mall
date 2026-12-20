@@ -7,6 +7,7 @@ import {
   CheckoutOrderItemPayload,
   CheckoutOrderResponse,
   PagoMovilFormValues,
+  ManualPaymentFormValues,
   PaymentMethod,
   PaymentTier,
 } from '../models/checkout.model';
@@ -90,6 +91,7 @@ export class CheckoutClientService {
     items: CheckoutOrderItemPayload[];
     couponCode?: string | null;
     pagoMovil?: PagoMovilFormValues | null;
+    manualPayment?: ManualPaymentFormValues | null;
   }): Observable<CheckoutOrderResponse> {
     this.isProcessing.set(true);
 
@@ -136,7 +138,44 @@ export class CheckoutClientService {
       );
     }
 
-    // Modalidad Pro con Pasarela Automatizada (JSON)
+    if ((params.paymentMethod === 'zelle' || params.paymentMethod === 'binance') && params.manualPayment) {
+      const formData = new FormData();
+      formData.append('payment_tier', params.paymentTier);
+      formData.append('payment_method', params.paymentMethod);
+      formData.append('customer_name', params.customer.name);
+      formData.append('customer_email', params.customer.email);
+      formData.append('customer_phone', params.customer.phone);
+
+      if (params.couponCode) {
+        formData.append('coupon_code', params.couponCode);
+      }
+
+      params.items.forEach((item, index) => {
+        formData.append(`cart_items[${index}][variant_id]`, item.variant_id.toString());
+        formData.append(`cart_items[${index}][quantity]`, item.quantity.toString());
+      });
+
+      formData.append('manual_payment[reference]', params.manualPayment.reference);
+      if (params.manualPayment.payer_identifier) {
+        formData.append('manual_payment[payer_identifier]', params.manualPayment.payer_identifier);
+      }
+      if (params.manualPayment.receipt_image) {
+        formData.append('manual_payment[receipt_image]', params.manualPayment.receipt_image);
+      }
+
+      return this.http.post<CheckoutOrderResponse>(`${this.checkoutUrl}/orders`, formData).pipe(
+        tap((res) => {
+          this.lastCreatedOrder.set(res.data);
+          this.isProcessing.set(false);
+        }),
+        catchError((err) => {
+          this.isProcessing.set(false);
+          return throwError(() => err);
+        })
+      );
+    }
+
+    // Modalidad Efectivo USD o Pasarela Automatizada (JSON)
     const jsonPayload = {
       payment_tier: params.paymentTier,
       payment_method: params.paymentMethod,

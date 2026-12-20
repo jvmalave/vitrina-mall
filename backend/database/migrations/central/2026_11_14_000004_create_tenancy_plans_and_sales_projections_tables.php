@@ -34,7 +34,7 @@ return new class extends Migration
         $now = now('UTC');
         $plans = [
             ['name' => 'Plan Básico (Single)', 'slug' => 'basico', 'level' => 1, 'monthly_price' => '29.0000', 'max_products' => 100, 'commission_rate' => '2.50'],
-            ['name' => 'Plan Pro',             'slug' => 'pro',    'level' => 2, 'monthly_price' => '79.0000', 'max_products' => 1000, 'commission_rate' => '1.00'],
+            ['name' => 'Plan Crecimiento',             'slug' => 'pro',    'level' => 2, 'monthly_price' => '12.0000', 'max_products' => 1000, 'commission_rate' => '1.00'],
             ['name' => 'Plan Enterprise',      'slug' => 'enterprise', 'level' => 3, 'monthly_price' => '199.0000', 'max_products' => 10000, 'commission_rate' => '0.00'],
         ];
 
