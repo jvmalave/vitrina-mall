@@ -43,7 +43,8 @@ class RedisCartService
                 quantity: $accumulatedQty,
                 attributes: $item->attributes,
                 taxRate: $item->taxRate,
-                addedAt: $existingData['added_at'] ?? now()->toIso8601String()
+                addedAt: $existingData['added_at'] ?? now()->toIso8601String(),
+                imageUrl: $item->imageUrl ?? ($existingData['image_url'] ?? null)
             );
         }
 
@@ -135,4 +136,36 @@ class RedisCartService
         Redis::del($key);
     }
     
+
+    /**
+     * Actualiza la cantidad exacta de una variante existente en el carrito volátil.
+     */
+    public function updateItemQuantity(string $tenantUuid, string $cartToken, CartItemDTO $item): CartSummaryDTO
+    {
+        if ($item->quantity <= 0) {
+            return $this->removeItem($tenantUuid, $cartToken, $item->variantId);
+        }
+
+        $key = $this->buildKey($tenantUuid, $cartToken);
+        $field = (string) $item->variantId;
+        $existingRaw = Redis::hget($key, $field);
+        $existingData = $existingRaw ? json_decode($existingRaw, true) : null;
+
+        $updated = new CartItemDTO(
+            variantId: $item->variantId,
+            productName: $item->productName,
+            sku: $item->sku,
+            price: $item->price,
+            quantity: $item->quantity,
+            attributes: $item->attributes,
+            taxRate: $item->taxRate,
+            addedAt: $existingData['added_at'] ?? now()->toIso8601String(),
+            imageUrl: $item->imageUrl ?? ($existingData['image_url'] ?? null)
+        );
+
+        Redis::hset($key, $field, json_encode($updated->toArray()));
+        Redis::expire($key, self::ROLLING_TTL_SECONDS);
+
+        return $this->getCart($tenantUuid, $cartToken);
+    }
 }

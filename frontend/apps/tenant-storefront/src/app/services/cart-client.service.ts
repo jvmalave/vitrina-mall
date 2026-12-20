@@ -130,6 +130,29 @@ export class CartClientService {
     }
   }
   /**
+   * Actualiza la cantidad exacta de una variante en el carrito validando existencias.
+   */
+  async updateItemQuantity(variantId: number, quantity: number): Promise<boolean> {
+    this.isLoading.set(true);
+    try {
+      const response = await firstValueFrom(
+        this.http.patch<{ message: string; data: CartSummaryModel }>(
+          `${this.apiEndpoint}/items/${variantId}`,
+          { quantity },
+          { headers: this.getHeaders() }
+        )
+      );
+
+      this.cartSummary.set(response.data);
+      return true;
+    } catch (error) {
+      throw error;
+    } finally {
+      this.isLoading.set(false);
+    }
+  }
+
+  /**
    * Elimina un ítem específico del carrito volátil o persistente.
    */
   async removeItem(variantId: number): Promise<boolean> {

@@ -73,7 +73,8 @@ class CartController extends Controller
             price: $stockCheck->price,
             quantity: $quantity,
             attributes: $stockCheck->attributes,
-            taxRate: $stockCheck->taxRate ?? '16.00'
+            taxRate: $stockCheck->taxRate ?? '16.00',
+            imageUrl: $this->resolveVariantImageUrl($stockCheck->variantId)
         );
 
         // 3. Persistencia en memoria rápida de Redis con TTL de 7 días (RN-E06-03.1)
@@ -132,5 +133,73 @@ class CartController extends Controller
         return response()->json([
             'message' => 'El carrito ha sido vaciado.',
         ], Response::HTTP_OK)->header('X-Cart-Session', $cartToken);
+    }
+
+    /**
+     * PATCH /api/v1/cart/items/{variantId}
+     * Actualiza la cantidad exacta de una variante en el carrito validando existencias.
+     */
+    public function updateItemQuantity(Request $request, int $variantId): JsonResponse
+    {
+        $validated = $request->validate([
+            'quantity' => ['required', 'integer', 'min:0'],
+        ]);
+
+        $tenantUuid = $this->resolveTenantUuid();
+        $cartToken = $this->resolveCartToken($request);
+        $quantity = (int) $validated['quantity'];
+
+        if ($quantity === 0) {
+            $summary = $this->cartService->removeItem($tenantUuid, $cartToken, $variantId);
+            return response()->json([
+                'message' => 'Artículo eliminado del carrito.',
+                'data'    => $summary->toArray(),
+            ], Response::HTTP_OK)->header('X-Cart-Session', $cartToken);
+        }
+
+        $stockCheck = $this->variantVerifier->verifyAvailableStock($variantId, $quantity);
+
+        $itemDTO = new CartItemDTO(
+            variantId: $stockCheck->variantId,
+            productName: $stockCheck->productName,
+            sku: $stockCheck->sku,
+            price: $stockCheck->price,
+            quantity: $quantity,
+            attributes: $stockCheck->attributes,
+            taxRate: $stockCheck->taxRate ?? '16.00',
+            imageUrl: $this->resolveVariantImageUrl($stockCheck->variantId)
+        );
+
+        $summary = $this->cartService->updateItemQuantity($tenantUuid, $cartToken, $itemDTO);
+
+        return response()->json([
+            'message' => 'Cantidad actualizada exitosamente.',
+            'data'    => $summary->toArray(),
+        ], Response::HTTP_OK)->header('X-Cart-Session', $cartToken);
+    }
+
+    /**
+     * Resuelve la miniatura de la variante (priorizando foto específica de variante y luego portada).
+     */
+    private function resolveVariantImageUrl(int $variantId): ?string
+    {
+        try {
+            $variant = \App\Models\ProductVariant::with('product.images')->find($variantId);
+            if (!$variant || !$variant->product || !$variant->product->images) {
+                return null;
+            }
+            $images = $variant->product->images;
+            $chosen = $images->firstWhere('variant_id', $variantId)
+                ?? $images->firstWhere('is_default', true)
+                ?? $images->first();
+
+            if (!$chosen) {
+                return null;
+            }
+
+            return $chosen->thumbnail_url ?? $chosen->url ?? null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 }
