@@ -12,6 +12,7 @@ export interface CartItemModel {
   tax_rate?: number;
   readonly attributes: Readonly<Record<string, string>>;
   readonly added_at?: string;
+  readonly image_url?: string | null;
 }
 
 export interface CartSummaryModel {

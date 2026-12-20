@@ -122,11 +122,11 @@ describe('SettingsComponent (Gobernanza de Tienda, Pagos por Plan, Tasa BCV y Eq
     expect(component.allowsPaymentGateways()).toBe(false);
   });
 
-  it('debe desbloquear pasarelas automatizadas cuando el inquilino posee Plan Pro (level = 2)', () => {
+  it('debe desbloquear pasarelas automatizadas cuando el inquilino posee Plan Crecimiento (level = 2)', () => {
     component.planInfo.set({
       ...component.planInfo(),
       level: 2,
-      name: 'Plan Pro',
+      name: 'Plan Crecimiento',
       allows_payment_gateways: true,
     });
     expect(component.allowsPaymentGateways()).toBe(true);

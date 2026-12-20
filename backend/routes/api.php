@@ -75,6 +75,7 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
     Route::prefix('cart')->group(function () {
         Route::get('/', [CartController::class, 'getSummary'])->name('cart.summary');
         Route::post('/items', [CartController::class, 'addItem'])->name('cart.items.add');
+        Route::patch('/items/{variantId}', [CartController::class, 'updateItemQuantity'])->name('cart.items.update');
         Route::delete('/items/{variantId}', [CartController::class, 'removeItem'])->name('cart.items.remove');
         Route::delete('/', [CartController::class, 'clear'])->name('cart.clear');
 

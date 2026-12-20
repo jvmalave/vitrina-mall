@@ -55,6 +55,10 @@ export class CheckoutComponent implements OnInit {
   public readonly availableMethods = signal<PaymentMethodOption[]>([]);
   public readonly selectedMethod = signal<PaymentMethod>('pago_movil');
   public readonly receiptImagePreview = signal<string | null>(null);
+  public readonly receiptFileName = signal<string | null>(null);
+  public readonly merchantCashUsd = computed(() => this.tenantConfig?.merchantCashUsd() ?? null);
+  public readonly merchantZelle = computed(() => this.tenantConfig?.merchantZelle() ?? null);
+  public readonly merchantBinance = computed(() => this.tenantConfig?.merchantBinance() ?? null);
   public readonly copiedField = signal<string | null>(null);
   private selectedReceiptFile: File | null = null;
 
@@ -219,6 +223,10 @@ export class CheckoutComponent implements OnInit {
         amount: [initialAmount, [Validators.required, Validators.min(0.01)]],
         payment_date: [today, [Validators.required]],
       }),
+      manual_payment: this.fb.group({
+        reference: ['', [Validators.required, Validators.minLength(4)]],
+        payer_identifier: [''],
+      }),
     });
   }
 
@@ -229,12 +237,8 @@ export class CheckoutComponent implements OnInit {
         this.availableMethods.set(res.data.available_methods);
         this.selectedMethod.set(res.data.default_method);
 
-        if (res.data.payment_tier === 'single') {
-          this.selectedMethod.set('pago_movil');
-        } else {
-          // En Plan Pro / Enterprise, si hay Stripe disponible, seleccionarlo por defecto o respetar el default_method
-          this.selectedMethod.set(res.data.default_method || 'stripe');
-        }
+        const firstAvailable = res.data.available_methods?.[0]?.id ?? 'pago_movil';
+        this.selectedMethod.set(res.data.default_method || firstAvailable);
         this.syncPagoMovilAmount();
         this.onSelectMethod(this.selectedMethod());
       },
@@ -257,12 +261,18 @@ export class CheckoutComponent implements OnInit {
   public onSelectMethod(method: PaymentMethod): void {
     this.selectedMethod.set(method);
     const pmGroup = this.checkoutForm.get('pago_movil');
+    const manualGroup = this.checkoutForm.get('manual_payment');
 
     if (method === 'pago_movil') {
       pmGroup?.enable();
+      manualGroup?.disable();
       this.syncPagoMovilAmount();
+    } else if (method === 'zelle' || method === 'binance') {
+      pmGroup?.disable();
+      manualGroup?.enable();
     } else {
       pmGroup?.disable();
+      manualGroup?.disable();
     }
   }
 
@@ -338,6 +348,7 @@ export class CheckoutComponent implements OnInit {
       }
 
       this.selectedReceiptFile = file;
+      this.receiptFileName.set(file.name);
 
       const reader = new FileReader();
       reader.onload = () => this.receiptImagePreview.set(reader.result as string);

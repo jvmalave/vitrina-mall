@@ -43,15 +43,42 @@
       <div class="items-list">
         @for (item of cartItems(); track item.variant_id) {
           <div class="cart-item-row" [class.removing]="removingVariantId() === item.variant_id">
+            <div class="item-thumb-wrap">
+              @if (item.image_url) {
+                <img [src]="item.image_url" [alt]="item.product_name" class="item-thumb" loading="lazy" />
+              } @else {
+                <div class="item-thumb-placeholder" aria-hidden="true">🛍️</div>
+              }
+            </div>
+
             <div class="item-details">
               <h3 class="item-name">{{ item.product_name }}</h3>
-              <p class="item-sku">SKU: {{ item.sku }}</p>
               @if (getItemAttributes(item)) {
                 <p class="item-attrs">{{ getItemAttributes(item) }}</p>
               }
-              <div class="item-price-qty">
-                <span class="item-qty">Cant: {{ item.quantity }}</span>
-                <span class="item-price">${{ item.price | number:'1.2-2' }}</span>
+              <p class="item-sku">SKU: {{ item.sku }}</p>
+
+              <div class="item-qty-row">
+                <div class="qty-stepper" role="group" aria-label="Control de cantidad">
+                  <button
+                    type="button"
+                    class="qty-btn"
+                    (click)="onUpdateQuantity(item, -1)"
+                    [disabled]="isLoading() || updatingVariantId() === item.variant_id"
+                    aria-label="Disminuir cantidad"
+                  >−</button>
+                  <span class="qty-value">{{ item.quantity }}</span>
+                  <button
+                    type="button"
+                    class="qty-btn"
+                    (click)="onUpdateQuantity(item, 1)"
+                    [disabled]="isLoading() || updatingVariantId() === item.variant_id"
+                    aria-label="Aumentar cantidad"
+                  >+</button>
+                </div>
+                @if (item.quantity > 1) {
+                  <span class="item-unit-price">${{ item.price | number:'1.2-2' }} c/u</span>
+                }
               </div>
             </div>
             
@@ -95,7 +122,9 @@
       <span class="subtotal-label">Subtotal</span>
       <span class="subtotal-value">${{ subtotal() | number:'1.2-2' }}</span>
     </div>
-    <p class="shipping-disclaimer">Impuestos y gastos de envío calculados en el checkout.</p>
+    <p class="shipping-disclaimer">
+      {{ pricesIncludeTax() ? 'Precios con IVA incluido. Envío calculado en el checkout.' : 'Impuestos y gastos de envío calculados en el checkout.' }}
+    </p>
     <button 
       class="btn-checkout" 
       [disabled]="totalItems() === 0 || isLoading()"

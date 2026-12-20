@@ -1,4 +1,5 @@
-import { Component, inject, output, input, signal } from '@angular/core';
+import { Component, computed, inject, output, input, signal } from '@angular/core';
+import { TenantConfigService } from '../../services/tenant-config.service';
 import { CommonModule } from '@angular/common';
 import { CartClientService } from '../../services/cart-client.service';
 import { CartItemModel } from '../../models/cart.model';
@@ -18,6 +19,8 @@ export class CartDrawerComponent {
 
   protected readonly cartService = inject(CartClientService);
   protected readonly notification = inject(NotificationService);
+  protected readonly tenantConfig = inject(TenantConfigService, { optional: true });
+  protected readonly pricesIncludeTax = computed<boolean>(() => this.tenantConfig?.pricesIncludeTax() ?? true);
 
   protected readonly cartSummary = this.cartService.cartSummary;
   protected readonly totalItems = this.cartService.totalItems;
@@ -27,6 +30,7 @@ export class CartDrawerComponent {
 
   // Signal para feedback visual de acción de eliminación por ítem
   readonly removingVariantId = signal<number | null>(null);
+  readonly updatingVariantId = signal<number | null>(null);
 
   onClose(): void {
     this.close.emit();
@@ -34,6 +38,24 @@ export class CartDrawerComponent {
 
   onCheckout(): void {
     this.proceedToCheckout.emit();
+  }
+
+  async onUpdateQuantity(item: CartItemModel, delta: number): Promise<void> {
+    const nextQty = item.quantity + delta;
+    if (nextQty <= 0) {
+      await this.onRemoveItem(item.variant_id);
+      return;
+    }
+
+    this.updatingVariantId.set(item.variant_id);
+    try {
+      await this.cartService.updateItemQuantity(item.variant_id, nextQty);
+    } catch (err: any) {
+      const msg = err?.error?.error || err?.error?.message || 'No hay suficiente stock disponible para esa cantidad.';
+      this.notification.error('Stock insuficiente', msg);
+    } finally {
+      this.updatingVariantId.set(null);
+    }
   }
 
   async onRemoveItem(variantId: number): Promise<void> {

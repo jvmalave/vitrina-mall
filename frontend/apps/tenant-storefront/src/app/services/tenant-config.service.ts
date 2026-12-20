@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { isPlatformBrowser } from '@angular/common';
 import { tap } from 'rxjs/operators';
 import { Observable } from 'rxjs';
-import { ExchangeRateData, MerchantPagoMovilInfo } from '../models/checkout.model';
+import { ExchangeRateData, MerchantPagoMovilInfo, MerchantCashUsdInfo, MerchantZelleInfo, MerchantBinanceInfo } from '../models/checkout.model';
 
 export interface TenantBranding {
   primary_color: string;
@@ -31,6 +31,9 @@ export interface TenantSettingsData {
   payment_methods?: {
     tier: 'pro' | 'single';
     pago_movil: MerchantPagoMovilInfo;
+    cash_usd?: MerchantCashUsdInfo;
+    zelle?: MerchantZelleInfo;
+    binance?: MerchantBinanceInfo;
     gateways?: {
       stripe?: { enabled: boolean };
       mercadopago?: { enabled: boolean };
@@ -76,6 +79,9 @@ private readonly http = inject(HttpClient);
     phone_number: '04122722086',
     id_number: 'V-15618001-6',
   });
+  readonly merchantCashUsd = signal<MerchantCashUsdInfo | null>(null);
+  readonly merchantZelle = signal<MerchantZelleInfo | null>(null);
+  readonly merchantBinance = signal<MerchantBinanceInfo | null>(null);
 
   loadTenantSettings(): Observable<TenantSettingsResponse> {
     return this.http.get<TenantSettingsResponse>('/api/v1/tenant/settings').pipe(
@@ -106,6 +112,15 @@ private readonly http = inject(HttpClient);
 
           if (data.payment_methods?.pago_movil) {
             this.merchantPagoMovil.set(data.payment_methods.pago_movil);
+          }
+          if (data.payment_methods?.cash_usd) {
+            this.merchantCashUsd.set(data.payment_methods.cash_usd);
+          }
+          if (data.payment_methods?.zelle) {
+            this.merchantZelle.set(data.payment_methods.zelle);
+          }
+          if (data.payment_methods?.binance) {
+            this.merchantBinance.set(data.payment_methods.binance);
           }
 
           const primary = data.branding?.primary_color || '#111827';

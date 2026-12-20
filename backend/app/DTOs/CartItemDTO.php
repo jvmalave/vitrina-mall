@@ -15,7 +15,8 @@ readonly class CartItemDTO
         public int $quantity,
         public array $attributes = [],
         public string $taxRate = '16.00',
-        public ?string $addedAt = null
+        public ?string $addedAt = null,
+        public ?string $imageUrl = null
     ) {}
 
     /**
@@ -32,6 +33,7 @@ readonly class CartItemDTO
             'attributes'   => $this->attributes,
             'tax_rate'     => (float) $this->taxRate,
             'added_at'     => $this->addedAt ?? now()->toIso8601String(),
+            'image_url'    => $this->imageUrl,
         ];
     }
 
@@ -48,7 +50,8 @@ readonly class CartItemDTO
             quantity: (int) $data['quantity'],
             attributes: (array) ($data['attributes'] ?? []),
             taxRate: isset($data['tax_rate']) ? number_format((float) $data['tax_rate'], 2, '.', '') : '16.00',
-            addedAt: isset($data['added_at']) ? (string) $data['added_at'] : null
+            addedAt: isset($data['added_at']) ? (string) $data['added_at'] : null,
+            imageUrl: isset($data['image_url']) ? (string) $data['image_url'] : null
         );
     }
 }

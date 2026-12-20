@@ -55,10 +55,85 @@ class TenantSubscriptionService
 
             $tenantRow = $query->select([
                 't.id',
+                't.uuid',
                 't.slug',
                 't.settings',
                 's.plan_level',
             ])->first();
+
+            
+            if ($tenantRow && !empty($tenantRow->uuid)) {
+                try {
+                    /** @var TenantSettingsService $settingsService */
+                    $settingsService = app(TenantSettingsService::class);
+                    $publicSettings = $settingsService->getPublicSettingsByUuid((string) $tenantRow->uuid);
+
+                    if (is_array($publicSettings) && isset($publicSettings['payment_methods'])) {
+                        $pm = $publicSettings['payment_methods'];
+                        $resolvedTier = ($pm['tier'] ?? 'single') === 'pro' ? 'pro' : 'single';
+                        $resolvedMethods = [];
+
+                        if (!empty($pm['pago_movil']['enabled'])) {
+                            $resolvedMethods[] = [
+                                'id'   => 'pago_movil',
+                                'name' => 'Pago Móvil (Bs.)',
+                                'type' => 'manual',
+                            ];
+                        }
+                        if (!empty($pm['cash_usd']['enabled'])) {
+                            $resolvedMethods[] = [
+                                'id'   => 'cash_usd',
+                                'name' => 'Efectivo (USD)',
+                                'type' => 'manual',
+                            ];
+                        }
+                        if (!empty($pm['zelle']['enabled'])) {
+                            $resolvedMethods[] = [
+                                'id'   => 'zelle',
+                                'name' => 'Zelle (USD)',
+                                'type' => 'manual',
+                            ];
+                        }
+                        if (!empty($pm['binance']['enabled'])) {
+                            $resolvedMethods[] = [
+                                'id'   => 'binance',
+                                'name' => 'Binance Pay (USDT)',
+                                'type' => 'manual',
+                            ];
+                        }
+                        if (!empty($pm['gateways']['paypal']['enabled'])) {
+                            $resolvedMethods[] = [
+                                'id'   => 'paypal',
+                                'name' => 'PayPal (USD)',
+                                'type' => 'automated',
+                            ];
+                        }
+                        if (!empty($pm['gateways']['stripe']['enabled'])) {
+                            $resolvedMethods[] = [
+                                'id'   => 'stripe',
+                                'name' => 'Tarjeta de Crédito / Débito (Stripe)',
+                                'type' => 'automated',
+                            ];
+                        }
+
+                        if (empty($resolvedMethods)) {
+                            $resolvedMethods[] = [
+                                'id'   => 'pago_movil',
+                                'name' => 'Pago Móvil (Bs.)',
+                                'type' => 'manual',
+                            ];
+                        }
+
+                        return new TenantPaymentMethodsDTO(
+                            paymentTier: $resolvedTier,
+                            availableMethods: $resolvedMethods,
+                            defaultMethod: $resolvedMethods[0]['id']
+                        );
+                    }
+                } catch (\Throwable) {
+                    // Fallback al resolver clásico en pruebas unitarias sin esquema completo
+                }
+            }
 
             if ($tenantRow) {
                 if (!empty($tenantRow->settings)) {

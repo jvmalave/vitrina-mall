@@ -4,7 +4,7 @@
  */
 
 export type PaymentTier = 'pro' | 'single';
-export type PaymentMethod = 'stripe' | 'mercadopago' | 'paypal' | 'pago_movil';
+export type PaymentMethod = 'stripe' | 'mercadopago' | 'paypal' | 'pago_movil' | 'cash_usd' | 'zelle' | 'binance';
 
 export interface PaymentMethodOption {
   id: PaymentMethod;
@@ -19,6 +19,30 @@ export interface AvailablePaymentMethodsResponse {
     available_methods: PaymentMethodOption[];
     default_method: PaymentMethod;
   };
+}
+
+export interface MerchantCashUsdInfo {
+  enabled: boolean;
+  instructions?: string;
+}
+
+export interface MerchantZelleInfo {
+  enabled: boolean;
+  email?: string;
+  holder_name?: string;
+}
+
+export interface MerchantBinanceInfo {
+  enabled: boolean;
+  pay_id?: string;
+  email?: string;
+  instructions?: string;
+}
+
+export interface ManualPaymentFormValues {
+  reference: string;
+  payer_identifier?: string;
+  receipt_image: File | null;
 }
 
 export interface MerchantPagoMovilInfo {
