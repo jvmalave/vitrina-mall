@@ -33,6 +33,8 @@ export class AttributeDictionaryComponent implements OnInit {
   readonly isModalOpen = signal<boolean>(false);
   readonly isEditMode = signal<boolean>(false);
   readonly selectedAttributeId = signal<number | null>(null);
+  readonly existingValues = signal<Array<{ id: number; value: string; hex_color: string | null }>>([]);
+  readonly newValueColors = signal<Array<string | null>>([null]);
 
   attributeForm: FormGroup = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(2)]],
@@ -66,8 +68,10 @@ export class AttributeDictionaryComponent implements OnInit {
   openCreateModal(): void {
     this.isEditMode.set(false);
     this.selectedAttributeId.set(null);
+    this.existingValues.set([]);
     this.attributeForm.reset({ name: '' });
     this.valuesFormArray.clear();
+    this.newValueColors.set([]);
     this.addValueField();
     this.isModalOpen.set(true);
   }
@@ -75,9 +79,17 @@ export class AttributeDictionaryComponent implements OnInit {
   openEditModal(attribute: Attribute): void {
     this.isEditMode.set(true);
     this.selectedAttributeId.set(attribute.id);
+    this.existingValues.set(
+      (attribute.values || []).map((v) => ({
+        id: v.id,
+        value: v.value,
+        hex_color: v.hex_color ?? null,
+      }))
+    );
     this.attributeForm.reset({ name: attribute.name });
     this.valuesFormArray.clear();
-    this.addValueField();
+    this.newValueColors.set([]);
+    this.addValueField(false);
     this.isModalOpen.set(true);
   }
 
@@ -85,19 +97,42 @@ export class AttributeDictionaryComponent implements OnInit {
     this.isModalOpen.set(false);
     this.isEditMode.set(false);
     this.selectedAttributeId.set(null);
+    this.existingValues.set([]);
     this.attributeForm.reset();
     this.valuesFormArray.clear();
+    this.newValueColors.set([]);
     this.addValueField();
   }
 
-  addValueField(): void {
-    this.valuesFormArray.push(this.fb.control('', [Validators.required]));
+  addValueField(required = true): void {
+    const validators = required ? [Validators.required] : [];
+    this.valuesFormArray.push(this.fb.control('', validators));
+    this.newValueColors.update((colors) => [...colors, null]);
   }
 
   removeValueField(index: number): void {
     if (this.valuesFormArray.length > 1) {
       this.valuesFormArray.removeAt(index);
+      this.newValueColors.update((colors) => colors.filter((_, i) => i !== index));
     }
+  }
+
+  isColorAttribute(): boolean {
+    const name = String(this.attributeForm.get('name')?.value || '').trim().toLowerCase();
+    if (/\b(color|colores|tono|tonos)\b/.test(name)) {
+      return true;
+    }
+    return this.existingValues().some((v) => Boolean(v.hex_color));
+  }
+
+  setNewValueColor(index: number, color: string | null): void {
+    this.newValueColors.update((colors) => colors.map((c, i) => (i === index ? color : c)));
+  }
+
+  setExistingValueColor(valueName: string, color: string | null): void {
+    this.existingValues.update((list) =>
+      list.map((item) => (item.value === valueName ? { ...item, hex_color: color } : item))
+    );
   }
 
   onSubmit(): void {
@@ -107,9 +142,26 @@ export class AttributeDictionaryComponent implements OnInit {
     }
 
     const formValue = this.attributeForm.value;
-    const valuesArray = (formValue.values || [])
-      .map((v: string) => v.trim())
-      .filter((v: string) => v.length > 0);
+    const rawValues: string[] = formValue.values || [];
+    const newColors = this.newValueColors();
+    const valuesArray: string[] = [];
+    const valueColors: Record<string, string | null> = {};
+
+    for (const item of this.existingValues()) {
+      valueColors[item.value] = item.hex_color;
+    }
+
+    rawValues.forEach((raw: string, idx: number) => {
+      const trimmed = (raw || '').trim();
+      if (trimmed.length > 0) {
+        valuesArray.push(trimmed);
+        if (newColors[idx]) {
+          valueColors[trimmed] = newColors[idx];
+        }
+      }
+    });
+
+    const hasColors = Object.keys(valueColors).length > 0;
 
     if (this.isEditMode()) {
       const attributeId = this.selectedAttributeId();
@@ -118,6 +170,7 @@ export class AttributeDictionaryComponent implements OnInit {
       const payload: UpdateAttributePayload = {
         name: formValue.name,
         values: valuesArray,
+        ...(hasColors ? { value_colors: valueColors } : {}),
       };
 
       this.catalogService.updateAttribute(attributeId, payload).subscribe({
@@ -138,6 +191,7 @@ export class AttributeDictionaryComponent implements OnInit {
       const payload: CreateAttributePayload = {
         name: formValue.name,
         values: valuesArray,
+        ...(hasColors ? { value_colors: valueColors } : {}),
       };
 
       this.catalogService.createAttribute(payload).subscribe({

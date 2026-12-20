@@ -25,6 +25,8 @@ class StoreAttributeRequest extends FormRequest
             'name'     => ['required', 'string', 'max:100'],
             'values'   => ['nullable', 'array'],
             'values.*' => ['required', 'string', 'max:100'],
+            'value_colors' => ['nullable', 'array'],
+            'value_colors.*' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
         ];
     }
 

@@ -170,6 +170,7 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
         Route::post('products/{productId}/images', [ProductImageController::class, 'store']);
         Route::delete('products/{productId}/images/{imageId}', [ProductImageController::class, 'destroy']);
         Route::patch('products/{productId}/images/{imageId}/default', [ProductImageController::class, 'setDefault']);
+        Route::patch('products/{productId}/images/{imageId}/variant', [ProductImageController::class, 'updateVariant']);
 
         // Gestión reactiva de inventario en lote (US-E05-02)
         Route::get('admin/inventory', [InventoryBatchController::class, 'index'])->name('admin.inventory.index');

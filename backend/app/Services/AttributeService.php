@@ -23,11 +23,18 @@ class AttributeService
                 'name' => $data['name'],
             ]);
 
+            $valueColors = is_array($data['value_colors'] ?? null) ? $data['value_colors'] : [];
+
             if (!empty($data['values']) && is_array($data['values'])) {
                 foreach ($data['values'] as $val) {
+                    $trimmed = trim($val);
+                    $hex = isset($valueColors[$trimmed]) && is_string($valueColors[$trimmed]) && trim($valueColors[$trimmed]) !== ''
+                        ? strtoupper(trim($valueColors[$trimmed]))
+                        : null;
                     AttributeValue::create([
                         'attribute_id' => $attribute->id,
-                        'value'        => trim($val),
+                        'value'        => $trimmed,
+                        'hex_color'    => $hex,
                     ]);
                 }
             }
@@ -55,6 +62,8 @@ class AttributeService
                 ]);
             }
 
+            $valueColors = is_array($data['value_colors'] ?? null) ? $data['value_colors'] : [];
+
             if (!empty($data['values']) && is_array($data['values'])) {
                 $existingValues = DB::table('attribute_values')
                     ->where('attribute_id', $id)
@@ -64,13 +73,32 @@ class AttributeService
                 foreach ($data['values'] as $val) {
                     $valTrim = trim($val);
                     if ($valTrim !== '' && !in_array($valTrim, $existingValues)) {
+                        $hex = isset($valueColors[$valTrim]) && is_string($valueColors[$valTrim]) && trim($valueColors[$valTrim]) !== ''
+                            ? strtoupper(trim($valueColors[$valTrim]))
+                            : null;
                         DB::table('attribute_values')->insert([
                             'attribute_id' => $id,
                             'value' => $valTrim,
+                            'hex_color' => $hex,
                             'created_at' => now(),
                             'updated_at' => now(),
                         ]);
                     }
+                }
+            }
+
+            if (!empty($valueColors)) {
+                foreach ($valueColors as $valKey => $hexVal) {
+                    $valTrim = trim((string) $valKey);
+                    if ($valTrim === '') continue;
+                    $hex = is_string($hexVal) && trim($hexVal) !== '' ? strtoupper(trim($hexVal)) : null;
+                    DB::table('attribute_values')
+                        ->where('attribute_id', $id)
+                        ->where('value', $valTrim)
+                        ->update([
+                            'hex_color' => $hex,
+                            'updated_at' => now(),
+                        ]);
                 }
             }
 

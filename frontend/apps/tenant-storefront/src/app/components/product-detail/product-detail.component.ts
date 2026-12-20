@@ -1,7 +1,7 @@
 import { TenantConfigService } from '../../services/tenant-config.service';
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute , RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import Swal from 'sweetalert2';
 
@@ -14,7 +14,7 @@ import { ProductAggregate } from '../../models/product-aggregate.model';
 @Component({
   selector: 'vm-product-detail',
   standalone: true,
-  imports: [CommonModule, FlashCountdownComponent],
+  imports: [RouterLink, CommonModule, FlashCountdownComponent],
   templateUrl: './product-detail.component.html',
   styleUrls: ['./product-detail.component.scss'],
   providers: [ProductVariantStateService],
@@ -40,7 +40,17 @@ export class ProductDetailComponent implements OnInit {
       return override;
     }
     const gallery = this.state.activeGallery();
-    return gallery.length > 0 ? gallery[0] : null;
+    if (gallery.length === 0) return null;
+
+    const activeVar: any = this.state.activeVariant();
+    if (activeVar?.id !== undefined && activeVar?.id !== null) {
+      const variantImg = gallery.find(
+        (img: any) => Number(img?.variantId ?? img?.variant_id) === Number(activeVar.id)
+      );
+      if (variantImg) return variantImg;
+    }
+
+    return gallery[0];
   });
 
   public ngOnInit(): void {
@@ -291,5 +301,123 @@ export class ProductDetailComponent implements OnInit {
         confirmButtonColor: '#EF4444',
       });
     }
+  }
+
+  getSortedOptions(options: readonly any[] | undefined | null): any[] {
+    if (!Array.isArray(options)) return [];
+    const copy = [...options];
+    const allNumeric = copy.length > 1 && copy.every((opt) => {
+      const val = String(this.getOptionLabel(opt) ?? this.getOptionValue(opt) ?? '').trim();
+      return val !== '' && !Number.isNaN(Number(val));
+    });
+    if (!allNumeric) return copy;
+    return copy.sort((a, b) => {
+      const na = Number(String(this.getOptionLabel(a) ?? this.getOptionValue(a)).trim());
+      const nb = Number(String(this.getOptionLabel(b) ?? this.getOptionValue(b)).trim());
+      return na - nb;
+    });
+  }
+
+  public readonly stockStatus = computed<{ type: 'low' | 'out' | 'ok'; text: string } | null>(() => {
+    const active = this.state.activeVariant();
+    if (!active) return null;
+    const stock = Number(active.stock ?? 0);
+    if (stock <= 0) {
+      return { type: 'out', text: 'Sin existencias para esta combinación' };
+    }
+    if (stock <= 3) {
+      return {
+        type: 'low',
+        text: stock === 1 ? '¡Última unidad disponible!' : `¡Quedan solo ${stock} unidades!`,
+      };
+    }
+    return { type: 'ok', text: 'Disponible para entrega' };
+  });
+
+  public isOptionOutOfStock(attributeName: string, value: string): boolean {
+    const prod = this.state.product();
+    if (!prod || !Array.isArray(prod.variants) || prod.variants.length === 0) {
+      return false;
+    }
+
+    const attrsOrder = (prod.attributes || []).map((a) => a.name);
+    const attrIndex = attrsOrder.indexOf(attributeName);
+    const selected = this.state.selectedAttributes();
+
+    const getAttrVal = (v: any, attrKey: string): string => {
+      const map = v.attributeValues || v.attributes || {};
+      return String(map[attrKey] ?? '');
+    };
+
+    const priorConstraints: [string, string][] = [];
+    if (attrIndex > 0) {
+      for (let i = 0; i < attrIndex; i++) {
+        const prevAttr = attrsOrder[i];
+        if (selected[prevAttr]) {
+          priorConstraints.push([prevAttr, selected[prevAttr]]);
+        }
+      }
+    }
+
+    const hasAvailable = prod.variants.some(
+      (v: any) =>
+        Number(v.stock ?? 0) > 0 &&
+        getAttrVal(v, attributeName) === value &&
+        priorConstraints.every(([k, selVal]) => getAttrVal(v, k) === selVal)
+    );
+
+    return !hasAvailable;
+  }
+
+  public getOptionPriceHint(attributeName: string, value: string): number | null {
+    const prod = this.state.product();
+    if (!prod || !Array.isArray(prod.variants) || prod.variants.length < 2) {
+      return null;
+    }
+
+    const attr = (prod.attributes || []).find((a) => a.name === attributeName);
+    if (!attr || !Array.isArray(attr.options) || attr.options.length <= 1) {
+      return null;
+    }
+
+    const selected = this.state.selectedAttributes();
+    const getAttrVal = (v: any, attrKey: string): string => {
+      const map = v.attributeValues || v.attributes || {};
+      return String(map[attrKey] ?? '');
+    };
+    const getEffectivePrice = (v: any): number => {
+      const flash = Boolean(v.isFlashActive || v.is_flash_active);
+      const flashPrice = Number(v.flashPrice ?? v.flash_price ?? 0);
+      if (flash && flashPrice > 0) return flashPrice;
+      return Number(v.price ?? v.base_price ?? 0);
+    };
+
+    const otherConstraints = Object.entries(selected).filter(([k, val]) => k !== attributeName && Boolean(val));
+
+    const priceByOption = new Map<string, number>();
+    for (const opt of attr.options) {
+      const optVal = this.getOptionValue(opt);
+      let matches = prod.variants.filter(
+        (v: any) =>
+          getAttrVal(v, attributeName) === optVal &&
+          otherConstraints.every(([k, selVal]) => getAttrVal(v, k) === selVal)
+      );
+      if (matches.length === 0) {
+        matches = prod.variants.filter((v: any) => getAttrVal(v, attributeName) === optVal);
+      }
+      if (matches.length > 0) {
+        const minPrice = Math.min(...matches.map(getEffectivePrice).filter((p) => p > 0));
+        if (Number.isFinite(minPrice)) {
+          priceByOption.set(optVal, minPrice);
+        }
+      }
+    }
+
+    const uniquePrices = new Set(Array.from(priceByOption.values()).map((p) => p.toFixed(2)));
+    if (uniquePrices.size <= 1) {
+      return null;
+    }
+
+    return priceByOption.get(value) ?? null;
   }
 }
