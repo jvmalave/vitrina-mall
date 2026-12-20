@@ -41,6 +41,7 @@ export interface AttributeValue {
   id: number;
   attribute_id: number;
   value: string;
+  hex_color?: string | null;
 }
 
 export interface Attribute {
@@ -52,11 +53,13 @@ export interface Attribute {
 export interface CreateAttributePayload {
   name: string;
   values: string[];
+  value_colors?: Record<string, string | null>;
 }
 
 export interface UpdateAttributePayload {
   name: string;
   values?: string[];
+  value_colors?: Record<string, string | null>;
 }
 
 // Entidad Multimedia de Producto (US-E04-03)

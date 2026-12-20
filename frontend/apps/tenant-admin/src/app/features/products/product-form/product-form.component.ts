@@ -862,4 +862,41 @@ export class ProductFormComponent implements OnInit {
     }
     document.body.removeChild(textarea);
   }
+
+  getVariantOptionLabel(row: VariantFormRow): string {
+    const attrs = (row.attributeValues || []).map((v) => v.value).filter(Boolean);
+    return attrs.length > 0 ? `${attrs.join(' · ')} (${row.sku})` : row.sku;
+  }
+
+  assignVariantToPendingImage(index: number, variantSku: string): void {
+    const normalized = variantSku ? variantSku.trim() : null;
+    this.pendingImages.update((list) =>
+      list.map((item, idx) => (idx === index ? { ...item, variantSku: normalized } : item))
+    );
+  }
+
+  assignVariantToExistingImage(img: ProductImageDTO, rawVariantId: string): void {
+    const productId = img.product_id;
+    if (!productId) return;
+
+    const variantId = rawVariantId ? Number(rawVariantId) : null;
+    const prevVariantId = img.variant_id ?? null;
+
+    this.existingImages.update((images) =>
+      images.map((item) => (item.id === img.id ? { ...item, variant_id: variantId } : item))
+    );
+
+    this.productService.updateImageVariant(productId, img.id, variantId).subscribe({
+      next: () => {
+        this.notifySuccess('Imagen asociada correctamente.');
+      },
+      error: (err) => {
+        this.existingImages.update((images) =>
+          images.map((item) => (item.id === img.id ? { ...item, variant_id: prevVariantId } : item))
+        );
+        const msg = err?.error?.message || 'No se pudo actualizar la variante de la imagen.';
+        this.notifyError(msg);
+      },
+    });
+  }
 }

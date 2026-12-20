@@ -239,3 +239,24 @@ $border-subtle: #E5E7EB;
     }
   }
 }
+
+/* responsive-desktop-mobile-nav */
+@media (min-width: 768px) {
+  .bottom-nav-bar {
+    display: none;
+  }
+
+  .app-main-content {
+    padding-bottom: 2rem;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .app-header .header-actions {
+    display: none;
+  }
+
+  .app-main-content {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}

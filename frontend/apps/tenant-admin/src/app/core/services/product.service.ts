@@ -93,4 +93,18 @@ export class ProductService {
       `${this.mediaEndpoint}/${productId}/images/${imageId}`
     );
   }
+
+  /**
+   * Asocia o desasocia una imagen existente a una variante específica del producto.
+   */
+  updateImageVariant(
+    productId: string,
+    imageId: number,
+    variantId: number | null
+  ): Observable<ApiResponse<{ image_id: number; variant_id: number | null }>> {
+    return this.http.patch<ApiResponse<{ image_id: number; variant_id: number | null }>>(
+      `${this.mediaEndpoint}/${productId}/images/${imageId}/variant`,
+      { variant_id: variantId }
+    );
+  }
 }

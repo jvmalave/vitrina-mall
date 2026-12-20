@@ -80,6 +80,7 @@ class CategoryAttributeTest extends TestCase
             $table->id();
             $table->unsignedBigInteger('attribute_id');
             $table->string('value', 100);
+            $table->string('hex_color', 7)->nullable();
             $table->timestamps();
             $table->unique(['attribute_id', 'value']);
         });

@@ -203,4 +203,33 @@ class ImageOptimizationService
             return $targetImage;
         });
     }
+
+    /**
+     * Asocia o desasocia una fotografía existente a una variante específica del producto.
+     */
+    public function updateImageVariant(string $productId, int $imageId, ?int $variantId): ProductImage
+    {
+        $targetImage = ProductImage::where('product_id', $productId)
+            ->where('id', $imageId)
+            ->first();
+
+        if (!$targetImage) {
+            throw new NotFoundHttpException('La fotografía especificada no pertenece al producto o no existe.');
+        }
+
+        if ($variantId !== null) {
+            $exists = DB::table('product_variants')
+                ->where('id', $variantId)
+                ->where('product_id', $productId)
+                ->exists();
+
+            if (!$exists) {
+                throw new NotFoundHttpException('La variante especificada no pertenece a este producto.');
+            }
+        }
+
+        $targetImage->update(['variant_id' => $variantId]);
+
+        return $targetImage->fresh();
+    }
 }

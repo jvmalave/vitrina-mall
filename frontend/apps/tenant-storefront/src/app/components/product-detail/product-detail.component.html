@@ -1,5 +1,8 @@
 <div class="tenant-storefront-wrapper">
   @if (state.product(); as prod) {
+    <div class="back-to-catalog-bar">
+      <a routerLink="/" class="back-to-catalog-link">← Volver al catálogo</a>
+    </div>
     <div class="product-detail-container">
       
       <!-- Columna 1: Galería Multimedia Interactiva -->
@@ -40,7 +43,7 @@
       <!-- Columna 2: Ficha Comercial y Selectores de Variantes -->
       <section class="info-section" aria-label="Detalles de compra">
         <header class="header-box">
-          <span class="category-tag">{{ prod.categoryName || 'Calzado Deportivo' }}</span>
+          <span class="category-tag">{{ prod.categoryName || 'Catálogo' }}</span>
           <h1 class="product-title">{{ prod.name }}</h1>
           <p class="sku-text">SKU: {{ state.activeVariant()?.sku || 'N/A' }}</p>
 
@@ -93,27 +96,70 @@
         <div class="attributes-selector">
           @for (attr of prod.attributes; track attr.id || attr.name) {
             <div class="attribute-group">
-              <label class="attribute-label">{{ attr.name }}:</label>
-              <div class="options-pills">
-                @for (opt of attr.options; track getOptionValue(opt)) {
-                  <button
-                    type="button"
-                    class="pill-btn"
-                    [class.selected]="isOptionSelected(attr.name, getOptionValue(opt))"
-                    [class.has-flash-option]="hasOptionFlashSale(attr.name, getOptionValue(opt))"
-                    (click)="onSelectAttribute(attr.name, getOptionValue(opt))"
-                    [title]="hasOptionFlashSale(attr.name, getOptionValue(opt)) ? 'Variante en Venta Flash activa' : ''"
-                  >
-                    @if (hasOptionFlashSale(attr.name, getOptionValue(opt))) {
-                      <span class="pill-flash-bolt" aria-hidden="true">⚡</span>
+              @if (getSortedOptions(attr.options).length === 1) {
+                <div class="single-option-row">
+                  <span class="attribute-label mb-0">{{ attr.name }}:</span>
+                  <span class="single-option-badge">
+                    @if (getOptionHexColor(getSortedOptions(attr.options)[0]); as singleHex) {
+                      <span class="single-option-dot" [style.background-color]="singleHex"></span>
                     }
-                    @if (getOptionHexColor(opt)) {
-                      <span class="color-swatch" [style.background-color]="getOptionHexColor(opt)"></span>
+                    {{ getOptionLabel(getSortedOptions(attr.options)[0]) }}
+                  </span>
+                </div>
+              } @else {
+                <label class="attribute-label">
+                  {{ attr.name }}:
+                  @if (state.selectedAttributes()[attr.name]) {
+                    <span class="selected-attr-value">{{ state.selectedAttributes()[attr.name] }}</span>
+                  }
+                </label>
+                <div class="options-pills">
+                  @for (opt of getSortedOptions(attr.options); track getOptionValue(opt)) {
+                    @if (getOptionHexColor(opt); as hex) {
+                      <button
+                        type="button"
+                        class="pill-btn pill-swatch-only"
+                        [class.selected]="isOptionSelected(attr.name, getOptionValue(opt))"
+                        [class.has-flash-option]="hasOptionFlashSale(attr.name, getOptionValue(opt))"
+                        [class.out-of-stock]="isOptionOutOfStock(attr.name, getOptionValue(opt))"
+                        (click)="onSelectAttribute(attr.name, getOptionValue(opt))"
+                        [title]="getOptionLabel(opt) + (isOptionOutOfStock(attr.name, getOptionValue(opt)) ? ' (Agotado)' : hasOptionFlashSale(attr.name, getOptionValue(opt)) ? ' (Venta Flash activa)' : '')"
+                        [attr.aria-label]="attr.name + ': ' + getOptionLabel(opt) + (isOptionOutOfStock(attr.name, getOptionValue(opt)) ? ' (Agotado)' : '')"
+                      >
+                        <span class="color-swatch-circle" [style.background-color]="hex"></span>
+                        @if (hasOptionFlashSale(attr.name, getOptionValue(opt))) {
+                          <span class="swatch-flash-dot" aria-hidden="true">⚡</span>
+                        }
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="pill-btn"
+                        [class.selected]="isOptionSelected(attr.name, getOptionValue(opt))"
+                        [class.has-flash-option]="hasOptionFlashSale(attr.name, getOptionValue(opt))"
+                        [class.out-of-stock]="isOptionOutOfStock(attr.name, getOptionValue(opt))"
+                        (click)="onSelectAttribute(attr.name, getOptionValue(opt))"
+                        [title]="isOptionOutOfStock(attr.name, getOptionValue(opt)) ? 'Sin existencias para esta combinación' : (hasOptionFlashSale(attr.name, getOptionValue(opt)) ? 'Variante en Venta Flash activa' : '')"
+                      >
+                        @if (hasOptionFlashSale(attr.name, getOptionValue(opt))) {
+                          <span class="pill-flash-bolt" aria-hidden="true">⚡</span>
+                        }
+                        <span>{{ getOptionLabel(opt) }}</span>
+                        @if (getOptionPriceHint(attr.name, getOptionValue(opt)); as priceHint) {
+                          <span class="pill-price-hint">${{ priceHint | number:'1.2-2' }}</span>
+                        }
+                      </button>
                     }
-                    {{ getOptionLabel(opt) }}
-                  </button>
-                }
-              </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          @if (stockStatus(); as status) {
+            <div class="stock-status-indicator" [class.stock-low]="status.type === 'low'" [class.stock-out]="status.type === 'out'" [class.stock-ok]="status.type === 'ok'">
+              <span class="stock-dot" aria-hidden="true"></span>
+              <span>{{ status.text }}</span>
             </div>
           }
         </div>

@@ -317,3 +317,181 @@
     border-color: #0f172a;
   }
 }
+
+
+.back-to-catalog-bar {
+  max-width: 1200px;
+  margin: 0 auto 0.75rem;
+}
+
+.back-to-catalog-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #475569;
+  text-decoration: none;
+  padding: 0.35rem 0.65rem;
+  border-radius: 8px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background-color: #e2e8f0;
+    color: #0f172a;
+  }
+}
+
+
+.selected-attr-value {
+  font-weight: 500;
+  color: #64748b;
+  margin-left: 0.25rem;
+}
+
+.tenant-storefront-wrapper .info-section .attributes-selector .attribute-group .options-pills .pill-btn.pill-swatch-only {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 3px !important;
+  gap: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ffffff !important;
+  border: 2px solid #cbd5e1;
+
+  &:hover {
+    border-color: #64748b;
+    transform: scale(1.06);
+  }
+
+  &.selected {
+    background-color: #ffffff !important;
+    border-color: #0f172a;
+    box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.22);
+  }
+
+  .color-swatch-circle {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: block;
+    flex-shrink: 0;
+    border: 1px solid rgba(0, 0, 0, 0.16);
+  }
+
+  .swatch-flash-dot {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    font-size: 0.65rem;
+    line-height: 1;
+    background: #fef3c7;
+    border: 1px solid #f59e0b;
+    border-radius: 999px;
+    padding: 1px 3px;
+  }
+}
+
+
+/* Atributo de opción única en modo lectura */
+.single-option-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.single-option-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background-color: #f1f5f9;
+  color: #334155;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: 1px solid #e2e8f0;
+}
+
+.single-option-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+}
+
+/* Indicador de precio rápido dentro de píldora */
+.pill-price-hint {
+  font-size: 0.74rem;
+  font-weight: 600;
+  opacity: 0.78;
+  padding-left: 0.35rem;
+  border-left: 1px solid currentColor;
+}
+
+/* Píldoras y swatches sin existencias */
+.tenant-storefront-wrapper .info-section .attributes-selector .attribute-group .options-pills .pill-btn.out-of-stock {
+  opacity: 0.48;
+  border-style: dashed;
+  position: relative;
+  text-decoration: line-through;
+}
+
+.tenant-storefront-wrapper .info-section .attributes-selector .attribute-group .options-pills .pill-btn.pill-swatch-only.out-of-stock {
+  text-decoration: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    width: 28px;
+    height: 2px;
+    background-color: #ef4444;
+    transform: rotate(-45deg);
+    border-radius: 2px;
+    pointer-events: none;
+  }
+}
+
+/* Aviso discreto de disponibilidad / últimas unidades */
+.stock-status-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.35rem 0.65rem;
+  border-radius: 8px;
+  width: fit-content;
+
+  .stock-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  &.stock-ok {
+    color: #166534;
+    background-color: #f0fdf4;
+    .stock-dot { background-color: #22c55e; }
+  }
+
+  &.stock-low {
+    color: #9a3412;
+    background-color: #fff7ed;
+    border: 1px solid #fed7aa;
+    .stock-dot { background-color: #f97316; }
+  }
+
+  &.stock-out {
+    color: #991b1b;
+    background-color: #fef2f2;
+    border: 1px solid #fecaca;
+    .stock-dot { background-color: #ef4444; }
+  }
+}

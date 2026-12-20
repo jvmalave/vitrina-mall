@@ -48,6 +48,7 @@ class ProductVariantResource extends JsonResource
                     'attribute_id' => $attrVal->attribute_id,
                     'value' => $attrVal->value,
                     'attribute_name' => $attrName,
+                    'hex_color' => $attrVal->hex_color ?? null,
                 ];
             }
         }

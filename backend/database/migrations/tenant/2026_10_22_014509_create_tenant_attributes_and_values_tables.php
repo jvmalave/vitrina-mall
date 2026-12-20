@@ -25,6 +25,7 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('attribute_id');
             $table->string('value', 100);
+            $table->string('hex_color', 7)->nullable();
             $table->timestamps();
 
             // Integridad referencial interna al esquema del tenant

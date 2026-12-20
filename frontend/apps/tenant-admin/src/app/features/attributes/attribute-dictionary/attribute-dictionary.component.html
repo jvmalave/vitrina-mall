@@ -49,7 +49,10 @@
                   <td class="attr-col-values" data-label="Valores disponibles">
                     <div class="d-flex flex-wrap gap-1">
                       @for (val of attr.values; track val.id) {
-                        <span class="badge bg-light text-dark border">
+                        <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-1">
+                          @if (val.hex_color) {
+                            <span style="width: 11px; height: 11px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.2); display: inline-block;" [style.background-color]="val.hex_color"></span>
+                          }
                           {{ val.value }}
                         </span>
                       }
@@ -106,15 +109,57 @@
                 />
               </div>
 
+              @if (isEditMode() && existingValues().length > 0) {
+                <div class="mb-3">
+                  <label class="form-label mb-2">{{ isColorAttribute() ? 'Valores Existentes (Color para tienda)' : 'Valores Existentes' }}</label>
+                  <div class="d-flex flex-column gap-2">
+                    @for (item of existingValues(); track item.id) {
+                      <div class="d-flex align-items-center justify-content-between gap-2 px-2 py-1 border rounded bg-light">
+                        <span class="small fw-medium">{{ item.value }}</span>
+                        @if (isColorAttribute()) {
+                        <div class="d-flex align-items-center gap-2">
+                          @if (item.hex_color) {
+                            <input
+                              type="color"
+                              class="form-control form-control-color form-control-sm"
+                              [value]="item.hex_color"
+                              (input)="setExistingValueColor(item.value, $any($event.target).value)"
+                              title="Seleccionar color"
+                            />
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-outline-secondary py-0 px-2"
+                              (click)="setExistingValueColor(item.value, null)"
+                              title="Quitar color"
+                            >
+                              Quitar
+                            </button>
+                          } @else {
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-outline-primary py-0 px-2"
+                              (click)="setExistingValueColor(item.value, '#000000')"
+                            >
+                              + Color
+                            </button>
+                          }
+                        </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+
               <div class="mb-3">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                   <label class="form-label mb-0">
-                    {{ isEditMode() ? 'Nuevos Valores a Incorporar' : 'Valores del Atributo *' }}
+                    {{ isEditMode() ? 'Nuevos Valores a Incorporar (opcional)' : 'Valores del Atributo *' }}
                   </label>
                   <button
                     type="button"
                     class="btn btn-sm btn-outline-primary"
-                    (click)="addValueField()"
+                    (click)="addValueField(!isEditMode())"
                   >
                     <i class="bi bi-plus"></i> Agregar Valor
                   </button>
@@ -129,6 +174,35 @@
                         [formControlName]="$index"
                         placeholder="Ej. Azul, Rojo, XL"
                       />
+                      @if (isColorAttribute()) {
+                      @if (newValueColors()[$index]) {
+                        <input
+                          type="color"
+                          class="form-control form-control-color"
+                          style="max-width: 44px;"
+                          [value]="newValueColors()[$index]"
+                          (input)="setNewValueColor($index, $any($event.target).value)"
+                          title="Color del valor"
+                        />
+                        <button
+                          type="button"
+                          class="btn btn-outline-secondary"
+                          (click)="setNewValueColor($index, null)"
+                          title="Quitar color"
+                        >
+                          <i class="bi bi-eraser"></i>
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          class="btn btn-outline-secondary"
+                          (click)="setNewValueColor($index, '#000000')"
+                          title="Asignar color"
+                        >
+                          <i class="bi bi-palette"></i>
+                        </button>
+                      }
+                      }
                       @if (valuesFormArray.length > 1) {
                         <button
                           type="button"

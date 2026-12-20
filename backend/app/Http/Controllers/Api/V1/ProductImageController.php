@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\UploadProductImageRequest;
 use App\Services\ImageOptimizationService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class ProductImageController extends Controller
@@ -75,6 +76,28 @@ class ProductImageController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Imagen eliminada exitosamente.',
+        ], Response::HTTP_OK);
+    }
+
+    /**
+     * Actualiza la variante asociada a una fotografía existente del producto.
+     */
+    public function updateVariant(Request $request, string $productId, int $imageId): JsonResponse
+    {
+        $validated = $request->validate([
+            'variant_id' => ['nullable', 'integer'],
+        ]);
+
+        $variantId = isset($validated['variant_id']) ? (int) $validated['variant_id'] : null;
+        $updated = $this->imageOptimizationService->updateImageVariant($productId, $imageId, $variantId);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Asociación de variante actualizada con éxito.',
+            'data' => [
+                'image_id' => $updated->id,
+                'variant_id' => $updated->variant_id,
+            ],
         ], Response::HTTP_OK);
     }
 }

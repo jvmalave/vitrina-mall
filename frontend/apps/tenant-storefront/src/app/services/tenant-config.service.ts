@@ -114,6 +114,7 @@ private readonly http = inject(HttpClient);
 
           if (isPlatformBrowser(this.platformId)) {
             this.applyTenantTheme(primary);
+            this.applyTenantFavicon(data.branding?.logo_url ?? null);
           }
         }
       })
@@ -122,5 +123,18 @@ private readonly http = inject(HttpClient);
 
   private applyTenantTheme(primaryColor: string): void {
     document.documentElement.style.setProperty('--tenant-primary', primaryColor);
+  }
+
+  private applyTenantFavicon(logoUrl: string | null): void {
+    if (!logoUrl) return;
+    const iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (iconLink) {
+      iconLink.href = logoUrl;
+      iconLink.removeAttribute('type');
+    }
+    const appleLink = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+    if (appleLink) {
+      appleLink.href = logoUrl;
+    }
   }
 }

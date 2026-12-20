@@ -17,6 +17,8 @@ class UpdateAttributeRequest extends FormRequest
             'name' => ['required', 'string', 'min:2', 'max:50'],
             'values' => ['nullable', 'array'],
             'values.*' => ['required', 'string', 'max:50'],
+            'value_colors' => ['nullable', 'array'],
+            'value_colors.*' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
         ];
     }
 }

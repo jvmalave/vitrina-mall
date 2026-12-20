@@ -33,8 +33,22 @@ class ProductDetailResource extends JsonResource
                                     'options' => [],
                                 ];
                             }
-                            if (!in_array($val->value, $attributesMap[$attrId]['options'], true)) {
-                                $attributesMap[$attrId]['options'][] = $val->value;
+                            $exists = false;
+                            foreach ($attributesMap[$attrId]['options'] as $existingOpt) {
+                                $existingVal = is_array($existingOpt) ? ($existingOpt['value'] ?? null) : $existingOpt;
+                                if ($existingVal === $val->value) {
+                                    $exists = true;
+                                    break;
+                                }
+                            }
+                            if (!$exists) {
+                                $attributesMap[$attrId]['options'][] = !empty($val->hex_color)
+                                    ? [
+                                        'value' => $val->value,
+                                        'label' => $val->value,
+                                        'hexColor' => $val->hex_color,
+                                    ]
+                                    : $val->value;
                             }
                         }
                     }

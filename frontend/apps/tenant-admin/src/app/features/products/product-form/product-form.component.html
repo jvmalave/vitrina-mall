@@ -231,6 +231,24 @@
                     >
                       ✕
                     </button>
+
+                    <select
+                      *ngIf="variantRows().length > 0"
+                      class="form-select form-select-sm mt-1"
+                      style="font-size: 0.72rem;"
+                      (change)="assignVariantToExistingImage(img, $any($event.target).value)"
+                      title="Asociar foto a una variante específica"
+                    >
+                      <option value="" [selected]="img.variant_id == null">General (todas)</option>
+                      <option
+                        *ngFor="let row of variantRows()"
+                        [value]="row.id"
+                        [disabled]="!row.id"
+                        [selected]="img.variant_id != null && row.id != null && +img.variant_id === +row.id"
+                      >
+                        {{ getVariantOptionLabel(row) }}
+                      </option>
+                    </select>
                   </div>
                 </div>
               </div>
@@ -298,6 +316,20 @@
                     >
                       ✕
                     </button>
+
+                  <select
+                    *ngIf="variantRows().length > 0"
+                    class="form-select form-select-sm mt-1"
+                    style="font-size: 0.72rem;"
+                    [value]="img.variantSku ?? ''"
+                    (change)="assignVariantToPendingImage(i, $any($event.target).value)"
+                    title="Asociar foto a una variante específica"
+                  >
+                    <option value="">General (todas)</option>
+                    <option *ngFor="let row of variantRows()" [value]="row.sku">
+                      {{ getVariantOptionLabel(row) }}
+                    </option>
+                  </select>
                   </div>
                 </div>
               </div>
