@@ -22,7 +22,37 @@ class CustomerAccountService
     public function __construct(
         private readonly BcvExchangeRateService $bcvRateService,
         private readonly CreditNotificationService $creditNotifier,
+        private readonly ?CommunityCreditBureauService $bureauService = null,
     ) {}
+
+    private function bureau(): CommunityCreditBureauService
+    {
+        return $this->bureauService ?? app(CommunityCreditBureauService::class);
+    }
+
+    private function resolveCurrentCommunitySlug(): string
+    {
+        if (app()->bound('current_tenant') && ! empty(app('current_tenant')->community_slug)) {
+            return (string) app('current_tenant')->community_slug;
+        }
+
+        $tenantUuid = $this->resolveCurrentTenantUuid();
+        if ($tenantUuid) {
+            try {
+                $slug = DB::table('tenancy.tenants as t')
+                    ->leftJoin('tenancy.communities as c', 'c.id', '=', 't.community_id')
+                    ->where('t.uuid', $tenantUuid)
+                    ->value('c.slug');
+                if (! empty($slug)) {
+                    return (string) $slug;
+                }
+            } catch (\Throwable) {
+                // Fallback seguro en pruebas unitarias sin esquema central
+            }
+        }
+
+        return 'general';
+    }
 
     private function resolveCurrentTenantUuid(): ?string
     {
@@ -69,7 +99,11 @@ class CustomerAccountService
             });
         }
 
-        $customers = $query->get()->map(function (Customer $c) {
+        $rawCustomers = $query->get();
+        $communitySlug = $this->resolveCurrentCommunitySlug();
+        $bureau = $this->bureau();
+
+        $customers = $rawCustomers->map(function (Customer $c) use ($communitySlug, $bureau) {
             $overdueCount = CustomerLedgerEntry::where('customer_id', $c->id)
                 ->where('type', 'charge')
                 ->where('status', 'overdue')
@@ -82,11 +116,43 @@ class CustomerAccountService
                 ->orderBy('due_date', 'asc')
                 ->value('due_date');
 
+            $isOverdue = $overdueCount > 0 && ((float) $c->current_balance) > 0;
             $c->setAttribute('overdue_count', $overdueCount);
             $c->setAttribute('next_due_date', $nextDue);
-            $c->setAttribute('is_overdue', $overdueCount > 0 && ((float) $c->current_balance) > 0);
+            $c->setAttribute('is_overdue', $isOverdue);
+
+            if ($isOverdue && ! empty($c->id_number)) {
+                try {
+                    $oldestDue = CustomerLedgerEntry::where('customer_id', $c->id)
+                        ->where('type', 'charge')
+                        ->where('status', 'overdue')
+                        ->whereNotNull('due_date')
+                        ->orderBy('due_date', 'asc')
+                        ->value('due_date');
+                    $daysLate = $oldestDue ? max(1, (int) Carbon::parse($oldestDue)->diffInDays(Carbon::now('America/Caracas'))) : 1;
+                    $bureau->syncOverdueStatus($communitySlug, $c->id_number, $overdueCount, $daysLate);
+                } catch (\Throwable) {
+                    // No interrumpir listado si el esquema mall no está disponible en pruebas aisladas
+                }
+            }
+
             return $c;
         });
+
+        try {
+            $snapshots = $bureau->getRiskSnapshotsBatch(
+                $communitySlug,
+                $customers->pluck('id_number')->all()
+            );
+            $customers->each(function (Customer $c) use ($snapshots, $bureau) {
+                $norm = $bureau->normalizeIdNumber($c->id_number);
+                $c->setAttribute('community_risk', ($norm && isset($snapshots[$norm]))
+                    ? $snapshots[$norm]
+                    : $bureau->getRiskSnapshot('general', null));
+            });
+        } catch (\Throwable) {
+            // Fallback seguro
+        }
 
         $totals = DB::table('customers')
             ->where('is_active', true)
@@ -423,6 +489,27 @@ class CustomerAccountService
                         $ch->save();
                         $remainingToApply = '0.0000';
                     }
+                }
+            }
+
+            // Sincronizar comportamiento en el Buró Comunitario (esquema mall)
+            if (! empty($customer->id_number)) {
+                try {
+                    $remainingOverdue = CustomerLedgerEntry::where('customer_id', $customer->id)
+                        ->where('type', 'charge')
+                        ->where('status', 'overdue')
+                        ->count();
+                    $creditCompleted = bccomp($newBalance, '0.0000', 4) === 0;
+                    $this->bureau()->recordPaymentBehavior(
+                        communitySlug: $this->resolveCurrentCommunitySlug(),
+                        rawIdNumber: $customer->id_number,
+                        wasOnTime: $remainingOverdue === 0,
+                        daysLate: 0,
+                        creditCompleted: $creditCompleted,
+                        remainingOverdueCount: $remainingOverdue
+                    );
+                } catch (\Throwable) {
+                    // No revertir el abono contable si falla el registro comunitario
                 }
             }
 

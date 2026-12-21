@@ -166,6 +166,15 @@ export interface TenantAdminSettingsDTO {
 }
 
 export interface UpdateTenantSettingsPayload {
+  credit?: {
+    enabled: boolean;
+    allow_pos: boolean;
+    allow_online: boolean;
+    online_mode: 'trusted_only' | 'open_request';
+    default_initial_percent: number;
+    max_installments: number;
+    auto_block_high_risk: boolean;
+  };
   name: string;
   tax_id: string | null;
   contact: TenantContactSettings;

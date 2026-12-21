@@ -368,6 +368,7 @@ class TenantSettingsService
         $zelle = $paymentMethods['zelle'] ?? [];
         $binance = $paymentMethods['binance'] ?? [];
         $gateways = $paymentMethods['gateways'] ?? [];
+        $credit = $settings['credit'] ?? [];
 
         $planLevel = (int) ($row->plan_level ?? 1);
         $features = is_string($row->plan_features ?? null)
@@ -385,6 +386,7 @@ class TenantSettingsService
         $allowsBinance    = (bool) ($storePmCaps['binance'] ?? ($planLevel >= 3));
         $allowsPaypal     = (bool) ($storePmCaps['paypal'] ?? ($planLevel >= 3));
         $allowsGateways   = $planLevel >= 2;
+        $allowsCredit     = (bool) ($features['customer_credit']['enabled'] ?? ($planLevel >= 2));
 
         $defaultPlanNames = [
             0 => 'Plan Demo',
@@ -483,6 +485,18 @@ class TenantSettingsService
                         'secret_key' => (string) ($gateways['paypal']['secret_key'] ?? ''),
                     ],
                 ],
+            ],
+            'credit' => [
+                'allowed_by_plan'         => $allowsCredit,
+                'enabled'                 => $allowsCredit ? (bool) ($credit['enabled'] ?? false) : false,
+                'allow_pos'               => $allowsCredit ? (bool) ($credit['allow_pos'] ?? true) : false,
+                'allow_online'            => $allowsCredit ? (bool) ($credit['allow_online'] ?? false) : false,
+                'online_mode'             => in_array(($credit['online_mode'] ?? 'trusted_only'), ['trusted_only', 'open_request'], true)
+                    ? (string) ($credit['online_mode'] ?? 'trusted_only')
+                    : 'trusted_only',
+                'default_initial_percent' => max(0, min(90, (int) ($credit['default_initial_percent'] ?? 30))),
+                'max_installments'        => max(1, min(12, (int) ($credit['max_installments'] ?? 4))),
+                'auto_block_high_risk'    => (bool) ($credit['auto_block_high_risk'] ?? true),
             ],
         ];
     }

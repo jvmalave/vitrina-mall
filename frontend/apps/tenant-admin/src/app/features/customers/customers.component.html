@@ -132,6 +132,21 @@
                 @if (c.id_number) {
                   <div class="font-monospace small text-muted">{{ c.id_number }}</div>
                 }
+                @if (c.community_risk) {
+                  <span
+                    class="badge mt-1"
+                    [ngClass]="{
+                      'bg-success-subtle text-success border border-success-subtle': c.community_risk.risk_level === 'trusted',
+                      'bg-secondary-subtle text-secondary border': c.community_risk.risk_level === 'neutral',
+                      'bg-warning-subtle text-dark border border-warning': c.community_risk.risk_level === 'caution',
+                      'bg-danger text-white': c.community_risk.risk_level === 'high_risk'
+                    }"
+                    [title]="c.community_risk.summary"
+                  >
+                    {{ c.community_risk.risk_level === 'trusted' ? '🟢' : c.community_risk.risk_level === 'caution' ? '🟡' : c.community_risk.risk_level === 'high_risk' ? '🔴' : '⚪' }}
+                    Buró: {{ c.community_risk.label }}
+                  </span>
+                }
               </div>
               <div class="flex-shrink-0 text-end">
                 @if (asNumber(c.current_balance) > 0) {
@@ -261,6 +276,21 @@
                     <span class="fw-bold text-dark">{{ c.full_name }}</span>
                     @if (c.id_number) {
                       <span class="font-monospace small text-muted">({{ c.id_number }})</span>
+                    }
+                    @if (c.community_risk) {
+                      <span
+                        class="badge"
+                        [ngClass]="{
+                          'bg-success-subtle text-success border border-success-subtle': c.community_risk.risk_level === 'trusted',
+                          'bg-secondary-subtle text-secondary border': c.community_risk.risk_level === 'neutral',
+                          'bg-warning-subtle text-dark border border-warning': c.community_risk.risk_level === 'caution',
+                          'bg-danger text-white': c.community_risk.risk_level === 'high_risk'
+                        }"
+                        [title]="c.community_risk.summary"
+                      >
+                        {{ c.community_risk.risk_level === 'trusted' ? '🟢' : c.community_risk.risk_level === 'caution' ? '🟡' : c.community_risk.risk_level === 'high_risk' ? '🔴' : '⚪' }}
+                        {{ c.community_risk.label }}
+                      </span>
                     }
                     @if (c.credit_blocked) {
                       <span class="badge bg-danger text-white" [title]="c.credit_blocked_reason || 'Crédito bloqueado'">

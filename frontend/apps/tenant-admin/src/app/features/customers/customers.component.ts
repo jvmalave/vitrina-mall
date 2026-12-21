@@ -4,6 +4,20 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import Swal from 'sweetalert2';
 
+export interface CommunityRiskSnapshot {
+  risk_level: 'trusted' | 'neutral' | 'caution' | 'high_risk';
+  label: string;
+  color: 'success' | 'secondary' | 'warning' | 'danger';
+  summary: string;
+  metrics?: {
+    completed_credits: number;
+    on_time_payments: number;
+    late_payments: number;
+    active_overdue: number;
+    max_days_overdue: number;
+  };
+}
+
 export interface CustomerRecord {
   id: string;
   full_name: string;
@@ -18,6 +32,7 @@ export interface CustomerRecord {
   overdue_count?: number;
   next_due_date?: string | null;
   is_overdue?: boolean;
+  community_risk?: CommunityRiskSnapshot;
   notes: string | null;
   created_at?: string;
 }
