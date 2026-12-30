@@ -19,6 +19,7 @@ describe('CheckoutComponent (US-E08-01 - Checkout Dual, Conversión BCV y Copy-t
   let component: CheckoutComponent;
   let fixture: ComponentFixture<CheckoutComponent>;
   let checkoutServiceMock: {
+    checkAuthSession: ReturnType<typeof vi.fn>;
     getAvailablePaymentMethods: ReturnType<typeof vi.fn>;
     submitCheckout: ReturnType<typeof vi.fn>;
     isProcessing: ReturnType<typeof vi.fn>;
@@ -55,6 +56,7 @@ describe('CheckoutComponent (US-E08-01 - Checkout Dual, Conversión BCV y Copy-t
 
   beforeEach(async () => {
     checkoutServiceMock = {
+      checkAuthSession: vi.fn(() => of({ authenticated: false, user: null })),
       getAvailablePaymentMethods: vi.fn().mockReturnValue(of(mockSingleResponse)),
       submitCheckout: vi.fn(),
       isProcessing: vi.fn().mockReturnValue(false),

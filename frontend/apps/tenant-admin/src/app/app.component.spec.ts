@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AppComponent } from './app.component';
+import { AuthClientService } from './core/services/auth-client.service';
 
 function buildMockJwt(role: 'owner' | 'manager' | 'staff'): string {
   const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
@@ -17,8 +18,32 @@ function buildMockJwt(role: 'owner' | 'manager' | 'staff'): string {
   return `${header}.${payload}.mock-signature`;
 }
 
+function hydrateMockSession(
+  authService: AuthClientService,
+  role: 'owner' | 'manager' | 'staff',
+  overrides: Partial<{ name: string; email: string; can_operate_pos: boolean }> = {}
+): void {
+  authService.completeSessionFromResponse({
+    access_token: buildMockJwt(role),
+    token_type: 'Bearer',
+    expires_in: 3600,
+    must_change_password: false,
+    user: {
+      id: '01950000-0000-7000-8000-000000000001',
+      name: overrides.name ?? 'Usuario Prueba',
+      email: overrides.email ?? `${role}@calzados.local`,
+      role,
+      is_active: true,
+      can_operate_pos: overrides.can_operate_pos ?? false,
+      must_change_password: false,
+      password_changed_at: null,
+    },
+  });
+}
+
 describe('AppComponent (Identidad Dinámica Multi-Tenant, Sidebar y Shell Móvil PWA RN-E05-01.1)', () => {
   let httpMock: HttpTestingController;
+  let authService: AuthClientService;
 
   beforeEach(async () => {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -35,14 +60,16 @@ describe('AppComponent (Identidad Dinámica Multi-Tenant, Sidebar y Shell Móvil
     }).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthClientService);
   });
 
   afterEach(() => {
+    authService.clearSession();
     httpMock.verify();
   });
 
   it('Gherkin 1 (owner): hidrata tienda, expone navegación gerencial, muestra barra inferior móvil con badge de pedidos y alterna drawer', () => {
-    window.localStorage.setItem('saas_tenant_admin_jwt', buildMockJwt('owner'));
+    hydrateMockSession(authService, 'owner');
 
     const fixture = TestBed.createComponent(AppComponent);
     const app = fixture.componentInstance;
@@ -104,7 +131,7 @@ describe('AppComponent (Identidad Dinámica Multi-Tenant, Sidebar y Shell Móvil
   });
 
   it('Gherkin 2 (staff sin POS - RN-E05-01.1): oculta secciones gerenciales y muestra en barra móvil solo Productos, Inventario, Cuenta y Más', () => {
-    window.localStorage.setItem('saas_tenant_admin_jwt', buildMockJwt('staff'));
+    hydrateMockSession(authService, 'staff', { can_operate_pos: false });
 
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
@@ -139,17 +166,11 @@ describe('AppComponent (Identidad Dinámica Multi-Tenant, Sidebar y Shell Móvil
   });
 
   it('Gherkin 3 (staff con permiso canOperatePos): incluye acceso directo POS en la barra inferior móvil', () => {
-    window.localStorage.setItem(
-      'saas_tenant_admin_user_meta',
-      JSON.stringify({
-        name: 'Cajero Mostrador',
-        email: 'cajero@calzados.local',
-        mustChangePassword: false,
-        passwordChangedAt: null,
-        canOperatePos: true,
-      })
-    );
-    window.localStorage.setItem('saas_tenant_admin_jwt', buildMockJwt('staff'));
+    hydrateMockSession(authService, 'staff', {
+      name: 'Cajero Mostrador',
+      email: 'cajero@calzados.local',
+      can_operate_pos: true,
+    });
 
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
