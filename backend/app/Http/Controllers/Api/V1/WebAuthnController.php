@@ -152,7 +152,7 @@ class WebAuthnController extends Controller
             'role' => $userRole,
         ])->login($user);
 
-        return response()->json([
+        $jsonResponse = response()->json([
             'message' => 'Inicio de sesión biométrico exitoso.',
             'access_token' => $token,
             'token_type' => 'Bearer',
@@ -169,6 +169,21 @@ class WebAuthnController extends Controller
                 'password_changed_at' => $user->password_changed_at?->toIso8601String(),
             ],
         ], Response::HTTP_OK);
+
+        $isSecure = $request->isSecure() || strtolower((string) $request->header('X-Forwarded-Proto')) === 'https';
+        $cookieName = $userRole === 'customer' ? 'vitrina_customer_jwt' : 'vitrina_admin_jwt';
+
+        return $jsonResponse->withCookie(cookie(
+            name: $cookieName,
+            value: $token,
+            minutes: (int) auth()->guard('api')->factory()->getTTL(),
+            path: '/',
+            domain: null,
+            secure: $isSecure,
+            httpOnly: true,
+            raw: false,
+            sameSite: 'Lax',
+        ));
     }
 
     private function resolveRpId(Request $request): string

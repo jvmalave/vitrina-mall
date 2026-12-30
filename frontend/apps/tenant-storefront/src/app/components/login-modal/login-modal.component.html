@@ -1,20 +1,35 @@
 @if (isOpen()) {
-  <!-- Backdrop Translúcido con Desenfoque PWA -->
   <div class="modal-backdrop" (click)="onClose()"></div>
 
-  <!-- Diálogo Modal Centrado -->
   <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-content">
+    <div class="modal-content" style="max-height:92vh; overflow-y:auto;">
       <header class="modal-header">
         <div class="brand-badge">
-          <!-- Isotipo Institucional -->
           <svg viewBox="0 0 24 24" fill="none" class="brand-icon" stroke="currentColor" stroke-width="2">
             <path d="M4 21V9a8 8 0 0 1 16 0v12"></path>
             <path d="M9 21v-6a3 3 0 0 1 6 0v6"></path>
           </svg>
         </div>
-        <h2 id="modal-title" class="modal-title">Iniciar Sesión</h2>
-        <p class="modal-subtitle">Accede a tu cuenta para continuar con tu compra.</p>
+        <h2 id="modal-title" class="modal-title">
+          @if (mode() === 'login') {
+            Iniciar Sesión
+          } @else if (mode() === 'register') {
+            Crear Cuenta
+          } @else {
+            Recuperar Contraseña
+          }
+        </h2>
+        <p class="modal-subtitle">
+          @if (mode() === 'login') {
+            Accede con tu cuenta única de Vitrina Mall.
+          } @else if (mode() === 'register') {
+            Regístrate una sola vez y compra a crédito en todo el ecosistema.
+          } @else if (mode() === 'forgot-request') {
+            Te enviaremos un código PIN de 6 dígitos a tu correo.
+          } @else {
+            Ingresa el PIN recibido y define tu nueva contraseña.
+          }
+        </p>
         <button class="btn-close" (click)="onClose()" aria-label="Cerrar modal">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -24,6 +39,35 @@
       </header>
 
       <div class="modal-body">
+        @if (mode() === 'login' || mode() === 'register') {
+          <div style="display:flex; gap:8px; margin-bottom:16px;">
+            <button
+              type="button"
+              (click)="switchMode('login')"
+              [style.background]="mode() === 'login' ? '#0f172a' : '#f1f5f9'"
+              [style.color]="mode() === 'login' ? '#ffffff' : '#334155'"
+              style="flex:1; padding:8px 12px; border:none; border-radius:8px; font-weight:600; font-size:13px; cursor:pointer;"
+            >
+              Iniciar Sesión
+            </button>
+            <button
+              type="button"
+              (click)="switchMode('register')"
+              [style.background]="mode() === 'register' ? '#0f172a' : '#f1f5f9'"
+              [style.color]="mode() === 'register' ? '#ffffff' : '#334155'"
+              style="flex:1; padding:8px 12px; border:none; border-radius:8px; font-weight:600; font-size:13px; cursor:pointer;"
+            >
+              Crear Cuenta
+            </button>
+          </div>
+        }
+
+        @if (resetNotice()) {
+          <div role="status" style="background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:14px;">
+            {{ resetNotice() }}
+          </div>
+        }
+
         @if (errorMessage()) {
           <div class="alert-error" role="alert">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="alert-icon">
@@ -35,50 +79,266 @@
           </div>
         }
 
-        <form (ngSubmit)="onSubmit()" class="login-form">
-          <div class="form-group">
-            <label for="email" class="form-label">Correo Electrónico</label>
-            <input
-              id="email"
-              type="email"
-              class="form-control"
-              placeholder="comprador@ejemplo.com"
-              [ngModel]="email()"
-              (ngModelChange)="email.set($event)"
-              name="email"
-              required
-              autocomplete="email"
-            />
-          </div>
+        @if (mode() === 'login' || mode() === 'register') {
+          <form (ngSubmit)="onSubmit()" class="login-form">
+            @if (mode() === 'register') {
+              <div class="form-group">
+                <label for="reg-name" class="form-label">Nombre Completo *</label>
+                <input
+                  id="reg-name"
+                  type="text"
+                  class="form-control"
+                  placeholder="Ej. María Pérez"
+                  [ngModel]="name()"
+                  (ngModelChange)="name.set($event)"
+                  name="name"
+                  required
+                  autocomplete="name"
+                />
+              </div>
 
-          <div class="form-group">
-            <label for="password" class="form-label">Contraseña</label>
-            <input
-              id="password"
-              type="password"
-              class="form-control"
-              placeholder="••••••••"
-              [ngModel]="password()"
-              (ngModelChange)="password.set($event)"
-              name="password"
-              required
-              autocomplete="current-password"
-            />
-          </div>
+              <div class="form-group">
+                <label for="reg-id-number" class="form-label">Cédula de Identidad / RIF *</label>
+                <input
+                  id="reg-id-number"
+                  type="text"
+                  class="form-control"
+                  placeholder="Ej. V-18500123"
+                  [ngModel]="idNumber()"
+                  (ngModelChange)="idNumber.set($event)"
+                  name="id_number"
+                  required
+                />
+              </div>
 
-          <button
-            type="submit"
-            class="btn-submit"
-            [disabled]="isLoading()"
-          >
-            @if (isLoading()) {
-              <span class="spinner"></span>
-              <span>Iniciando sesión...</span>
-            } @else {
-              <span>Acceder y Sincronizar Carrito</span>
+              <div class="form-group">
+                <label for="reg-phone" class="form-label">Teléfono / WhatsApp *</label>
+                <input
+                  id="reg-phone"
+                  type="tel"
+                  class="form-control"
+                  placeholder="Ej. +584141234567"
+                  [ngModel]="phone()"
+                  (ngModelChange)="phone.set($event)"
+                  name="phone"
+                  required
+                  autocomplete="tel"
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="reg-address" class="form-label">Dirección (Urb. / Etapa / Apto o Casa)</label>
+                <input
+                  id="reg-address"
+                  type="text"
+                  class="form-control"
+                  placeholder="Ej. El Encantado, Etapa I, Torre B, Apto 4-2"
+                  [ngModel]="address()"
+                  (ngModelChange)="address.set($event)"
+                  name="address"
+                  autocomplete="street-address"
+                />
+              </div>
             }
-          </button>
-        </form>
+
+            <div class="form-group">
+              <label for="email" class="form-label">Correo Electrónico *</label>
+              <input
+                id="email"
+                type="email"
+                class="form-control"
+                placeholder="comprador@ejemplo.com"
+                [ngModel]="email()"
+                (ngModelChange)="email.set($event)"
+                name="email"
+                required
+                autocomplete="email"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="password" class="form-label">Contraseña *</label>
+              <input
+                id="password"
+                type="password"
+                class="form-control"
+                placeholder="Mínimo 8 caracteres"
+                [ngModel]="password()"
+                (ngModelChange)="password.set($event)"
+                name="password"
+                required
+                [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+              />
+            </div>
+
+            @if (mode() === 'login') {
+              <div style="text-align:right; margin-top:-6px; margin-bottom:12px;">
+                <button
+                  type="button"
+                  (click)="switchMode('forgot-request')"
+                  style="background:none; border:none; padding:0; color:#2563eb; font-size:13px; font-weight:500; cursor:pointer; text-decoration:underline;"
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
+              </div>
+            }
+
+            @if (mode() === 'register') {
+              <div class="form-group">
+                <label for="password-confirm" class="form-label">Confirmar Contraseña *</label>
+                <input
+                  id="password-confirm"
+                  type="password"
+                  class="form-control"
+                  placeholder="Repite tu contraseña"
+                  [ngModel]="passwordConfirmation()"
+                  (ngModelChange)="passwordConfirmation.set($event)"
+                  name="password_confirmation"
+                  required
+                  autocomplete="new-password"
+                />
+              </div>
+            }
+
+            <button
+              type="submit"
+              class="btn-submit"
+              [disabled]="isLoading()"
+            >
+              @if (isLoading()) {
+                <span class="spinner"></span>
+                <span>{{ mode() === 'login' ? 'Iniciando sesión...' : 'Creando cuenta...' }}</span>
+              } @else {
+                <span>{{ mode() === 'login' ? 'Acceder y Sincronizar Carrito' : 'Registrarme y Continuar' }}</span>
+              }
+            </button>
+          </form>
+        } @else if (mode() === 'forgot-request') {
+          <form (ngSubmit)="requestForgotPin()" class="login-form">
+            <div class="form-group">
+              <label for="forgot-email" class="form-label">Correo Electrónico *</label>
+              <input
+                id="forgot-email"
+                type="email"
+                class="form-control"
+                placeholder="comprador@ejemplo.com"
+                [ngModel]="email()"
+                (ngModelChange)="email.set($event)"
+                name="forgot_email"
+                required
+                autocomplete="email"
+              />
+            </div>
+
+            <button type="submit" class="btn-submit" [disabled]="isLoading()">
+              @if (isLoading()) {
+                <span class="spinner"></span>
+                <span>Enviando código PIN...</span>
+              } @else {
+                <span>Enviar Código PIN</span>
+              }
+            </button>
+
+            <div style="text-align:center; margin-top:12px;">
+              <button
+                type="button"
+                (click)="switchMode('login')"
+                style="background:none; border:none; color:#475569; font-size:13px; cursor:pointer; text-decoration:underline;"
+              >
+                Volver a Iniciar Sesión
+              </button>
+            </div>
+          </form>
+        } @else if (mode() === 'forgot-reset') {
+          <form (ngSubmit)="submitForgotReset()" class="login-form">
+            <div class="form-group">
+              <label for="reset-email" class="form-label">Correo Electrónico *</label>
+              <input
+                id="reset-email"
+                type="email"
+                class="form-control"
+                [ngModel]="email()"
+                (ngModelChange)="email.set($event)"
+                name="reset_email"
+                required
+                autocomplete="email"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="reset-pin" class="form-label">Código PIN (6 dígitos) *</label>
+              <input
+                id="reset-pin"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                class="form-control"
+                placeholder="000000"
+                [ngModel]="resetPin()"
+                (ngModelChange)="resetPin.set($event)"
+                name="reset_pin"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="reset-new-password" class="form-label">Nueva Contraseña *</label>
+              <input
+                id="reset-new-password"
+                type="password"
+                class="form-control"
+                placeholder="Mínimo 8 caracteres"
+                [ngModel]="newPassword()"
+                (ngModelChange)="newPassword.set($event)"
+                name="reset_new_password"
+                required
+                autocomplete="new-password"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="reset-new-password-confirm" class="form-label">Confirmar Nueva Contraseña *</label>
+              <input
+                id="reset-new-password-confirm"
+                type="password"
+                class="form-control"
+                placeholder="Repite la nueva contraseña"
+                [ngModel]="newPasswordConfirmation()"
+                (ngModelChange)="newPasswordConfirmation.set($event)"
+                name="reset_new_password_confirmation"
+                required
+                autocomplete="new-password"
+              />
+            </div>
+
+            <button type="submit" class="btn-submit" [disabled]="isLoading()">
+              @if (isLoading()) {
+                <span class="spinner"></span>
+                <span>Restableciendo...</span>
+              } @else {
+                <span>Restablecer Contraseña</span>
+              }
+            </button>
+
+            <div style="display:flex; justify-content:space-between; margin-top:12px;">
+              <button
+                type="button"
+                (click)="requestForgotPin()"
+                [disabled]="isLoading()"
+                style="background:none; border:none; color:#2563eb; font-size:13px; cursor:pointer; text-decoration:underline;"
+              >
+                Reenviar PIN
+              </button>
+              <button
+                type="button"
+                (click)="switchMode('login')"
+                style="background:none; border:none; color:#475569; font-size:13px; cursor:pointer; text-decoration:underline;"
+              >
+                Volver a Iniciar Sesión
+              </button>
+            </div>
+          </form>
+        }
       </div>
     </div>
   </div>

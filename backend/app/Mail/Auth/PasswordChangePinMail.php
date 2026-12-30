@@ -34,7 +34,7 @@ final class PasswordChangePinMail extends Mailable
             '<div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; color: #1f2937;">'
             . '<h2 style="color: #111827;">Verificación de Seguridad — %s</h2>'
             . '<p>Hola, <strong>%s</strong>:</p>'
-            . '<p>Recibimos una solicitud para actualizar la contraseña de tu cuenta administrativa. Utiliza el siguiente PIN numérico de 6 dígitos para confirmar la operación:</p>'
+            . '<p>Recibimos una solicitud para actualizar la contraseña de tu cuenta. Utiliza el siguiente PIN numérico de 6 dígitos para confirmar la operación:</p>'
             . '<div style="background: #f3f4f6; border-radius: 8px; padding: 16px; text-align: center; margin: 20px 0;">'
             . '<span style="font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #111827;">%s</span>'
             . '</div>'
