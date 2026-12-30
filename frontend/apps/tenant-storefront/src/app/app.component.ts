@@ -1,3 +1,4 @@
+import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal, effect, OnInit, PLATFORM_ID } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
@@ -33,6 +34,7 @@ export class AppComponent implements OnInit {
   // Signals reactivos para el control de la interfaz PWA
   readonly isCartDrawerOpen = signal<boolean>(false);
   readonly isLoginModalOpen = signal<boolean>(false);
+  private readonly http = inject(HttpClient);
   readonly isAuthenticated = signal<boolean>(false);
   readonly currentUserEmail = signal<string | null>(null);
 
@@ -62,17 +64,42 @@ export class AppComponent implements OnInit {
       error: (err) => console.warn('[Storefront PWA] Fallo al cargar configuración del tenant:', err)
     });
 
-    // 2. Verificar la sesión JWT activa
+    // 2. Verificar la sesión JWT activa y escuchar solicitudes de login desde el checkout
     if (isPlatformBrowser(this.platformId)) {
       this.checkCurrentAuthSession();
+      window.addEventListener('vitrina:open-login', () => this.openLogin());
     }
   }
 
   checkCurrentAuthSession(): void {
-    const token = localStorage.getItem('saas_auth_jwt');
-    if (token) {
-      this.isAuthenticated.set(true);
-    }
+    this.http.get<{
+      authenticated: boolean;
+      user: {
+        id: string;
+        name?: string;
+        email: string;
+        id_number?: string | null;
+        phone?: string | null;
+        address?: string | null;
+        role: string;
+      } | null;
+    }>('/api/v1/auth/me').subscribe({
+      next: (res) => {
+        const authenticated = Boolean(res?.authenticated && res?.user);
+        this.isAuthenticated.set(authenticated);
+        this.currentUserEmail.set(authenticated ? (res.user?.email ?? null) : null);
+        if (isPlatformBrowser(this.platformId)) {
+          localStorage.removeItem('saas_auth_jwt');
+          window.dispatchEvent(new CustomEvent('vitrina:auth-changed', {
+            detail: { authenticated, user: authenticated ? res.user : null }
+          }));
+        }
+      },
+      error: () => {
+        this.isAuthenticated.set(false);
+        this.currentUserEmail.set(null);
+      }
+    });
   }
 
   openCart(): void {
@@ -99,15 +126,32 @@ export class AppComponent implements OnInit {
   handleLoginSuccess(response: LoginResponse): void {
     this.isAuthenticated.set(true);
     this.currentUserEmail.set(response.user.email);
+    if (isPlatformBrowser(this.platformId)) {
+      window.dispatchEvent(new CustomEvent('vitrina:auth-changed', {
+        detail: { authenticated: true, user: response.user }
+      }));
+    }
     this.closeLogin();
   }
 
   handleLogout(): void {
+    this.http.post('/api/v1/auth/customer-logout', {}).subscribe({
+      next: () => this.finishLocalLogout(),
+      error: () => this.finishLocalLogout(),
+    });
+  }
+
+  private finishLocalLogout(): void {
     if (isPlatformBrowser(this.platformId)) {
       localStorage.removeItem('saas_auth_jwt');
     }
     this.isAuthenticated.set(false);
     this.currentUserEmail.set(null);
+    if (isPlatformBrowser(this.platformId)) {
+      window.dispatchEvent(new CustomEvent('vitrina:auth-changed', {
+        detail: { authenticated: false, user: null }
+      }));
+    }
   }
 
   getStoreInitials(): string {

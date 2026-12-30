@@ -42,11 +42,12 @@ class CheckoutOrderRequest extends FormRequest
         $method = $this->input('payment_method');
         $isPagoMovil = $method === 'pago_movil' || (empty($method) && $this->input('payment_tier') === 'single');
         $isManualAlt = in_array($method, ['zelle', 'binance'], true);
+        $isCredit = $method === 'credit';
 
         return [
             // Modalidad y método de pago
             'payment_tier'   => ['required', 'string', Rule::in(['pro', 'single'])],
-            'payment_method' => ['required', 'string', Rule::in(['stripe', 'mercadopago', 'paypal', 'pago_movil', 'cash_usd', 'zelle', 'binance'])],
+            'payment_method' => ['required', 'string', Rule::in(['stripe', 'mercadopago', 'paypal', 'pago_movil', 'cash_usd', 'zelle', 'binance', 'credit'])],
 
             // Datos del comprador
             'customer_name'  => ['required', 'string', 'min:3', 'max:150'],
@@ -93,6 +94,13 @@ class CheckoutOrderRequest extends FormRequest
             'manual_payment.reference'        => [Rule::requiredIf($isManualAlt), 'string', 'min:4', 'max:80'],
             'manual_payment.payer_identifier' => ['nullable', 'string', 'max:120'],
             'manual_payment.receipt_image'    => [Rule::requiredIf($isManualAlt), 'file', 'image', 'mimes:jpeg,png,webp', 'max:5120'],
+
+            // Reglas condicionales para Crédito / Fiado Comunitario
+            'credit_request'                    => [Rule::requiredIf($isCredit), 'nullable', 'array'],
+            'credit_request.id_number'          => [Rule::requiredIf($isCredit), 'string', 'min:5', 'max:25'],
+            'credit_request.initial_percent'    => ['nullable', 'integer', 'min:0', 'max:90'],
+            'credit_request.installments_count' => ['nullable', 'integer', 'min:1', 'max:12'],
+            'credit_request.notes'              => ['nullable', 'string', 'max:300'],
         ];
     }
 

@@ -206,6 +206,12 @@ export class CartClientService {
    * Descarta el token anónimo de localStorage y asume el carrito consolidado de PostgreSQL.
    */
   handlePostLoginCart(consolidatedCart: ConsolidatedCartModel): void {
+    // Evitar sobrescribir un carrito activo si el merge devolvió vacío
+    const currentItems = this.cartSummary()?.items ?? [];
+    const incomingItems = consolidatedCart?.items ?? [];
+    if (incomingItems.length === 0 && currentItems.length > 0) {
+      return;
+    }
     if (isPlatformBrowser(this.platformId)) {
       localStorage.removeItem(this.storageKey);
     }

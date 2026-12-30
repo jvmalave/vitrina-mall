@@ -132,6 +132,20 @@ export class SettingsComponent implements OnInit {
   readonly paypalClientId = signal<string>('');
   readonly paypalSecretKey = signal<string>('');
 
+  // 5. Crédito / Fiado Comunitario (Plan Crecimiento y Consolidado)
+  readonly creditEnabled = signal<boolean>(false);
+  readonly creditAllowPos = signal<boolean>(true);
+  readonly creditAllowOnline = signal<boolean>(false);
+  readonly creditOnlineMode = signal<'trusted_only' | 'open_request'>('trusted_only');
+  readonly creditDefaultInitialPercent = signal<number>(30);
+  readonly creditMaxInstallments = signal<number>(4);
+  readonly creditAutoBlockHighRisk = signal<boolean>(true);
+
+  readonly allowsCredit = computed<boolean>(() => {
+    const f = (this.planInfo().features as any)?.customer_credit;
+    return f ? !!f.enabled : this.planInfo().level >= 2;
+  });
+
   readonly allowsZelle = computed<boolean>(() => {
     const f = this.planInfo().features?.store_payment_methods;
     return f ? !!f.zelle : this.planInfo().level >= 1;
@@ -484,6 +498,17 @@ export class SettingsComponent implements OnInit {
       this.binanceEmail.set(binance.email || '');
     }
 
+    const cr = (data as any).credit;
+    if (cr) {
+      this.creditEnabled.set(this.allowsCredit() ? !!cr.enabled : false);
+      this.creditAllowPos.set(this.allowsCredit() ? (cr.allow_pos ?? true) : false);
+      this.creditAllowOnline.set(this.allowsCredit() ? !!cr.allow_online : false);
+      this.creditOnlineMode.set(cr.online_mode === 'open_request' ? 'open_request' : 'trusted_only');
+      this.creditDefaultInitialPercent.set(Number(cr.default_initial_percent ?? 30));
+      this.creditMaxInstallments.set(Number(cr.max_installments ?? 4));
+      this.creditAutoBlockHighRisk.set(cr.auto_block_high_risk ?? true);
+    }
+
     const gw = data.payment_methods?.gateways;
     if (gw) {
       this.stripeEnabled.set(this.allowsPaymentGateways() ? !!gw.stripe?.enabled : false);
@@ -572,6 +597,15 @@ export class SettingsComponent implements OnInit {
             secret_key: allowsGw ? this.paypalSecretKey().trim() : '',
           },
         },
+      },
+      credit: {
+        enabled: this.allowsCredit() ? this.creditEnabled() : false,
+        allow_pos: this.allowsCredit() ? this.creditAllowPos() : false,
+        allow_online: this.allowsCredit() ? this.creditAllowOnline() : false,
+        online_mode: this.creditOnlineMode(),
+        default_initial_percent: Number(this.creditDefaultInitialPercent()) || 0,
+        max_installments: Math.max(1, Math.min(12, Number(this.creditMaxInstallments()) || 4)),
+        auto_block_high_risk: this.creditAutoBlockHighRisk(),
       },
     };
 

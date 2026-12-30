@@ -189,9 +189,12 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   logout(): void {
-    this.authService.clearSession();
     this.closeMobileDrawer();
-    this.router.navigate(['/login']);
+    this.authService.logout().subscribe({
+      complete: () => {
+        this.router.navigate(['/login']);
+      },
+    });
   }
 
   private restoreSidebarPreference(): void {

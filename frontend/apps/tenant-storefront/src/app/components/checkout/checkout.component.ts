@@ -53,7 +53,14 @@ export class CheckoutComponent implements OnInit {
   // Estado reactivo de métodos de pago
   public readonly paymentTier = signal<PaymentTier>('single');
   public readonly availableMethods = signal<PaymentMethodOption[]>([]);
-  public readonly selectedMethod = signal<PaymentMethod>('pago_movil');
+  readonly creditConfig = signal<{
+    online_mode: 'trusted_only' | 'open_request';
+    default_initial_percent: number;
+    max_installments: number;
+    auto_block_high_risk: boolean;
+  } | null>(null);
+  public readonly isAuthenticated = signal<boolean>(false);
+  readonly selectedMethod = signal<PaymentMethod>('pago_movil');
   public readonly receiptImagePreview = signal<string | null>(null);
   public readonly receiptFileName = signal<string | null>(null);
   public readonly merchantCashUsd = computed(() => this.tenantConfig?.merchantCashUsd() ?? null);
@@ -173,7 +180,76 @@ export class CheckoutComponent implements OnInit {
     return this.convertUsdToVesExact(this.grandTotal(), this.exchangeRateVes());
   });
 
+  openAuthModalForCredit(): void {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('vitrina:open-login'));
+    }
+  }
+
+  private hydrateAuthSession(): void {
+    if (typeof window === 'undefined') return;
+    this.checkoutService.checkAuthSession().subscribe({
+      next: (res) => {
+        const authenticated = Boolean(res?.authenticated && res?.user);
+        this.isAuthenticated.set(authenticated);
+        if (authenticated && res.user && this.checkoutForm) {
+          this.checkoutForm.patchValue({
+            customer_email: res.user.email,
+            ...(res.user.name ? { customer_name: res.user.name } : {}),
+            ...(res.user.phone ? { customer_phone: res.user.phone } : {}),
+            ...(res.user.id_number ? { credit_request: { id_number: res.user.id_number } } : {}),
+          });
+        }
+      },
+      error: () => {
+        this.isAuthenticated.set(false);
+      },
+    });
+  }
+
+  private syncCreditDefaults(): void {
+    const minInitial = Number(this.creditConfig()?.default_initial_percent ?? 0);
+    const initialCtrl = this.checkoutForm?.get('credit_request.initial_percent');
+    if (!initialCtrl) return;
+
+    initialCtrl.setValidators([Validators.required, Validators.min(minInitial), Validators.max(90)]);
+    const currentVal = Number(initialCtrl.value ?? 0);
+    if (!Number.isFinite(currentVal) || currentVal < minInitial) {
+      initialCtrl.setValue(minInitial);
+    }
+    initialCtrl.updateValueAndValidity({ emitEvent: false });
+  }
+
+  public clampCreditInitialPercent(): void {
+    const minInitial = Number(this.creditConfig()?.default_initial_percent ?? 0);
+    const initialCtrl = this.checkoutForm?.get('credit_request.initial_percent');
+    if (!initialCtrl) return;
+
+    const currentVal = Number(initialCtrl.value);
+    if (!Number.isFinite(currentVal) || currentVal < minInitial) {
+      initialCtrl.setValue(minInitial);
+    } else if (currentVal > 90) {
+      initialCtrl.setValue(90);
+    }
+    initialCtrl.updateValueAndValidity({ emitEvent: false });
+  }
+
   ngOnInit(): void {
+    this.hydrateAuthSession();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('vitrina:auth-changed', (ev: Event) => {
+        const detail = (ev as CustomEvent)?.detail;
+        this.isAuthenticated.set(Boolean(detail?.authenticated));
+        if (detail?.authenticated && detail?.user?.email && this.checkoutForm) {
+          this.checkoutForm.patchValue({
+            customer_email: detail.user.email,
+            ...(detail.user.name ? { customer_name: detail.user.name } : {}),
+            ...(detail.user.phone ? { customer_phone: detail.user.phone } : {}),
+            ...(detail.user.id_number ? { credit_request: { id_number: detail.user.id_number } } : {})
+          });
+        }
+      });
+    }
     // Si el carrito está vacío, reorientar al catálogo
     if (this.cartService.totalItems() === 0) {
       setTimeout(() => {
@@ -227,6 +303,12 @@ export class CheckoutComponent implements OnInit {
         reference: ['', [Validators.required, Validators.minLength(4)]],
         payer_identifier: [''],
       }),
+      credit_request: this.fb.group({
+        initial_percent: [0, [Validators.required, Validators.min(0), Validators.max(90)]],
+        id_number: ['', [Validators.required, Validators.minLength(5)]],
+        installments_count: [1, [Validators.required, Validators.min(1), Validators.max(12)]],
+        notes: [''],
+      }),
     });
   }
 
@@ -235,6 +317,8 @@ export class CheckoutComponent implements OnInit {
       next: (res: AvailablePaymentMethodsResponse) => {
         this.paymentTier.set(res.data.payment_tier);
         this.availableMethods.set(res.data.available_methods);
+        this.creditConfig.set(res.data.credit_config ?? null);
+        this.syncCreditDefaults();
         this.selectedMethod.set(res.data.default_method);
 
         const firstAvailable = res.data.available_methods?.[0]?.id ?? 'pago_movil';
@@ -260,19 +344,30 @@ export class CheckoutComponent implements OnInit {
 
   public onSelectMethod(method: PaymentMethod): void {
     this.selectedMethod.set(method);
+    if (method === 'credit') {
+      this.syncCreditDefaults();
+    }
     const pmGroup = this.checkoutForm.get('pago_movil');
     const manualGroup = this.checkoutForm.get('manual_payment');
+    const creditGroup = this.checkoutForm.get('credit_request');
 
     if (method === 'pago_movil') {
       pmGroup?.enable();
       manualGroup?.disable();
+      creditGroup?.disable();
       this.syncPagoMovilAmount();
     } else if (method === 'zelle' || method === 'binance') {
       pmGroup?.disable();
       manualGroup?.enable();
+      creditGroup?.disable();
+    } else if (method === 'credit') {
+      pmGroup?.disable();
+      manualGroup?.disable();
+      creditGroup?.enable();
     } else {
       pmGroup?.disable();
       manualGroup?.disable();
+      creditGroup?.disable();
     }
   }
 
@@ -433,6 +528,19 @@ export class CheckoutComponent implements OnInit {
       }
     }
 
+    if (this.selectedMethod() === 'credit') {
+      const creditGroup = this.checkoutForm.get('credit_request');
+      if (creditGroup?.invalid) {
+        creditGroup.markAllAsTouched();
+        Swal.fire({
+          icon: 'warning',
+          title: 'Datos de crédito incompletos',
+          text: 'Ingresa tu cédula o RIF y selecciona la cantidad de cuotas semanales.',
+        });
+        return;
+      }
+    }
+
     // Datos generales de contacto
     const nameCtrl = this.checkoutForm.get('customer_name');
     const emailCtrl = this.checkoutForm.get('customer_email');
@@ -505,6 +613,19 @@ export class CheckoutComponent implements OnInit {
               receipt_image: this.selectedReceiptFile,
             }
           : null,
+      creditRequest:
+        this.selectedMethod() === 'credit'
+          ? {
+              id_number: String(formValues.credit_request?.id_number || '').trim().toUpperCase(),
+              initial_percent: Number(
+                formValues.credit_request?.initial_percent ??
+                  this.creditConfig()?.default_initial_percent ??
+                  0
+              ),
+              installments_count: Number(formValues.credit_request?.installments_count || 1),
+              notes: String(formValues.credit_request?.notes || '').trim(),
+            }
+          : null,
     };
 
     this.checkoutService.submitCheckout(payload).subscribe({
@@ -516,6 +637,20 @@ export class CheckoutComponent implements OnInit {
             icon: 'success',
             title: '¡Pedido Registrado!',
             text: `Su orden #${res.data.order_number} fue recibida. El comercio validará los fondos bancarios para autorizar el despacho.`,
+            confirmButtonText: 'Volver a la Tienda',
+          }).then(() => {
+            this.router.navigate(['/']);
+          });
+        } else if (this.selectedMethod() === 'credit') {
+          const meta: any = (res as any)?.data?.payment_session?.metadata ?? {};
+          if (meta.status === 'credit_approved_awaiting_down_payment' && meta.credit_public_token) {
+            this.router.navigate(['/credit-approval', meta.credit_public_token]);
+            return;
+          }
+          Swal.fire({
+            icon: 'success',
+            title: '¡Solicitud de Crédito Enviada!',
+            text: `Tu solicitud #${res.data.order_number} fue enviada al comercio para aprobación. Recibirás confirmación por WhatsApp y correo.`,
             confirmButtonText: 'Volver a la Tienda',
           }).then(() => {
             this.router.navigate(['/']);

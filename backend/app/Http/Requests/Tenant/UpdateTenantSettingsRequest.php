@@ -91,6 +91,16 @@ final class UpdateTenantSettingsRequest extends FormRequest
             'payment_methods.gateways.paypal.client_id'         => ['nullable', 'string', 'max:255'],
             'payment_methods.gateways.paypal.secret_key'        => ['nullable', 'string', 'max:255'],
 
+            // Configuración de Crédito / Fiado Comunitario
+            'credit'                         => ['sometimes', 'array'],
+            'credit.enabled'                 => ['sometimes', 'boolean'],
+            'credit.allow_pos'               => ['sometimes', 'boolean'],
+            'credit.allow_online'            => ['sometimes', 'boolean'],
+            'credit.online_mode'             => ['sometimes', 'string', 'in:trusted_only,open_request'],
+            'credit.default_initial_percent' => ['sometimes', 'integer', 'min:0', 'max:90'],
+            'credit.max_installments'        => ['sometimes', 'integer', 'min:1', 'max:12'],
+            'credit.auto_block_high_risk'    => ['sometimes', 'boolean'],
+
             // Logística y Despacho (opcionales para retrocompatibilidad con clientes API existentes)
             'logistics'                             => ['nullable', 'array'],
             'logistics.pickup_enabled'              => ['nullable', 'boolean'],

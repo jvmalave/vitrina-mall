@@ -237,8 +237,134 @@ class CreditNotificationService
                     $mail->to((string) $customer->email, (string) $customer->full_name)
                         ->subject($subject);
                 });
+
+                try {
+                    $this->notificationLogger->log(
+                        orderId: $orderId,
+                        channel: 'email_' . strtolower($contextTag),
+                        recipient: (string) $customer->email,
+                        externalMessageId: null,
+                        status: 'sent'
+                    );
+                } catch (Throwable) {
+                }
             } catch (Throwable $e) {
+                try {
+                    $this->notificationLogger->log(
+                        orderId: $orderId,
+                        channel: 'email_' . strtolower($contextTag),
+                        recipient: (string) $customer->email,
+                        externalMessageId: null,
+                        status: 'failed',
+                        errorMessage: $e->getMessage()
+                    );
+                } catch (Throwable) {
+                }
                 Log::warning("Fallo notificación Email ({$contextTag}) para cliente {$customer->id}: " . $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * Notifica al cliente por WhatsApp y Correo cuando su solicitud online fue aprobada,
+     * incluyendo el enlace público para aceptar condiciones y reportar la inicial electrónica.
+     */
+    public function notifyCreditApplicationApproved(\App\Models\Order $order, string $approvalUrl, int $validityHours, ?string $tenantUuid = null): void
+    {
+        $storeName = $this->resolveStoreName($tenantUuid);
+        $downFmt = number_format((float) ($order->credit_down_payment_amount ?? 0), 2);
+        $finFmt = number_format((float) ($order->credit_financed_amount ?? 0), 2);
+        $cuotas = max(1, (int) ($order->credit_installments_count ?? 1));
+
+        $waMessage = "✅ *¡Crédito Aprobado en {$storeName}!*
+
+"
+            . "Hola {$order->customer_name}, tu solicitud *#{$order->order_number}* fue aprobada.
+"
+            . "💵 *Inicial a pagar:* \${$downFmt} USD
+"
+            . "🧾 *Saldo financiado:* \${$finFmt} USD en {$cuotas} cuota(s) semanal(es)
+"
+            . "⏱️ *Vigencia:* {$validityHours} horas
+
+"
+            . "Acepta las condiciones y reporta tu inicial electrónica aquí:
+{$approvalUrl}";
+
+        if (! empty($order->customer_phone)) {
+            try {
+                $driver = $this->whatsAppFactory->make();
+                $res = $driver->sendTextMessage((string) $order->customer_phone, $waMessage);
+                try {
+                    $this->notificationLogger->log(
+                        orderId: (string) $order->id,
+                        channel: 'whatsapp_credit_approved',
+                        recipient: $res->recipientE164,
+                        externalMessageId: $res->externalMessageId,
+                        status: 'sent'
+                    );
+                } catch (Throwable) {
+                }
+            } catch (Throwable $e) {
+                Log::warning('Error enviando WhatsApp de crédito aprobado: ' . $e->getMessage());
+            }
+        }
+
+        if (! empty($order->customer_email)) {
+            try {
+                Mail::raw($waMessage, function ($mail) use ($order, $storeName) {
+                    $mail->to((string) $order->customer_email)
+                        ->subject("✅ Crédito Aprobado #{$order->order_number} - {$storeName}");
+                });
+                try {
+                    $this->notificationLogger->log(
+                        orderId: (string) $order->id,
+                        channel: 'email_credit_approved',
+                        recipient: (string) $order->customer_email,
+                        externalMessageId: null,
+                        status: 'sent'
+                    );
+                } catch (Throwable) {
+                }
+            } catch (Throwable $e) {
+                Log::warning('Error enviando Correo de crédito aprobado: ' . $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * Notifica al cliente por WhatsApp y Correo cuando su solicitud online fue rechazada.
+     */
+    public function notifyCreditApplicationRejected(\App\Models\Order $order, string $reason, ?string $tenantUuid = null): void
+    {
+        $storeName = $this->resolveStoreName($tenantUuid);
+        $msg = "ℹ️ *Actualización de solicitud #{$order->order_number} - {$storeName}*
+
+"
+            . "Hola {$order->customer_name}, en esta oportunidad tu solicitud de crédito no pudo ser aprobada.
+"
+            . "📝 *Motivo:* {$reason}
+
+"
+            . "Puedes completar tu compra por nuestros métodos de pago habituales.";
+
+        if (! empty($order->customer_phone)) {
+            try {
+                $driver = $this->whatsAppFactory->make();
+                $driver->sendTextMessage((string) $order->customer_phone, $msg);
+            } catch (Throwable $e) {
+                Log::warning('Error enviando WhatsApp de crédito rechazado: ' . $e->getMessage());
+            }
+        }
+
+        if (! empty($order->customer_email)) {
+            try {
+                Mail::raw($msg, function ($mail) use ($order, $storeName) {
+                    $mail->to((string) $order->customer_email)
+                        ->subject("Actualización de solicitud de crédito #{$order->order_number} - {$storeName}");
+                });
+            } catch (Throwable $e) {
+                Log::warning('Error enviando Correo de crédito rechazado: ' . $e->getMessage());
             }
         }
     }

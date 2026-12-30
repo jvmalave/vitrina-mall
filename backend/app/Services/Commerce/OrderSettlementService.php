@@ -67,16 +67,22 @@ class OrderSettlementService
     {
         $query = Order::query()
             ->with(['items', 'receipt'])
+            ->whereNotIn('status', ['credit_requested', 'credit_approved_awaiting_down_payment', 'credit_rejected', 'credit_expired'])
             ->orderByDesc('created_at');
 
         if ($status !== '') {
-            $query->where('status', strtolower($status));
+            $normalizedStatus = strtolower($status);
+            if ($normalizedStatus === 'pending') {
+                $query->whereIn('status', ['pending', 'down_payment_pending_verification']);
+            } else {
+                $query->where('status', $normalizedStatus);
+            }
         }
 
         $paginator = $query->paginate($perPage);
 
         $paginator->getCollection()->transform(function (Order $order) {
-            if ($order->payment_method === 'pago_movil') {
+            if ($order->payment_method === 'pago_movil' || $order->status === 'down_payment_pending_verification' || $order->receipt !== null) {
                 /** @var PaymentReceipt|null $receipt */
                 $receipt = $order->receipt;
 
@@ -102,6 +108,21 @@ class OrderSettlementService
                 ]);
             } else {
                 $order->setAttribute('pago_movil', null);
+            }
+
+            if ($order->payment_method === 'credit') {
+                $receipt = $order->receipt;
+                $billing = is_array($order->billing_address) ? $order->billing_address : (json_decode((string) $order->billing_address, true) ?? []);
+                $meta = is_array($billing['credit_request'] ?? null) ? $billing['credit_request'] : [];
+                $order->setAttribute('credit_request', [
+                    'id_number'          => (string) ($meta['id_number'] ?? $receipt?->id_number ?? ''),
+                    'installments_count' => (int) ($meta['installments_count'] ?? 1),
+                    'initial_percent'    => (int) ($meta['initial_percent'] ?? 0),
+                    'customer_notes'     => (string) ($meta['customer_notes'] ?? ''),
+                    'community_risk'     => $meta['community_risk'] ?? null,
+                ]);
+            } else {
+                $order->setAttribute('credit_request', null);
             }
 
             return $order;
@@ -134,7 +155,7 @@ class OrderSettlementService
         $metaPm = $meta['pago_movil'] ?? $meta;
 
         $pagoMovilData = null;
-        if ($order->payment_method === 'pago_movil') {
+        if ($order->payment_method === 'pago_movil' || $order->receipt !== null) {
             $pagoMovilData = [
                 'bank_code'    => $receipt?->bank_code ?? $metaPm['bank_code'] ?? '0102',
                 'id_number'    => $receipt?->id_number ?? $metaPm['id_number'] ?? 'V-5552346',
@@ -183,6 +204,7 @@ class OrderSettlementService
             'pos_binance'    => 'Binance Pay',
             'pos_mixed'      => 'Pago Mixto',
             'pos_credit'     => 'Crédito / Fiado',
+            'credit'         => 'Crédito / Fiado',
             'pago_movil'     => 'Pago Móvil',
             'stripe'         => 'Stripe',
         ];
@@ -221,8 +243,30 @@ class OrderSettlementService
             ];
         }
 
+        if (empty($paymentBreakdown) && $order->payment_method === 'credit') {
+            $receipt = $order->receipt;
+            $downAmt = (float) ($order->credit_down_payment_amount ?? $receipt?->amount ?? 0);
+            if ($downAmt > 0) {
+                $reqMeta = is_array($billing['credit_request'] ?? null) ? $billing['credit_request'] : [];
+                $dpMethod = (string) ($reqMeta['down_payment_method'] ?? 'pago_movil');
+                $dpLabels = ['pago_movil' => 'Pago Móvil', 'zelle' => 'Zelle', 'binance' => 'Binance Pay'];
+                $baseLabel = $dpLabels[$dpMethod] ?? 'Pago Móvil';
+                $bankLabel = ($receipt?->bank_code && strtoupper($receipt->bank_code) !== strtoupper($dpMethod))
+                    ? "{$baseLabel} ({$receipt->bank_code})"
+                    : $baseLabel;
+                $paymentBreakdown[] = [
+                    'method'     => 'pago_movil',
+                    'label'      => $bankLabel,
+                    'amount_usd' => round($downAmt, 2),
+                    'amount_ves' => 0.0,
+                    'reference'  => $receipt?->reference ?? null,
+                    'is_initial' => true,
+                ];
+            }
+        }
+
         $creditPlan = null;
-        if ($order->payment_method === 'pos_credit') {
+        if (in_array($order->payment_method, ['pos_credit', 'credit'], true)) {
             $creditMeta = is_array($posDetails['credit'] ?? null) ? $posDetails['credit'] : [];
             $ledgerEntries = \App\Models\CustomerLedgerEntry::where('order_id', $order->id)
                 ->orderBy('due_date')
@@ -240,13 +284,29 @@ class OrderSettlementService
                 ];
             })->toArray();
 
+            if (empty($installments) && $order->payment_method === 'credit') {
+                $cnt = max(1, (int) ($order->credit_installments_count ?? 1));
+                $fin = (float) ($order->credit_financed_amount ?? $order->grand_total);
+                $perCuota = round($fin / $cnt, 2);
+                for ($i = 1; $i <= $cnt; $i++) {
+                    $days = $i * 7;
+                    $installments[] = [
+                        'number'   => $i,
+                        'amount'   => $perCuota,
+                        'due_date' => now('America/Caracas')->addDays($days)->toDateString(),
+                        'status'   => 'pending',
+                        'notes'    => 'Cuota proyectada',
+                    ];
+                }
+            }
+
             $financedTotal = isset($creditMeta['financed_amount_usd'])
                 ? (float) $creditMeta['financed_amount_usd']
-                : round((float) $charges->sum('amount'), 2);
+                : ($order->credit_financed_amount !== null ? (float) $order->credit_financed_amount : round((float) $charges->sum('amount'), 2));
             $initialUsd = isset($creditMeta['initial_payment_usd'])
                 ? (float) $creditMeta['initial_payment_usd']
-                : max(0.0, round((float) $order->grand_total - $financedTotal, 2));
-            $initMethodKey = (string) ($creditMeta['initial_payment_method'] ?? 'pos_cash_usd');
+                : ($order->credit_down_payment_amount !== null ? (float) $order->credit_down_payment_amount : max(0.0, round((float) $order->grand_total - $financedTotal, 2)));
+            $initMethodKey = (string) ($creditMeta['initial_payment_method'] ?? ($order->payment_method === 'credit' ? 'pago_movil' : 'pos_cash_usd'));
 
             $creditPlan = [
                 'initial_payment_usd'          => round($initialUsd, 2),
@@ -369,7 +429,7 @@ class OrderSettlementService
                     ];
                 }
 
-                if (strtolower((string) $order->status) === 'paid') {
+                if (in_array(strtolower((string) $order->status), ['paid', 'credit_pending'], true)) {
                     return [
                         'success'     => true,
                         'status_code' => 200,
@@ -527,10 +587,18 @@ class OrderSettlementService
      */
     private function executeSettlementAtomic(Order $order, string $realTenantUuid, string $actorId): array
     {
-        // 1. Transición de estado de la orden a 'paid'
-        $order->status = 'paid';
-        $order->paid_at = Carbon::now('UTC');
-        $order->save();
+        $isCreditDownPayment = $order->status === 'down_payment_pending_verification'
+            || ($order->payment_method === 'credit' && (float) ($order->credit_financed_amount ?? 0) > 0);
+
+        // 1. Transición de estado: 'credit_pending' si hay saldo financiado, 'paid' si es contado
+        if ($isCreditDownPayment) {
+            $order->status = 'credit_pending';
+            $order->save();
+        } else {
+            $order->status = 'paid';
+            $order->paid_at = Carbon::now('UTC');
+            $order->save();
+        }
 
         // 2. Actualizar estado del comprobante de Pago Móvil asociado (si existe)
         PaymentReceipt::where('order_id', $order->id)->update([
@@ -576,6 +644,22 @@ class OrderSettlementService
             }
         }
 
+        if ($isCreditDownPayment) {
+            $billing = is_array($order->billing_address) ? $order->billing_address : [];
+            $meta = is_array($billing['credit_request'] ?? null) ? $billing['credit_request'] : [];
+            $idNumber = (string) ($meta['id_number'] ?? $order->receipt?->id_number ?? '');
+            $financedAmount = (float) ($order->credit_financed_amount ?? $order->grand_total);
+            $installments = max(1, (int) ($order->credit_installments_count ?? $meta['installments_count'] ?? 1));
+
+            app(\App\Services\Commerce\CreditApplicationService::class)->activateCreditLedger(
+                $order,
+                $idNumber,
+                $financedAmount,
+                $installments,
+                $actorId
+            );
+        }
+
         $orderIdString = (string) $order->id;
 
         Log::info('Orden liquidada exitosamente con deducción atómica de inventario (US-E08-02).', [
@@ -586,14 +670,16 @@ class OrderSettlementService
         ]);
 
         // 5. Emitir evento de notificaciones multicanal (WhatsApp + PDF) SOLO tras COMMIT exitoso
-        DB::afterCommit(static function () use ($orderIdString, $realTenantUuid): void {
-            event(new OrderPaidEvent($orderIdString, $realTenantUuid));
-        });
+        if (! $isCreditDownPayment) {
+            DB::afterCommit(static function () use ($orderIdString, $realTenantUuid): void {
+                event(new OrderPaidEvent($orderIdString, $realTenantUuid));
+            });
+        }
 
         return [
             'success'     => true,
             'status_code' => 200,
-            'status'      => 'paid',
+            'status'      => $order->status,
             'order_id'    => $order->id,
         ];
     }

@@ -1,0 +1,496 @@
+<div class="approval-wrapper container py-4">
+  @if (isLoading()) {
+    <div class="approval-card p-5 text-center text-muted">
+      <div class="spinner-border text-success mb-3" role="status" aria-hidden="true"></div>
+      <div class="fw-semibold">Cargando condiciones de tu crédito...</div>
+    </div>
+  } @else if (errorMessage()) {
+    <div class="approval-card p-4 text-center">
+      <div class="status-icon-circle status-icon-danger mx-auto mb-3">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="28" height="28">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </div>
+      <h5 class="fw-bold text-danger mb-2">No se pudo cargar la solicitud</h5>
+      <p class="text-muted small mb-3">{{ errorMessage() }}</p>
+      <a routerLink="/" class="btn btn-dark btn-sm px-4 rounded-3">Volver a la Tienda</a>
+    </div>
+  } @else {
+    @if (app(); as data) {
+    <div class="approval-card overflow-hidden">
+      <!-- Cabecera fresca con Check Verde -->
+      <header
+        class="approval-header"
+        [class.header-expired]="data.status === 'credit_expired' || data.status === 'credit_rejected'"
+      >
+        <div class="header-main">
+          <div
+            class="status-icon-circle"
+            [class.status-icon-success]="data.status !== 'credit_expired' && data.status !== 'credit_rejected'"
+            [class.status-icon-danger]="data.status === 'credit_expired' || data.status === 'credit_rejected'"
+          >
+            @if (data.status === 'credit_expired' || data.status === 'credit_rejected') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="28" height="28">
+                <circle cx="12" cy="12" r="9"></circle>
+                <polyline points="12 7 12 12 15 14"></polyline>
+              </svg>
+            } @else {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" width="28" height="28">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            }
+          </div>
+
+          <div>
+            <div class="header-kicker">
+              <span class="badge-pill">Crédito Comunitario Aprobado</span>
+              <span class="order-code">#{{ data.order_number }}</span>
+            </div>
+            <h4 class="header-title mb-1">¡Hola, {{ data.customer_name }}!</h4>
+            <p class="header-subtitle mb-0">
+              @if (data.status === 'credit_approved_awaiting_down_payment') {
+                Tu solicitud fue aprobada. Acepta las condiciones y reporta tu inicial por medios electrónicos para activar el despacho.
+              } @else if (data.status === 'down_payment_pending_verification') {
+                Comprobante de inicial recibido. El comercio está verificando tu pago para activar tu crédito y despachar el pedido.
+              } @else if (data.status === 'credit_pending' || data.status === 'credit_active') {
+                Tu crédito está activo y tu pedido se encuentra en proceso de despacho.
+              } @else if (data.status === 'credit_expired') {
+                El plazo de aprobación expiró. Puedes realizar una nueva solicitud desde el catálogo de la tienda.
+              } @else {
+                Estado actual de tu solicitud: {{ data.status }}
+              }
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <div class="p-4">
+        <!-- Resumen financiero (2 decimales) -->
+        <div class="row g-2 mb-4 text-center">
+          <div class="col-4">
+            <div class="summary-metric">
+              <div class="metric-label">Total Pedido</div>
+              <div class="metric-value">${{ grandTotalUsd() | number:'1.2-2' }}</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="summary-metric metric-highlight">
+              <div class="metric-label">Inicial a Pagar</div>
+              <div class="metric-value">${{ downPaymentUsd() | number:'1.2-2' }}</div>
+              @if (downPaymentVes() > 0) {
+                <div class="metric-sub">Bs. {{ downPaymentVes() | number:'1.2-2' }}</div>
+              }
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="summary-metric">
+              <div class="metric-label">Saldo Financiado</div>
+              <div class="metric-value">${{ financedUsd() | number:'1.2-2' }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cronograma relativo -->
+        <h6 class="section-heading">Plan de Cuotas (Fechas oficiales al verificar inicial)</h6>
+        <ul class="list-group list-group-flush border rounded-3 mb-4 small">
+          @for (c of data.relative_schedule; track c.number) {
+            <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+              <span><strong>Cuota {{ c.number }}</strong> · {{ c.relative_label }}</span>
+              <span class="fw-bold text-dark">${{ toNumber(c.amount_usd) | number:'1.2-2' }}</span>
+            </li>
+          }
+        </ul>
+
+        @if (data.status === 'credit_approved_awaiting_down_payment' && !submittedSuccess()) {
+          @if (data.credit_approval_expires_at) {
+            <div class="alert alert-warning py-2 px-3 small mb-3 rounded-3">
+              ⏱️ Vigencia de esta aprobación hasta:
+              <strong>{{ data.credit_approval_expires_at | date:'dd/MM/yyyy hh:mm a' }}</strong>
+            </div>
+          }
+
+          <!-- Aceptación de condiciones -->
+          <div class="terms-box mb-4">
+            <div class="form-check mb-0">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="acceptTermsChk"
+                [ngModel]="termsAccepted()"
+                (ngModelChange)="termsAccepted.set($event)"
+              />
+              <label class="form-check-label small fw-semibold text-dark" for="acceptTermsChk">
+                Acepto las condiciones del crédito comunitario, el monto de la inicial (${{ downPaymentUsd() | number:'1.2-2' }} USD) y el cronograma de {{ data.credit_installments_count }} cuota(s) semanal(es).
+              </label>
+            </div>
+          </div>
+
+          <!-- Selector de Medios Electrónicos (formato botones del Checkout, sin efectivo ni crédito) -->
+          <h6 class="section-heading">Reportar Pago de Inicial (Medios Electrónicos)</h6>
+          <div class="method-selector mb-3">
+            @for (m of electronicMethods(); track m.id) {
+              <button
+                type="button"
+                class="method-pill"
+                [class.active]="selectedMethod() === m.id"
+                (click)="onSelectMethod(m.id)"
+              >
+                @if (m.id === 'pago_movil') {
+                  📱 Pago Móvil (Bs.)
+                } @else if (m.id === 'zelle') {
+                  🏦 Zelle (USD)
+                } @else {
+                  🪙 Binance Pay (USDT)
+                }
+              </button>
+            }
+          </div>
+
+          <!-- BLOQUE PAGO MÓVIL -->
+          @if (selectedMethod() === 'pago_movil') {
+            <div class="merchant-bank-card mb-3">
+              <div class="merchant-bank-header">
+                <div>
+                  <div class="merchant-bank-title">🏦 Datos para Realizar el Pago Móvil</div>
+                  <div class="merchant-bank-subtitle">
+                    Transfiera el monto exacto de la inicial en Bolívares a la cuenta receptora del comercio:
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="btn-copy-all"
+                  (click)="copyAllMerchantBankData()"
+                >
+                  {{ copiedField() === 'all' ? '✓ Datos Copiados' : '📋 Copiar Todos los Datos' }}
+                </button>
+              </div>
+
+              <div class="merchant-bank-grid">
+                <div class="bank-data-item">
+                  <span class="bank-label">Banco Receptor</span>
+                  <div class="bank-value-row">
+                    <strong class="bank-value">{{ merchantPagoMovil().bank_code }} - {{ merchantPagoMovil().bank_name }}</strong>
+                    <button
+                      type="button"
+                      class="btn-copy-inline"
+                      (click)="copyToClipboard(merchantPagoMovil().bank_code, 'bank')"
+                    >
+                      {{ copiedField() === 'bank' ? '✓' : 'Copiar' }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="bank-data-item">
+                  <span class="bank-label">Teléfono Afiliado</span>
+                  <div class="bank-value-row">
+                    <strong class="bank-value font-monospace">{{ merchantPagoMovil().phone_number }}</strong>
+                    <button
+                      type="button"
+                      class="btn-copy-inline"
+                      (click)="copyToClipboard(merchantPagoMovil().phone_number, 'phone')"
+                    >
+                      {{ copiedField() === 'phone' ? '✓' : 'Copiar' }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="bank-data-item">
+                  <span class="bank-label">RIF / Cédula del Comercio</span>
+                  <div class="bank-value-row">
+                    <strong class="bank-value font-monospace">{{ merchantPagoMovil().id_number }}</strong>
+                    <button
+                      type="button"
+                      class="btn-copy-inline"
+                      (click)="copyToClipboard(merchantPagoMovil().id_number, 'id')"
+                    >
+                      {{ copiedField() === 'id' ? '✓' : 'Copiar' }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="bank-data-item highlight-ves">
+                  <span class="bank-label">Monto Exacto de Inicial (Bs.)</span>
+                  <div class="bank-value-row">
+                    <strong class="bank-value font-monospace ves-amount">Bs. {{ downPaymentVes() | number:'1.2-2' }}</strong>
+                    <button
+                      type="button"
+                      class="btn-copy-inline"
+                      (click)="copyToClipboard(downPaymentVes().toFixed(2), 'amount')"
+                    >
+                      {{ copiedField() === 'amount' ? '✓' : 'Copiar' }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="bcv-rate-footnote">
+                <span>🏛️ Tasa Oficial BCV aplicada: <strong>Bs. {{ exchangeRateVes() }} / USD</strong></span>
+                @if (exchangeRateValueDate()) {
+                  <span> · Fecha Valor: <strong>{{ exchangeRateValueDate() }}</strong></span>
+                }
+              </div>
+            </div>
+
+            <div class="pago-movil-box mb-3">
+              <div class="box-header">Detalle del Pago Móvil Realizado por Usted</div>
+
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold" for="pmBankCode">Su Banco Emisor *</label>
+                  <select
+                    id="pmBankCode"
+                    class="form-select form-select-sm"
+                    [ngModel]="bankCode()"
+                    (ngModelChange)="bankCode.set($event)"
+                  >
+                    @for (bank of bankOptions; track bank.code) {
+                      <option [value]="bank.code">{{ bank.name }}</option>
+                    }
+                  </select>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold" for="pmIdNumber">Cédula o RIF del Titular Pagador *</label>
+                  <input
+                    id="pmIdNumber"
+                    type="text"
+                    class="form-control form-control-sm"
+                    placeholder="V-12345678"
+                    [ngModel]="idNumber()"
+                    (ngModelChange)="idNumber.set($event)"
+                  />
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold" for="pmPhone">Teléfono Pagador *</label>
+                  <input
+                    id="pmPhone"
+                    type="tel"
+                    class="form-control form-control-sm"
+                    placeholder="04141234567"
+                    [ngModel]="phoneNumber()"
+                    (ngModelChange)="phoneNumber.set($event)"
+                  />
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold" for="pmReference">Número de Referencia Bancaria *</label>
+                  <input
+                    id="pmReference"
+                    type="text"
+                    class="form-control form-control-sm"
+                    placeholder="Últimos 4 a 6 dígitos"
+                    [ngModel]="reference()"
+                    (ngModelChange)="reference.set($event)"
+                  />
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold" for="pmAmount">Monto Transferido en Bolívares (Bs.) *</label>
+                  <input
+                    id="pmAmount"
+                    type="number"
+                    step="0.01"
+                    class="form-control form-control-sm"
+                    [ngModel]="paidAmount()"
+                    (ngModelChange)="onPaidAmountChange($event)"
+                  />
+                  <div class="form-text small">
+                    Equivalente exacto a <strong>Bs. {{ downPaymentVes() | number:'1.2-2' }}</strong> (${{ downPaymentUsd() | number:'1.2-2' }} USD a tasa BCV).
+                  </div>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold" for="pmDate">Fecha de Pago *</label>
+                  <input
+                    id="pmDate"
+                    type="date"
+                    class="form-control form-control-sm"
+                    [ngModel]="paymentDate()"
+                    (ngModelChange)="paymentDate.set($event)"
+                  />
+                </div>
+
+                <div class="col-12">
+                  <label class="form-label small fw-semibold" for="pmReceiptFile">Capture de Pantalla (Comprobante) *</label>
+                  <label for="pmReceiptFile" class="file-upload-zone">
+                    <span class="file-upload-btn">📎 Seleccionar comprobante</span>
+                    <span class="file-upload-name">{{ receiptFileName() || 'Ningún archivo seleccionado' }}</span>
+                    <input
+                      id="pmReceiptFile"
+                      type="file"
+                      class="visually-hidden-file"
+                      accept="image/png, image/jpeg, image/webp"
+                      (change)="onFileSelected($event)"
+                    />
+                  </label>
+                  <div class="form-text small">Formatos admitidos: JPG, PNG, WebP (máx. 5 MB).</div>
+                </div>
+              </div>
+
+              @if (receiptImagePreview()) {
+                <div class="receipt-preview-container mt-3">
+                  <p class="small text-muted mb-2">Vista previa del comprobante adjunto:</p>
+                  <img [src]="receiptImagePreview()" alt="Comprobante bancario" />
+                </div>
+              }
+            </div>
+          }
+
+          <!-- BLOQUE ZELLE / BINANCE -->
+          @if (selectedMethod() === 'zelle' || selectedMethod() === 'binance') {
+            <div class="manual-alt-box mb-3">
+              <div class="box-header">
+                {{ selectedMethod() === 'zelle' ? '🏦 Datos para Transferencia Zelle' : '🪙 Datos para Binance Pay (USDT)' }}
+              </div>
+
+              @if (selectedMethod() === 'zelle') {
+                <div class="manual-alt-meta mb-3">
+                  @if (merchantZelle()?.email) {
+                    <div class="meta-row">
+                      <span><strong>Correo Zelle:</strong> {{ merchantZelle()?.email }}</span>
+                      <button
+                        type="button"
+                        class="btn-copy-inline"
+                        (click)="copyToClipboard(merchantZelle()?.email || '', 'zelle_email')"
+                      >
+                        {{ copiedField() === 'zelle_email' ? '✓' : 'Copiar' }}
+                      </button>
+                    </div>
+                  }
+                  @if (merchantZelle()?.holder_name) {
+                    <div class="meta-row">
+                      <span><strong>Titular:</strong> {{ merchantZelle()?.holder_name }}</span>
+                    </div>
+                  }
+                  <div class="meta-row">
+                    <span><strong>Monto exacto de inicial:</strong> ${{ downPaymentUsd() | number:'1.2-2' }} USD</span>
+                    <button
+                      type="button"
+                      class="btn-copy-inline"
+                      (click)="copyToClipboard(downPaymentUsd().toFixed(2), 'usd_amount')"
+                    >
+                      {{ copiedField() === 'usd_amount' ? '✓' : 'Copiar' }}
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <div class="manual-alt-meta mb-3">
+                  @if (merchantBinance()?.pay_id) {
+                    <div class="meta-row">
+                      <span><strong>Binance Pay ID:</strong> {{ merchantBinance()?.pay_id }}</span>
+                      <button
+                        type="button"
+                        class="btn-copy-inline"
+                        (click)="copyToClipboard(merchantBinance()?.pay_id || '', 'binance_id')"
+                      >
+                        {{ copiedField() === 'binance_id' ? '✓' : 'Copiar' }}
+                      </button>
+                    </div>
+                  }
+                  @if (merchantBinance()?.email) {
+                    <div class="meta-row">
+                      <span><strong>Correo Binance:</strong> {{ merchantBinance()?.email }}</span>
+                      <button
+                        type="button"
+                        class="btn-copy-inline"
+                        (click)="copyToClipboard(merchantBinance()?.email || '', 'binance_email')"
+                      >
+                        {{ copiedField() === 'binance_email' ? '✓' : 'Copiar' }}
+                      </button>
+                    </div>
+                  }
+                  <div class="meta-row">
+                    <span><strong>Monto exacto de inicial:</strong> ${{ downPaymentUsd() | number:'1.2-2' }} USDT</span>
+                    <button
+                      type="button"
+                      class="btn-copy-inline"
+                      (click)="copyToClipboard(downPaymentUsd().toFixed(2), 'usd_amount')"
+                    >
+                      {{ copiedField() === 'usd_amount' ? '✓' : 'Copiar' }}
+                    </button>
+                  </div>
+                </div>
+              }
+
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold" for="manualReference">Número de Referencia / Confirmación *</label>
+                  <input
+                    id="manualReference"
+                    type="text"
+                    class="form-control form-control-sm"
+                    placeholder="Ej: 98472615"
+                    [ngModel]="reference()"
+                    (ngModelChange)="reference.set($event)"
+                  />
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold" for="manualPayer">Correo o Titular que Transfiere</label>
+                  <input
+                    id="manualPayer"
+                    type="text"
+                    class="form-control form-control-sm"
+                    placeholder="Ej: maria.lobo@email.com"
+                    [ngModel]="payerIdentifier()"
+                    (ngModelChange)="payerIdentifier.set($event)"
+                  />
+                </div>
+
+                <div class="col-12">
+                  <label class="form-label small fw-semibold" for="manualReceiptFile">Comprobante de Pago *</label>
+                  <label for="manualReceiptFile" class="file-upload-zone">
+                    <span class="file-upload-btn">📎 Seleccionar comprobante</span>
+                    <span class="file-upload-name">{{ receiptFileName() || 'Ningún archivo seleccionado' }}</span>
+                    <input
+                      id="manualReceiptFile"
+                      type="file"
+                      class="visually-hidden-file"
+                      accept="image/png, image/jpeg, image/webp"
+                      (change)="onFileSelected($event)"
+                    />
+                  </label>
+                  <div class="form-text small">Formatos admitidos: JPG, PNG, WebP (máx. 5 MB).</div>
+                </div>
+              </div>
+
+              @if (receiptImagePreview()) {
+                <div class="receipt-preview-container mt-3">
+                  <p class="small text-muted mb-2">Vista previa del comprobante adjunto:</p>
+                  <img [src]="receiptImagePreview()" alt="Comprobante bancario" />
+                </div>
+              }
+            </div>
+          }
+
+          <button
+            type="button"
+            class="btn btn-success w-100 py-2 fw-semibold rounded-3 d-flex align-items-center justify-content-center gap-2"
+            [disabled]="isSubmitting()"
+            (click)="submitDownPayment()"
+          >
+            @if (isSubmitting()) {
+              <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+              <span>Enviando comprobante...</span>
+            } @else {
+              <span>✓ Aceptar Condiciones y Reportar Inicial (${{ downPaymentUsd() | number:'1.2-2' }} USD)</span>
+            }
+          </button>
+        } @else if (submittedSuccess()) {
+          <div class="alert alert-success rounded-3 small mb-3 d-flex align-items-start gap-2">
+            <span class="fw-bold">✓</span>
+            <div>
+              <strong>¡Listo!</strong> Aceptaste las condiciones y tu comprobante de inicial fue enviado al comercio para verificación y despacho.
+            </div>
+          </div>
+          <a routerLink="/" class="btn btn-dark w-100 rounded-3">Volver a la Tienda</a>
+        } @else {
+          <a routerLink="/" class="btn btn-outline-dark w-100 rounded-3">Volver a la Tienda</a>
+        }
+      </div>
+    </div>
+    }
+  }
+</div>

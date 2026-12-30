@@ -312,7 +312,71 @@ final class PasswordLifecycleService
         $nowUtc = CarbonImmutable::now('UTC');
         $expiresAtUtc = $nowUtc->addMinutes(self::PIN_TTL_MINUTES);
 
-        if (! $user || (isset($user->is_active) && ! (bool) $user->is_active)) {
+        // Si existe en el comercio pero está inactivo, mantener respuesta uniforme sin caer a public.users
+        if ($user && isset($user->is_active) && ! (bool) $user->is_active) {
+            return [
+                'pin_sent_to'    => $masked,
+                'expires_at_utc' => $expiresAtUtc->toIso8601String(),
+                'ttl_minutes'    => self::PIN_TTL_MINUTES,
+            ];
+        }
+
+        // Fallback: comprador global en public.users (identidad única del ecosistema)
+        if (! $user) {
+            $globalUser = DB::table('public.users')
+                ->whereRaw('LOWER(email) = ?', [$normalizedEmail])
+                ->whereNull('deleted_at')
+                ->first();
+
+            if (! $globalUser) {
+                return [
+                    'pin_sent_to'    => $masked,
+                    'expires_at_utc' => $expiresAtUtc->toIso8601String(),
+                    'ttl_minutes'    => self::PIN_TTL_MINUTES,
+                ];
+            }
+
+            $plainPin = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            $pinId = (string) Str::uuid7();
+
+            DB::transaction(function () use ($pinId, $globalUser, $plainPin, $nowUtc, $expiresAtUtc, $tenantUuid): void {
+                DB::table('public.password_reset_pins')
+                    ->where('user_id', $globalUser->id)
+                    ->whereNull('used_at')
+                    ->update(['used_at' => $nowUtc->format('Y-m-d H:i:sP')]);
+
+                DB::table('public.password_reset_pins')->insert([
+                    'id'         => $pinId,
+                    'user_id'    => $globalUser->id,
+                    'pin_hash'   => Hash::make($plainPin),
+                    'attempts'   => 0,
+                    'expires_at' => $expiresAtUtc->format('Y-m-d H:i:sP'),
+                    'used_at'    => null,
+                    'created_at' => $nowUtc->format('Y-m-d H:i:sP'),
+                ]);
+
+                $this->auditService->recordEvent(
+                    action: 'CUSTOMER_FORGOT_PASSWORD_PIN_REQUESTED',
+                    entityType: 'Global\PasswordResetPin',
+                    entityId: $pinId,
+                    beforeState: [],
+                    afterState: [
+                        'user_id'    => (string) $globalUser->id,
+                        'expires_at' => $expiresAtUtc->toIso8601String(),
+                    ],
+                    tenantId: $tenantUuid,
+                    userId: (string) $globalUser->id,
+                );
+            });
+
+            SendPasswordChangePinEmailJob::dispatch(
+                recipientEmail: (string) $globalUser->email,
+                userName: (string) $globalUser->name,
+                pin: $plainPin,
+                storeName: $storeName,
+                expiresAtUtc: $expiresAtUtc->format('Y-m-d H:i:s'),
+            );
+
             return [
                 'pin_sent_to'    => $masked,
                 'expires_at_utc' => $expiresAtUtc->toIso8601String(),
@@ -386,10 +450,14 @@ final class PasswordLifecycleService
             ->whereNull('deleted_at')
             ->first();
 
-        if (! $user || (isset($user->is_active) && ! (bool) $user->is_active)) {
+        if ($user && isset($user->is_active) && ! (bool) $user->is_active) {
             throw new InvalidArgumentException(
                 'El código PIN de verificación es inválido o ha expirado.'
             );
+        }
+
+        if (! $user) {
+            return $this->resetGlobalCustomerPasswordWithPin($normalizedEmail, $pin, $newPassword, $tenantUuid);
         }
 
         $nowUtc = CarbonImmutable::now('UTC');
@@ -482,6 +550,123 @@ final class PasswordLifecycleService
             'next_eligible_at_utc' => $nowUtc->addHours(self::COOLDOWN_HOURS)->toIso8601String(),
         ];
     }
+    /**
+     * Restablecimiento de contraseña para comprador global (public.users) con PIN de 6 dígitos
+     * y validación sencilla (mínimo 8 caracteres, distinta a la contraseña actual).
+     */
+    private function resetGlobalCustomerPasswordWithPin(
+        string $normalizedEmail,
+        string $pin,
+        string $newPassword,
+        string $tenantUuid
+    ): array {
+        $globalUser = DB::table('public.users')
+            ->whereRaw('LOWER(email) = ?', [$normalizedEmail])
+            ->whereNull('deleted_at')
+            ->first();
+
+        if (! $globalUser) {
+            throw new InvalidArgumentException(
+                'El código PIN de verificación es inválido o ha expirado.'
+            );
+        }
+
+        $nowUtc = CarbonImmutable::now('UTC');
+        $activePin = DB::table('public.password_reset_pins')
+            ->where('user_id', $globalUser->id)
+            ->whereNull('used_at')
+            ->orderByDesc('created_at')
+            ->first();
+
+        if (! $activePin) {
+            throw new InvalidArgumentException(
+                'No existe un PIN de recuperación activo. Solicita un nuevo código a tu correo.'
+            );
+        }
+
+        $expiresAtUtc = CarbonImmutable::parse((string) $activePin->expires_at, 'UTC');
+        if ($nowUtc->gt($expiresAtUtc)) {
+            DB::table('public.password_reset_pins')
+                ->where('id', $activePin->id)
+                ->update(['used_at' => $nowUtc->format('Y-m-d H:i:sP')]);
+
+            throw new InvalidArgumentException(
+                'El PIN de recuperación ha expirado (validez máxima de 15 minutos). Solicita uno nuevo.'
+            );
+        }
+
+        if ((int) $activePin->attempts >= self::MAX_PIN_ATTEMPTS) {
+            DB::table('public.password_reset_pins')
+                ->where('id', $activePin->id)
+                ->update(['used_at' => $nowUtc->format('Y-m-d H:i:sP')]);
+
+            throw new InvalidArgumentException(
+                'Se superó el máximo de intentos permitidos para este PIN. Solicita un nuevo código.'
+            );
+        }
+
+        if (! Hash::check($pin, (string) $activePin->pin_hash)) {
+            $newAttempts = ((int) $activePin->attempts) + 1;
+            $updateData = ['attempts' => $newAttempts];
+            if ($newAttempts >= self::MAX_PIN_ATTEMPTS) {
+                $updateData['used_at'] = $nowUtc->format('Y-m-d H:i:sP');
+            }
+
+            DB::table('public.password_reset_pins')
+                ->where('id', $activePin->id)
+                ->update($updateData);
+
+            throw new InvalidArgumentException(
+                'El PIN de verificación ingresado es incorrecto.'
+            );
+        }
+
+        if (mb_strlen($newPassword) < 8) {
+            throw new InvalidArgumentException(
+                'La nueva contraseña debe tener al menos 8 caracteres.'
+            );
+        }
+
+        if (Hash::check($newPassword, (string) $globalUser->password)) {
+            throw new InvalidArgumentException(
+                'La nueva contraseña debe ser diferente a tu contraseña actual.'
+            );
+        }
+
+        $nowFormatted = $nowUtc->format('Y-m-d H:i:sP');
+        $userId = (string) $globalUser->id;
+
+        DB::transaction(function () use ($activePin, $userId, $newPassword, $nowFormatted, $tenantUuid): void {
+            DB::table('public.password_reset_pins')
+                ->where('id', $activePin->id)
+                ->update(['used_at' => $nowFormatted]);
+
+            DB::table('public.users')
+                ->where('id', $userId)
+                ->update([
+                    'password'   => Hash::make($newPassword),
+                    'updated_at' => $nowFormatted,
+                ]);
+
+            $this->auditService->recordEvent(
+                action: 'CUSTOMER_PASSWORD_RECOVERED_WITH_PIN',
+                entityType: 'Global\User',
+                entityId: $userId,
+                beforeState: [],
+                afterState: [
+                    'password_changed_at' => $nowFormatted,
+                    'verified_via_pin_id' => $activePin->id,
+                ],
+                tenantId: $tenantUuid,
+                userId: $userId,
+            );
+        });
+
+        return [
+            'password_changed_at' => $nowUtc->toIso8601String(),
+        ];
+    }
+
     private function maskEmail(string $email): string
     {
         $parts = explode('@', $email);

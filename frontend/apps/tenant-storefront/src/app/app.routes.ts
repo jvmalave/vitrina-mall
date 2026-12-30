@@ -25,6 +25,13 @@ export const appRoutes: Route[] = [
   },
 
   {
+    path: 'credit-approval/:token',
+    loadComponent: () =>
+      import('./components/credit-approval/credit-approval.component').then(
+        (m) => m.CreditApprovalComponent
+      ),
+  },
+  {
     path: 'checkout',
     loadComponent: () =>
       import('./components/checkout/checkout.component').then((m) => m.CheckoutComponent),

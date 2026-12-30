@@ -176,14 +176,24 @@ final class EvolutionApiWhatsAppDriver implements WhatsAppProviderInterface
                 $params[3] ?? '$0.00',
                 $params[4] ?? 'Transferencia / Pago Móvil',
             ),
-            'order_created_merchant_v1' => sprintf(
-                "🔔 *Nueva Orden Recibida — %s*\n\nTienes un nuevo pedido *#%s* pendiente por verificar.\n\n👤 *Cliente:* %s\n💰 *Total:* %s\n💳 *Método:* %s\n\nIngresa a tu panel *Tenant Admin* para validar el comprobante y liquidar la orden.",
-                $params[0] ?? 'Tu Tienda',
-                $params[1] ?? 'N/A',
-                $params[2] ?? 'Comprador',
-                $params[3] ?? '$0.00',
-                $params[4] ?? 'No especificado',
-            ),
+            'order_created_merchant_v1' => (static function (array $params): string {
+                $rawMethod = trim((string) ($params[4] ?? 'No especificado'));
+                $isCredit = in_array(mb_strtolower($rawMethod), ['credit', 'credito', 'crédito', 'crédito / fiado', 'credito / fiado'], true);
+                $displayMethod = $isCredit ? 'Crédito / Fiado' : $rawMethod;
+                $closingLine = $isCredit
+                    ? 'Ingresa a tu panel Administrativo para evaluar la solicitud.'
+                    : 'Ingresa a tu panel *Tenant Admin* para validar el comprobante y liquidar la orden.';
+
+                return sprintf(
+                    "🔔 *Nueva Orden Recibida — %s*\n\nTienes un nuevo pedido *#%s* pendiente por verificar.\n\n👤 *Cliente:* %s\n💰 *Total:* %s\n💳 *Método:* %s\n\n%s",
+                    $params[0] ?? 'Tu Tienda',
+                    $params[1] ?? 'N/A',
+                    $params[2] ?? 'Comprador',
+                    $params[3] ?? '$0.00',
+                    $displayMethod,
+                    $closingLine,
+                );
+            })($params),
             default => ! empty($params)
                 ? implode(' | ', $params)
                 : "✅ *Notificación Vitrina Mall*\n\nTu operación ha sido procesada exitosamente.",

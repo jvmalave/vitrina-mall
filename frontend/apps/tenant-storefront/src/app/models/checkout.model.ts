@@ -4,7 +4,7 @@
  */
 
 export type PaymentTier = 'pro' | 'single';
-export type PaymentMethod = 'stripe' | 'mercadopago' | 'paypal' | 'pago_movil' | 'cash_usd' | 'zelle' | 'binance';
+export type PaymentMethod = 'stripe' | 'mercadopago' | 'paypal' | 'pago_movil' | 'cash_usd' | 'zelle' | 'binance' | 'credit';
 
 export interface PaymentMethodOption {
   id: PaymentMethod;
@@ -18,6 +18,12 @@ export interface AvailablePaymentMethodsResponse {
     payment_tier: PaymentTier;
     available_methods: PaymentMethodOption[];
     default_method: PaymentMethod;
+    credit_config?: {
+      online_mode: 'trusted_only' | 'open_request';
+      default_initial_percent: number;
+      max_installments: number;
+      auto_block_high_risk: boolean;
+    } | null;
   };
 }
 
@@ -37,6 +43,13 @@ export interface MerchantBinanceInfo {
   pay_id?: string;
   email?: string;
   instructions?: string;
+}
+
+export interface CreditRequestFormValues {
+  id_number: string;
+  installments_count: number;
+  notes?: string;
+  initial_percent?: number;
 }
 
 export interface ManualPaymentFormValues {

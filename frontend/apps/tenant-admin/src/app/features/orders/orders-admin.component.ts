@@ -101,22 +101,55 @@ export class OrdersAdminComponent implements OnInit {
     this.previewReceiptUrl.set(null);
   }
 
+  public readonly processingOrderId = signal<string | null>(null);
+
+  public formatNotificationChannel(channel: string): string {
+    const c = (channel || '').toLowerCase();
+    if (c === 'email') return 'Correo + Factura PDF';
+    if (c === 'email_credit_approved') return 'Correo (Crédito Aprobado)';
+    if (c === 'email_credit_granted') return 'Correo (Comprobante Crédito)';
+    if (c === 'email_credit_rejected') return 'Correo (Crédito Rechazado)';
+    if (c.startsWith('email')) return 'Correo Electrónico';
+    if (c === 'whatsapp_credit_approved') return 'WhatsApp (Enlace Aprobación)';
+    if (c === 'whatsapp_credit_granted') return 'WhatsApp (Comprobante Crédito)';
+    if (c === 'whatsapp_credit_rejected') return 'WhatsApp (Crédito Rechazado)';
+    if (c.startsWith('whatsapp')) return 'WhatsApp Cloud API';
+    return channel || 'Notificación';
+  }
+
   public onApprovePayment(order: OrderAdmin): void {
     this.notification
       .confirm(
-        `¿Aprobar Pago de Orden #${order.id}?`,
-        'Se verificará el comprobante bancario, el pedido pasará a PAGADO y se deducirá automáticamente el inventario físico en bodega.',
+        `¿Aprobar Pago de Orden #${order.order_number || order.id}?`,
+        order.status === 'down_payment_pending_verification' ? 'Se verificará la inicial bancaria, el pedido pasará a CRÉDITO ACTIVO, se cargará el saldo financiado al cliente y se deducirá el inventario.' : 'Se verificará el comprobante bancario, el pedido pasará a PAGADO y se deducirá automáticamente el inventario físico en bodega.',
         'Sí, aprobar y liquidar',
         false
       )
       .then((result) => {
         if (result.isConfirmed) {
+          this.processingOrderId.set(String(order.id));
+          const isDownPayment = order.status === 'down_payment_pending_verification';
+          this.notification.loading(
+            isDownPayment ? 'Verificando inicial...' : 'Verificando comprobante...',
+            isDownPayment
+              ? 'Activando el crédito, cargando el saldo al cliente y enviando notificaciones...'
+              : 'Liquidando la orden, descontando inventario y enviando comprobantes...'
+          );
+
           this.orderService.verifyPayment(order.id, 'approve').subscribe({
             next: (res) => {
-              this.notification.toast(res.message || `La orden #${order.id} ha sido liquidada con éxito.`, 'success');
+              this.processingOrderId.set(null);
+              this.notification.close();
+              const orderLabel = order.order_number || order.id;
+              this.notification.toast(
+                res.message || `La orden #${orderLabel} ha sido liquidada con éxito.`,
+                'success'
+              );
               this.loadOrders();
             },
             error: (err) => {
+              this.processingOrderId.set(null);
+              this.notification.close();
               const errorMsg = err?.error?.message || 'Error al aprobar el pago de la orden.';
               this.notification.error('Error de Liquidación', errorMsg);
             },

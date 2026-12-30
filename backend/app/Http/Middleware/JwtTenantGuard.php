@@ -41,6 +41,21 @@ class JwtTenantGuard
             // Fallback a decodificación de Bearer Token HS256 nativo
         }
 
+        $adminCookieToken = $request->cookie('vitrina_admin_jwt');
+        if (! $tokenTenantId && is_string($adminCookieToken) && $adminCookieToken !== '') {
+            try {
+                $payload = auth()->guard('api')->setToken($adminCookieToken)->getPayload();
+                $tokenTenantId = $payload->get('tenant_id');
+                $tokenSub = $payload->get('sub');
+                $tokenRole = $payload->get('role');
+            } catch (\Throwable) {
+                return response()->json([
+                    'success' => false,
+                    'error'   => 'Sesión administrativa expirada o inválida.',
+                ], Response::HTTP_UNAUTHORIZED);
+            }
+        }
+
         if (! $tokenTenantId && $request->bearerToken()) {
             $decoded = $this->decodeBearerPayload($request->bearerToken());
             if (is_array($decoded)) {
@@ -86,6 +101,8 @@ class JwtTenantGuard
                         $allowedPaths = [
                             'api/v1/auth/force-change-password',
                             'api/v1/auth/logout',
+                            'api/v1/auth/admin/me',
+                            'api/v1/auth/admin/logout',
                             'api/v1/tenant/settings',
                         ];
                         if (! in_array($request->path(), $allowedPaths, true)) {

@@ -12,7 +12,8 @@ class PaymentGatewayFactory
     public function __construct(
         private readonly SinglePagoMovilGatewayService $pagoMovilService,
         private readonly StripeGatewayService $stripeService,
-        private readonly ManualAlternativeGatewayService $manualAlternativeService
+        private readonly ManualAlternativeGatewayService $manualAlternativeService,
+        private readonly ?CommunityCreditGatewayService $communityCreditService = null
     ) {}
 
     /**
@@ -29,6 +30,10 @@ class PaymentGatewayFactory
 
         if (in_array($normalizedMethod, ['cash_usd', 'zelle', 'binance'], true)) {
             return $this->manualAlternativeService;
+        }
+
+        if ($normalizedMethod === 'credit') {
+            return $this->communityCreditService ?? app(CommunityCreditGatewayService::class);
         }
 
         if ($normalizedTier === 'single') {

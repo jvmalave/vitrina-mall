@@ -8,7 +8,6 @@ export const tenantInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const authService = inject(AuthClientService);
   let tenantDomain = 'calzados.elencantado.mall.local';
-  let jwtToken: string | null = null;
 
   if (typeof window !== 'undefined') {
     const host = window.location?.hostname?.toLowerCase().trim() || '';
@@ -20,25 +19,23 @@ export const tenantInterceptor: HttpInterceptorFn = (req, next) => {
         tenantDomain = storedDomain.replace(/^admin\./i, '');
       }
     }
-
-    jwtToken = window.localStorage?.getItem('saas_tenant_admin_jwt') || null;
-  }
-
-  const headers: Record<string, string> = {
-    'X-Tenant-Domain': tenantDomain,
-  };
-
-  if (jwtToken && !req.headers.has('Authorization')) {
-    headers['Authorization'] = `Bearer ${jwtToken}`;
   }
 
   const clonedRequest = req.clone({
-    setHeaders: headers,
+    withCredentials: true,
+    setHeaders: {
+      'X-Tenant-Domain': tenantDomain,
+    },
   });
 
   return next(clonedRequest).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401 && !req.url.includes('/auth/login')) {
+      const isPublicAuthCall =
+        req.url.includes('/auth/login') ||
+        req.url.includes('/auth/admin/me') ||
+        req.url.includes('/auth/admin/logout');
+
+      if (error.status === 401 && !isPublicAuthCall) {
         authService.clearSession();
         router.navigate(['/login']);
       } else if (error.status === 403 && error.error?.code === 'MUST_CHANGE_PASSWORD') {
