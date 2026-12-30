@@ -60,6 +60,7 @@ class TenantSettingsService
                     'paypal'      => ['enabled' => $allowsPaypal && $normalized['payment_methods']['gateways']['paypal']['enabled']],
                 ],
             ],
+            'credit'          => $normalized['credit'],
         ];
     }
 
@@ -103,6 +104,7 @@ class TenantSettingsService
         $allowsZelle      = (bool) ($storePmCaps['zelle'] ?? false);
         $allowsBinance    = (bool) ($storePmCaps['binance'] ?? false);
         $allowsPaypal     = (bool) ($storePmCaps['paypal'] ?? false);
+        $allowsCredit     = (bool) ($beforeNormalized['plan']['features']['customer_credit']['enabled'] ?? ((int) ($row->plan_level ?? 1) >= 2));
 
         $existingSettings = json_decode($row->settings ?? '{}', true) ?: [];
 
@@ -165,6 +167,19 @@ class TenantSettingsService
         $incomingGateways = $validated['payment_methods']['gateways'] ?? [];
         $currentGateways = $beforeNormalized['payment_methods']['gateways'];
 
+        $incomingCredit = $validated['credit'] ?? $beforeNormalized['credit'];
+        $credit = [
+            'enabled'                 => $allowsCredit ? (bool) ($incomingCredit['enabled'] ?? false) : false,
+            'allow_pos'               => $allowsCredit ? (bool) ($incomingCredit['allow_pos'] ?? true) : false,
+            'allow_online'            => $allowsCredit ? (bool) ($incomingCredit['allow_online'] ?? false) : false,
+            'online_mode'             => in_array(($incomingCredit['online_mode'] ?? 'trusted_only'), ['trusted_only', 'open_request'], true)
+                ? (string) ($incomingCredit['online_mode'] ?? 'trusted_only')
+                : 'trusted_only',
+            'default_initial_percent' => max(0, min(90, (int) ($incomingCredit['default_initial_percent'] ?? 30))),
+            'max_installments'        => max(1, min(12, (int) ($incomingCredit['max_installments'] ?? 4))),
+            'auto_block_high_risk'    => (bool) ($incomingCredit['auto_block_high_risk'] ?? true),
+        ];
+
         $allowsLegacyGw = (int) ($row->plan_level ?? 1) >= 2;
         $gateways = [
             'stripe' => [
@@ -215,6 +230,7 @@ class TenantSettingsService
                 'binance'    => $binance,
                 'gateways'   => $gateways,
             ],
+            'credit'          => $credit,
         ]);
 
         $newName = trim((string) $validated['name']);

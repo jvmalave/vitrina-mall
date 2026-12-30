@@ -198,6 +198,7 @@ class CustomerAccountService
             'email'                 => ! empty($data['email']) ? strtolower(trim((string) $data['email'])) : null,
             'address'               => ! empty($data['address']) ? trim((string) $data['address']) : null,
             'credit_limit'          => number_format((float) ($data['credit_limit'] ?? 0), 4, '.', ''),
+            'custom_initial_percent'=> array_key_exists('custom_initial_percent', $data) && $data['custom_initial_percent'] !== null && $data['custom_initial_percent'] !== '' ? max(0, min(90, (int) $data['custom_initial_percent'])) : null,
             'credit_blocked'        => $isBlocked,
             'credit_blocked_reason' => $blockedReason,
             'notes'                 => ! empty($data['notes']) ? trim((string) $data['notes']) : null,
@@ -489,6 +490,26 @@ class CustomerAccountService
                         $ch->save();
                         $remainingToApply = '0.0000';
                     }
+                }
+            }
+
+            // Cierre automático: si una orden credit_active/credit_pending ya no tiene cargos pendientes, pasarla a paid
+            $activeCreditOrderIds = CustomerLedgerEntry::where('customer_id', $customer->id)
+                ->where('type', 'charge')
+                ->whereNotNull('order_id')
+                ->pluck('order_id')
+                ->unique();
+
+            foreach ($activeCreditOrderIds as $ordId) {
+                $stillOpen = CustomerLedgerEntry::where('customer_id', $customer->id)
+                    ->where('order_id', $ordId)
+                    ->where('type', 'charge')
+                    ->whereIn('status', ['pending', 'partial', 'overdue'])
+                    ->exists();
+                if (! $stillOpen) {
+                    \App\Models\Order::where('id', $ordId)
+                        ->whereIn('status', ['credit_active', 'credit_pending'])
+                        ->update(['status' => 'paid']);
                 }
             }
 

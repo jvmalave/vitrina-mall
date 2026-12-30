@@ -40,6 +40,11 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
     // Autenticación Desacoplada y Sesión (US-E01-04)
     // ------------------------------------------------------------------------
     Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/register', [AuthController::class, 'register']);
+    Route::get('/auth/me', [AuthController::class, 'me']);
+    Route::post('/auth/customer-logout', [AuthController::class, 'customerLogout']);
+    Route::get('/auth/admin/me', [AuthController::class, 'adminMe']);
+    Route::post('/auth/admin/logout', [AuthController::class, 'adminLogout']);
     Route::post('/auth/webauthn/login/options', [WebAuthnController::class, 'loginOptions']);
     Route::post('/auth/webauthn/login/verify', [WebAuthnController::class, 'loginVerify']);
     Route::post('/auth/forgot-password/request-pin', [AuthController::class, 'requestForgotPasswordPin']);
@@ -89,6 +94,8 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
     Route::prefix('checkout')->group(function () {
         Route::get('/payment-methods', [CheckoutController::class, 'paymentMethods']);
         Route::post('/orders', [CheckoutController::class, 'store'])->name('api.v1.checkout.orders.store');
+        Route::get('/credit-applications/{token}', [\App\Http\Controllers\Api\V1\CreditApplicationPublicController::class, 'show'])->name('api.v1.checkout.credit-applications.show');
+        Route::post('/credit-applications/{token}/down-payment', [\App\Http\Controllers\Api\V1\CreditApplicationPublicController::class, 'submitDownPayment'])->name('api.v1.checkout.credit-applications.down-payment');
     });
 
     // ------------------------------------------------------------------------
@@ -195,7 +202,13 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
             ->name('admin.pos.sessions.close');
 
         // Directorio de Clientes y Cuentas por Cobrar (Fiado / Crédito)
-        Route::prefix('admin/customers')->group(function () {
+        Route::prefix('admin/credit-applications')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Api\V1\CreditApplicationAdminController::class, 'index'])->name('api.v1.admin.credit-applications.index');
+        Route::post('/{id}/approve', [\App\Http\Controllers\Api\V1\CreditApplicationAdminController::class, 'approve'])->name('api.v1.admin.credit-applications.approve');
+        Route::post('/{id}/reject', [\App\Http\Controllers\Api\V1\CreditApplicationAdminController::class, 'reject'])->name('api.v1.admin.credit-applications.reject');
+    });
+
+    Route::prefix('admin/customers')->group(function () {
             Route::get('/', [\App\Http\Controllers\Api\V1\CustomerAdminController::class, 'index']);
             Route::post('/', [\App\Http\Controllers\Api\V1\CustomerAdminController::class, 'store']);
             Route::post('/sync-orders', [\App\Http\Controllers\Api\V1\CustomerAdminController::class, 'syncFromOrders']);

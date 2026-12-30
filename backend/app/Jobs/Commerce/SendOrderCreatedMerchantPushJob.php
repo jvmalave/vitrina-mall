@@ -60,11 +60,12 @@ final class SendOrderCreatedMerchantPushJob implements ShouldQueue
             $orderRef = (string) ($order->order_number ?? $order->id);
             $totalFormatted = '$' . number_format((float) $order->grand_total, 2, '.', ',');
             $customer = trim((string) ($order->customer_name ?? 'Cliente'));
-            $isPagoMovil = (string) $order->payment_method === 'pago_movil';
-
-            $title = $isPagoMovil
-                ? "💳 Pago Móvil por validar (#{$orderRef})"
-                : "🛒 Nuevo pedido recibido (#{$orderRef})";
+            $method = (string) $order->payment_method;
+            $title = match ($method) {
+                'credit'     => "🤝 Solicitud de Crédito (#{$orderRef})",
+                'pago_movil' => "💳 Pago Móvil por validar (#{$orderRef})",
+                default      => "🛒 Nuevo pedido recibido (#{$orderRef})",
+            };
 
             $body = "{$customer} · Total: {$totalFormatted}";
 

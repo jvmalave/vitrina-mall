@@ -24,6 +24,7 @@ class Customer extends Model
         'email',
         'address',
         'credit_limit',
+        'custom_initial_percent',
         'credit_blocked',
         'credit_blocked_reason',
         'current_balance',

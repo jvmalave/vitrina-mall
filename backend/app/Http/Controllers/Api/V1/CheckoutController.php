@@ -40,13 +40,38 @@ class CheckoutController extends Controller
         }
 
         $dto = $this->subscriptionService->getAuthorizedPaymentMethods($tenantId);
+        $availableMethods = $dto->availableMethods;
+        $creditConfig = null;
+
+        $tenantUuid = $tenant?->uuid ?? null;
+        if (! $tenantUuid && isset($tenantRecord?->uuid)) {
+            $tenantUuid = $tenantRecord->uuid;
+        }
+        if ($tenantUuid) {
+            $pubSettings = app(\App\Services\Tenant\TenantSettingsService::class)->getPublicSettingsByUuid((string) $tenantUuid);
+            $cr = $pubSettings['credit'] ?? null;
+            if (! empty($cr['allowed_by_plan']) && ! empty($cr['enabled']) && ! empty($cr['allow_online'])) {
+                $availableMethods[] = [
+                    'id'   => 'credit',
+                    'name' => 'Crédito / Fiado Comunitario',
+                    'type' => 'manual',
+                ];
+                $creditConfig = [
+                    'online_mode'             => (string) ($cr['online_mode'] ?? 'trusted_only'),
+                    'default_initial_percent' => (int) ($cr['default_initial_percent'] ?? 30),
+                    'max_installments'        => (int) ($cr['max_installments'] ?? 4),
+                    'auto_block_high_risk'    => (bool) ($cr['auto_block_high_risk'] ?? true),
+                ];
+            }
+        }
 
         return response()->json([
             'status' => 'success',
             'data' => [
-                'payment_tier' => $dto->paymentTier,
-                'available_methods' => $dto->availableMethods,
-                'default_method' => $dto->defaultMethod,
+                'payment_tier'      => $dto->paymentTier,
+                'available_methods' => $availableMethods,
+                'default_method'    => $dto->defaultMethod,
+                'credit_config'     => $creditConfig,
             ],
         ]);
     }
@@ -61,8 +86,37 @@ class CheckoutController extends Controller
             $cartToken = $request->header('X-Cart-Session');
             $authUserId = $request->attributes->get('jwt_sub') ?? $request->user()?->id;
 
+            // Verificar criptográficamente el JWT desde cookie HttpOnly (o Bearer)
+            if (! $authUserId) {
+                $cookieToken = $request->cookie('vitrina_customer_jwt');
+                $rawToken = (is_string($cookieToken) && $cookieToken !== '')
+                    ? $cookieToken
+                    : $request->bearerToken();
+
+                if (is_string($rawToken) && $rawToken !== '') {
+                    try {
+                        $payload = auth()->guard('api')->setToken($rawToken)->getPayload();
+                        $sub = $payload->get('sub');
+                        if (! empty($sub)) {
+                            $authUserId = (string) $sub;
+                        }
+                    } catch (\Throwable) {
+                        // Firma inválida, token expirado o revocado: se trata como invitado
+                    }
+                }
+            }
+
+            $validated = $request->validated();
+            if (($validated['payment_method'] ?? '') === 'credit' && empty($authUserId)) {
+                return response()->json([
+                    'status'  => 'error',
+                    'code'    => 'AUTH_REQUIRED_FOR_CREDIT',
+                    'message' => 'Debes iniciar sesión o registrarte para solicitar un Crédito / Fiado Comunitario.',
+                ], Response::HTTP_UNAUTHORIZED);
+            }
+
             $result = $this->orderCheckoutService->processCheckout(
-                validatedData: $request->validated(),
+                validatedData: $validated,
                 cartToken: is_string($cartToken) && $cartToken !== '' ? $cartToken : null,
                 authUserId: $authUserId ? (string) $authUserId : null,
             );
