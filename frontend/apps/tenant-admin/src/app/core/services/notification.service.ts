@@ -137,6 +137,32 @@ export class NotificationService {
   /**
    * Notificación flotante de confirmación (Toast no intrusivo).
    */
+  /**
+   * Despliega un indicador modal de carga bloqueante mientras se procesa una operación.
+   */
+  public loading(title: string, text = 'Por favor espera un momento...'): void {
+    void Swal.fire({
+      title,
+      text,
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      showConfirmButton: false,
+      didOpen: () => {
+        Swal.showLoading();
+      },
+      customClass: {
+        popup: 'rounded-4 shadow',
+      },
+    });
+  }
+
+  /**
+   * Cierra el diálogo modal activo (útil tras finalizar loading()).
+   */
+  public close(): void {
+    Swal.close();
+  }
+
   public toast(title: string, icon: 'success' | 'info' | 'warning' | 'error' = 'success'): void {
     const Toast = Swal.mixin({
       toast: true,

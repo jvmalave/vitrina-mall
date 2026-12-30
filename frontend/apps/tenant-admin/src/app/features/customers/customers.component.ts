@@ -18,6 +18,29 @@ export interface CommunityRiskSnapshot {
   };
 }
 
+export interface CreditApplicationRecord {
+  id: string;
+  order_number: string;
+  credit_public_token: string | null;
+  status: string;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string | null;
+  id_number: string;
+  grand_total: string;
+  credit_down_payment_amount: string;
+  credit_financed_amount: string;
+  credit_installments_count: number;
+  initial_percent: number;
+  customer_notes: string;
+  community_risk?: { risk_level?: string; overdue_count?: number; completed_count?: number };
+  stock_audit?: { has_sufficient_stock: boolean; has_critical_stock: boolean; out_of_stock_items: string[]; suggested_hours: number };
+  credit_approval_expires_at: string | null;
+  credit_rejection_reason: string | null;
+  created_at: string | null;
+  items: { product_name: string; sku: string; quantity: number; unit_price: string; subtotal: string }[];
+}
+
 export interface CustomerRecord {
   id: string;
   full_name: string;
@@ -26,6 +49,7 @@ export interface CustomerRecord {
   email: string | null;
   address: string | null;
   credit_limit: string;
+  custom_initial_percent?: number | null;
   credit_blocked: boolean;
   credit_blocked_reason: string | null;
   current_balance: string;
@@ -92,6 +116,25 @@ export class CustomersComponent implements OnInit {
   readonly formPhone = signal<string>('');
   readonly formEmail = signal<string>('');
   readonly formCreditLimit = signal<number>(0);
+  readonly formCustomInitialPercent = signal<string>('');
+
+  // Pestaña activa y Bandeja de Solicitudes de Crédito
+  readonly activeView = signal<'directory' | 'applications'>('directory');
+  readonly creditApplications = signal<CreditApplicationRecord[]>([]);
+  readonly isLoadingApplications = signal<boolean>(false);
+  readonly pendingApplicationsCount = computed<number>(
+    () => this.creditApplications().filter((a) => a.status === 'credit_requested').length
+  );
+
+  // Modal de Evaluación de Solicitud
+  readonly evaluatingApp = signal<CreditApplicationRecord | null>(null);
+  readonly evalInitialPercent = signal<number>(30);
+  readonly evalInstallmentsCount = signal<number>(2);
+  readonly evalAddToTrusted = signal<boolean>(false);
+  readonly evalCreditLimit = signal<number>(0);
+  readonly evalCustomInitialPercent = signal<string>('');
+  readonly evalRejectReason = signal<string>('');
+  readonly isProcessingApp = signal<boolean>(false);
   readonly formCreditBlocked = signal<boolean>(false);
   readonly formCreditBlockedReason = signal<string>('');
   readonly formAddress = signal<string>('');
@@ -118,6 +161,7 @@ export class CustomersComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadCustomers();
+    this.loadCreditApplications();
   }
 
   loadCustomers(): void {
@@ -229,6 +273,7 @@ export class CustomersComponent implements OnInit {
     this.formPhone.set('');
     this.formEmail.set('');
     this.formCreditLimit.set(0);
+    this.formCustomInitialPercent.set('');
     this.formCreditBlocked.set(false);
     this.formCreditBlockedReason.set('');
     this.formAddress.set('');
@@ -243,6 +288,7 @@ export class CustomersComponent implements OnInit {
     this.formPhone.set(c.phone ?? '');
     this.formEmail.set(c.email ?? '');
     this.formCreditLimit.set(Number(c.credit_limit ?? 0));
+    this.formCustomInitialPercent.set(c.custom_initial_percent !== null && c.custom_initial_percent !== undefined ? String(c.custom_initial_percent) : '');
     this.formCreditBlocked.set(Boolean(c.credit_blocked));
     this.formCreditBlockedReason.set(c.credit_blocked_reason ?? '');
     this.formAddress.set(c.address ?? '');
@@ -262,6 +308,7 @@ export class CustomersComponent implements OnInit {
       phone: this.formPhone().trim() || null,
       email: this.formEmail().trim() || null,
       credit_limit: Number(this.formCreditLimit() || 0),
+      custom_initial_percent: this.formCustomInitialPercent().trim() !== '' ? Number(this.formCustomInitialPercent()) : null,
       credit_blocked: this.formCreditBlocked(),
       credit_blocked_reason: this.formCreditBlocked() ? (this.formCreditBlockedReason().trim() || 'Bloqueado por historial de mora') : null,
       address: this.formAddress().trim() || null,
@@ -360,5 +407,89 @@ export class CustomersComponent implements OnInit {
 
   asNumber(val: string | number | null | undefined): number {
     return Number(val ?? 0);
+  }
+
+  loadCreditApplications(): void {
+    this.isLoadingApplications.set(true);
+    this.http.get<{ status: string; data: CreditApplicationRecord[] }>('/api/v1/admin/credit-applications').subscribe({
+      next: (res) => {
+        this.creditApplications.set(res?.data ?? []);
+        this.isLoadingApplications.set(false);
+      },
+      error: () => {
+        this.isLoadingApplications.set(false);
+      }
+    });
+  }
+
+  openEvaluateModal(app: CreditApplicationRecord): void {
+    this.evaluatingApp.set(app);
+    this.evalInitialPercent.set(app.initial_percent ?? 30);
+    this.evalInstallmentsCount.set(app.credit_installments_count || 2);
+    this.evalAddToTrusted.set(false);
+    this.evalCreditLimit.set(Number(app.grand_total || 0));
+    this.evalCustomInitialPercent.set('');
+    this.evalRejectReason.set('');
+  }
+
+  closeEvaluateModal(): void {
+    this.evaluatingApp.set(null);
+  }
+
+  approveCreditApplication(): void {
+    const app = this.evaluatingApp();
+    if (!app) return;
+    this.isProcessingApp.set(true);
+    const payload = {
+      initial_percent: Number(this.evalInitialPercent() || 0),
+      installments_count: Number(this.evalInstallmentsCount() || 1),
+      add_to_trusted_list: this.evalAddToTrusted(),
+      credit_limit: this.evalAddToTrusted() ? Number(this.evalCreditLimit() || 0) : null,
+      custom_initial_percent: this.evalAddToTrusted() && this.evalCustomInitialPercent().trim() !== ''
+        ? Number(this.evalCustomInitialPercent())
+        : null,
+    };
+    this.http.post<any>(`/api/v1/admin/credit-applications/${app.id}/approve`, payload).subscribe({
+      next: () => {
+        this.isProcessingApp.set(false);
+        this.closeEvaluateModal();
+        this.loadCreditApplications();
+        this.loadCustomers();
+      },
+      error: (err) => {
+        this.isProcessingApp.set(false);
+        alert(err?.error?.message || 'No se pudo aprobar la solicitud.');
+      }
+    });
+  }
+
+  rejectCreditApplication(): void {
+    const app = this.evaluatingApp();
+    if (!app) return;
+    const reason = this.evalRejectReason().trim();
+    if (reason.length < 3) {
+      alert('Indica un motivo breve para rechazar la solicitud.');
+      return;
+    }
+    this.isProcessingApp.set(true);
+    this.http.post<any>(`/api/v1/admin/credit-applications/${app.id}/reject`, { reason }).subscribe({
+      next: () => {
+        this.isProcessingApp.set(false);
+        this.closeEvaluateModal();
+        this.loadCreditApplications();
+      },
+      error: (err) => {
+        this.isProcessingApp.set(false);
+        alert(err?.error?.message || 'No se pudo rechazar la solicitud.');
+      }
+    });
+  }
+
+  copyPublicLink(app: CreditApplicationRecord): void {
+    if (!app.credit_public_token) return;
+    const storeHost = window.location.host.replace(/^admin./, '');
+    const url = `${window.location.protocol}//${storeHost}/credit-approval/${app.credit_public_token}`;
+    navigator.clipboard?.writeText(url);
+    alert('Enlace copiado al portapapeles:\n' + url);
   }
 }

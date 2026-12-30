@@ -63,6 +63,8 @@
                   💵 Efectivo (USD)
                 } @else if (method.id === 'zelle') {
                   🏦 Zelle (USD)
+                } @else if (method.id === 'credit') {
+                  🤝 Crédito / Fiado
                 } @else if (method.id === 'binance') {
                   🪙 Binance Pay
                 } @else if (method.id === 'paypal') {
@@ -82,6 +84,95 @@
         }
 
         <!-- 3. Tarjeta de Datos Bancarios Receptores del Comercio + Formulario de Pago Móvil -->
+        
+        @if (selectedMethod() === 'credit' && !isAuthenticated()) {
+          <div class="card border-warning bg-warning-subtle rounded-4 p-4 mb-3 text-center">
+            <div class="fs-3 mb-2">🔐</div>
+            <h6 class="fw-bold text-dark mb-2">Inicia sesión para solicitar Crédito / Fiado</h6>
+            <p class="small text-secondary mb-3">
+              Para proteger tu historial en el Buró Comunitario y vincular tus cuotas a tu cuenta personal,
+              debes iniciar sesión o registrarte antes de solicitar un crédito.
+            </p>
+            <div>
+              <button
+                type="button"
+                class="btn btn-dark btn-sm px-4 py-2 fw-semibold rounded-3"
+                (click)="openAuthModalForCredit()"
+              >
+                Iniciar Sesión / Registrarse
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (selectedMethod() === 'credit' && isAuthenticated()) {
+          <div class="card border-primary-subtle bg-light-subtle rounded-4 p-3 mb-3" formGroupName="credit_request">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="fw-bold mb-0">🤝 Solicitud de Crédito / Fiado Comunitario</h6>
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                Sujeto a aprobación
+              </span>
+            </div>
+            <p class="small text-secondary mb-3">
+              @if (creditConfig()?.online_mode === 'trusted_only') {
+                Disponible para clientes en la Lista de Confianza del comercio. Ingresa tu cédula para validar tu cupo y el Buró Comunitario.
+              } @else {
+                Propón tu inicial y cuotas dentro del límite de la tienda. El comercio evaluará tu solicitud en un máximo de 12 horas; al aprobar, recibirás el enlace para aceptar condiciones y pagar la inicial por medios electrónicos.
+              }
+            </p>
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold" for="creditIdNumber">Cédula o RIF *</label>
+                <input
+                  id="creditIdNumber"
+                  type="text"
+                  class="form-control form-control-sm"
+                  formControlName="id_number"
+                  placeholder="Ej. V-12345678"
+                />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="creditInitialPercent">Inicial (%) *</label>
+                <input
+                  id="creditInitialPercent"
+                  type="number"
+                  [min]="creditConfig()?.default_initial_percent ?? 0"
+                  max="90"
+                  class="form-control form-control-sm"
+                  formControlName="initial_percent"
+                  (change)="clampCreditInitialPercent()"
+                  (blur)="clampCreditInitialPercent()"
+                />
+                <div class="form-text small">Mín. {{ creditConfig()?.default_initial_percent ?? 0 }}%</div>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="creditInstallments">Cuotas *</label>
+                <input
+                  id="creditInstallments"
+                  type="number"
+                  min="1"
+                  [max]="creditConfig()?.max_installments || 4"
+                  class="form-control form-control-sm"
+                  formControlName="installments_count"
+                />
+                <div class="form-text small">
+                  Máx. {{ creditConfig()?.max_installments || 4 }} cuota(s) · Inicial sugerida: {{ creditConfig()?.default_initial_percent ?? 0 }}%
+                </div>
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-semibold" for="creditNotes">Nota para el comercio (opcional)</label>
+                <input
+                  id="creditNotes"
+                  type="text"
+                  class="form-control form-control-sm"
+                  formControlName="notes"
+                  placeholder="Ej. Puedo abonar la inicial hoy en la tarde"
+                />
+              </div>
+            </div>
+          </div>
+        }
+
         @if (selectedMethod() === 'pago_movil') {
           <!-- Tarjeta de Datos Bancarios Receptores del Comercio con Copy-to-Clipboard -->
           <div class="merchant-bank-card">
@@ -362,6 +453,7 @@
         }
 
         <!-- Botón de Confirmación con Identidad de Marca del Inquilino -->
+        @if (selectedMethod() !== 'credit' || isAuthenticated()) {
         <button
           type="submit"
           class="btn-tenant-submit"
@@ -377,9 +469,10 @@
           } @else if (selectedMethod() === 'zelle' || selectedMethod() === 'binance') {
             Confirmar Pedido y Enviar Comprobante (${{ grandTotal() | number:'1.2-2' }} USD)
           } @else {
-            Pagar con Tarjeta (${{ grandTotal() | number:'1.2-2' }} USD)
+            {{ selectedMethod() === 'credit' ? '🤝 Enviar Solicitud de Crédito' : 'Pagar con Tarjeta' }} (${{ grandTotal() | number:'1.2-2' }} USD)
           }
         </button>
+        }
       </form>
     </div>
 

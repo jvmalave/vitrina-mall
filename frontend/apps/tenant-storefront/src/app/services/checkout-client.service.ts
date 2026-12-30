@@ -8,6 +8,7 @@ import {
   CheckoutOrderResponse,
   PagoMovilFormValues,
   ManualPaymentFormValues,
+  CreditRequestFormValues,
   PaymentMethod,
   PaymentTier,
 } from '../models/checkout.model';
@@ -55,6 +56,36 @@ export class CheckoutClientService {
   /**
    * Obtiene los métodos de pago autorizados para la tienda activa según su plan SaaS.
    */
+  public checkAuthSession(): Observable<{
+    authenticated: boolean;
+    user: {
+      id: string;
+      name?: string;
+      email: string;
+      id_number?: string | null;
+      phone?: string | null;
+      address?: string | null;
+      role: string;
+    } | null;
+  }> {
+    return this.http.get<{
+      authenticated: boolean;
+      user: {
+        id: string;
+        name?: string;
+        email: string;
+        id_number?: string | null;
+        phone?: string | null;
+        address?: string | null;
+        role: string;
+      } | null;
+    }>('/api/v1/auth/me');
+  }
+
+  public logoutCustomer(): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>('/api/v1/auth/customer-logout', {});
+  }
+
   public getAvailablePaymentMethods(): Observable<AvailablePaymentMethodsResponse> {
     return this.http.get<AvailablePaymentMethodsResponse>(`${this.checkoutUrl}/payment-methods`);
   }
@@ -92,6 +123,7 @@ export class CheckoutClientService {
     couponCode?: string | null;
     pagoMovil?: PagoMovilFormValues | null;
     manualPayment?: ManualPaymentFormValues | null;
+    creditRequest?: CreditRequestFormValues | null;
   }): Observable<CheckoutOrderResponse> {
     this.isProcessing.set(true);
 
@@ -184,6 +216,9 @@ export class CheckoutClientService {
       customer_phone: params.customer.phone,
       coupon_code: params.couponCode || undefined,
       cart_items: params.items,
+      ...(params.paymentMethod === 'credit' && params.creditRequest
+        ? { credit_request: params.creditRequest }
+        : {}),
     };
 
     return this.http.post<CheckoutOrderResponse>(`${this.checkoutUrl}/orders`, jsonPayload).pipe(
