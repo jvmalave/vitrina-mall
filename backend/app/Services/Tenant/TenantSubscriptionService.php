@@ -145,7 +145,7 @@ class TenantSubscriptionService
                 } elseif (isset($settings['plan']['level']) && (int) $settings['plan']['level'] > 0) {
                     $planLevel = (int) $settings['plan']['level'];
                 } elseif ($tenantRow->id == 2 || str_contains(strtolower((string) $tenantRow->slug), 'elencantado') || str_contains(strtolower((string) $tenantRow->slug), 'calzados')) {
-                    $planLevel = 2; // Plan Pro garantizado para Calzados El Encantado
+                    $planLevel = 2; // Plan Crecimiento garantizado para Calzados El Encantado
                 }
             }
         }

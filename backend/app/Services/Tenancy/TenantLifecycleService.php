@@ -300,7 +300,7 @@ final class TenantLifecycleService
                 ->exists();
 
             if ($alreadyUsedDemo || ($subscription && (int) $subscription->plan_level === 0)) {
-                throw new InvalidArgumentException('Este comercio ya utilizó el Plan Demo promocional de 30 días. Selecciona un plan comercial (Básico, Pro o Enterprise).');
+                throw new InvalidArgumentException('Este comercio ya utilizó el Plan Demo promocional de 30 días. Selecciona un plan comercial (Emprendedor, Crecimiento o Consolidado).');
             }
 
             $months = 1;

@@ -137,7 +137,7 @@ function buildSettingsJwtForTenant(string $schema, string $tenantUuid, string $r
     return "{$encodedHeader}.{$encodedPayload}.{$encodedSignature}";
 }
 
-it('permite al owner de una tienda en Plan Pro consultar y actualizar identidad, impuestos, Pago Móvil y pasarelas registrando auditoría WORM e invalidando Redis (CU-11 / RN-E03-01.2)', function () {
+it('permite al owner de una tienda en Plan Crecimiento consultar y actualizar identidad, impuestos, Pago Móvil y pasarelas registrando auditoría WORM e invalidando Redis (CU-11 / RN-E03-01.2)', function () {
     $token = buildSettingsJwtForTenant(SETTINGS_PRO_SCHEMA, SETTINGS_PRO_UUID, 'owner');
 
     $getResponse = $this->withHeaders([
@@ -219,7 +219,7 @@ it('permite al owner de una tienda en Plan Pro consultar y actualizar identidad,
     expect($cachedDomain)->not->toBeNull();
 });
 
-it('bloquea con HTTP 422 la activación de pasarelas externas (Stripe/MP/PayPal) si la tienda opera bajo el Plan Básico Single, pero permite actualizar Pago Móvil', function () {
+it('bloquea con HTTP 422 la activación de pasarelas externas (Stripe/MP/PayPal) si la tienda opera bajo el Plan Emprendedor, pero permite actualizar Pago Móvil', function () {
     $token = buildSettingsJwtForTenant(SETTINGS_BASIC_SCHEMA, SETTINGS_BASIC_UUID, 'owner');
 
     $invalidGatewayPayload = [
@@ -265,7 +265,7 @@ it('bloquea con HTTP 422 la activación de pasarelas externas (Stripe/MP/PayPal)
     $rejected->assertStatus(422)
         ->assertJsonValidationErrors(['payment_methods.gateways']);
 
-    // Ahora enviamos con pasarelas deshabilitadas (exclusivo Pago Móvil en Plan Básico)
+    // Ahora enviamos con pasarelas deshabilitadas (exclusivo Pago Móvil en Plan Emprendedor)
     $invalidGatewayPayload['payment_methods']['gateways']['stripe']['enabled'] = false;
 
     $accepted = $this->withHeaders([

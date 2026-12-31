@@ -78,7 +78,7 @@ class CheckoutOrderRequest extends FormRequest
                 'min:1',
             ],
 
-            // Reglas condicionales para Pago Móvil (en modalidad Single o cuando el comprador en Plan Pro elige Pago Móvil)
+            // Reglas condicionales para Pago Móvil (en modalidad Single o cuando el comprador en Plan Crecimiento o Consolidado elige Pago Móvil)
             'pago_movil'               => [Rule::requiredIf($isPagoMovil), 'nullable', 'array'],
             'pago_movil.bank_code'     => [Rule::requiredIf($isPagoMovil), 'string', 'max:10'],
             'pago_movil.id_number'     => [Rule::requiredIf($isPagoMovil), 'string', 'max:20', 'regex:/^[VEJPGvejpg][0-9\-]+$/'],

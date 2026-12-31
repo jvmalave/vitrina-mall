@@ -151,8 +151,8 @@ describe('Sprint 7 — Consola Central SuperAdmin (Épica 2 Gobernanza Bi-Nivel 
       data: [
         {
           id: 1,
-          name: 'Plan Básico',
-          slug: 'basico',
+          name: 'Plan Emprendedor',
+          slug: 'emprendedor',
           level: 1,
           monthly_price: '29.00',
           max_products: 50,

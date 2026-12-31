@@ -53,11 +53,11 @@ beforeEach(function (): void {
     DB::table('tenancy.plans')->updateOrInsert(
         ['level' => 2],
         [
-            'name'               => 'Plan Pro',
-            'slug'               => 'pro',
-            'monthly_price'      => '79.0000',
+            'name'               => 'Plan Crecimiento',
+            'slug'               => 'crecimiento',
+            'monthly_price'      => '12.0000',
             'max_products'       => 200,
-            'commission_rate'    => '1.00',
+            'commission_rate'    => '0.00',
             'has_academy_access' => true,
             'is_active'          => true,
             'created_at'         => now('UTC'),
@@ -65,7 +65,7 @@ beforeEach(function (): void {
         ]
     );
 
-    // 2. Registrar tenant de prueba con Plan Pro (Pago Móvil + Stripe habilitados)
+    // 2. Registrar tenant de prueba con Plan Crecimiento (Pago Móvil + Stripe habilitados)
     $this->tenantId = DB::table('tenancy.tenants')->insertGetId([
         'uuid'         => $this->tenantUuid,
         'community_id' => $this->communityId,
