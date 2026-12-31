@@ -23,7 +23,7 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: vitrina_mall_db
+          POSTGRES_DB: vitrina_mall_test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: secret
         ports:
@@ -73,7 +73,7 @@ jobs:
           php artisan key:generate --force
           grep -q "^JWT_SECRET=" .env || echo "JWT_SECRET=base64:VitrinaMallCiTestingJwtSecretKey2026ABCDEFGH=" >> .env
           php artisan jwt:secret --force || true
-          PGPASSWORD=secret psql -h 127.0.0.1 -U postgres -d vitrina_mall_db -c 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp";'
+          PGPASSWORD=secret psql -h 127.0.0.1 -U postgres -d vitrina_mall_test -c 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp";'
 
       - name: Ejecutar migraciones centrales y pruebas Pest
         working-directory: backend
@@ -82,7 +82,7 @@ jobs:
           DB_CONNECTION: pgsql
           DB_HOST: 127.0.0.1
           DB_PORT: 5432
-          DB_DATABASE: vitrina_mall_db
+          DB_DATABASE: vitrina_mall_test
           DB_USERNAME: postgres
           DB_PASSWORD: secret
           REDIS_HOST: 127.0.0.1
@@ -93,6 +93,7 @@ jobs:
           EVOLUTION_API_BASE_URL: http://127.0.0.1:8080
         run: |
           php artisan migrate --path=database/migrations/central --force
+          php artisan migrate --force
           ./vendor/bin/pest
 
   frontend-nx:
