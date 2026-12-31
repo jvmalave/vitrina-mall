@@ -61,6 +61,7 @@ class TenantSettingsService
                 ],
             ],
             'credit'          => $normalized['credit'],
+            'communications'  => $normalized['communications'],
         ];
     }
 
@@ -105,6 +106,12 @@ class TenantSettingsService
         $allowsBinance    = (bool) ($storePmCaps['binance'] ?? false);
         $allowsPaypal     = (bool) ($storePmCaps['paypal'] ?? false);
         $allowsCredit     = (bool) ($beforeNormalized['plan']['features']['customer_credit']['enabled'] ?? ((int) ($row->plan_level ?? 1) >= 2));
+
+        $commCaps               = $beforeNormalized['plan']['features']['communications'] ?? [];
+        $updatePlanLevel        = (int) ($row->plan_level ?? 1);
+        $allowsPublicQa         = (bool) ($commCaps['public_qa'] ?? true);
+        $allowsPrivateMessaging = (bool) ($commCaps['private_messaging'] ?? ($updatePlanLevel >= 2));
+        $allowsAiAssistant      = (bool) ($commCaps['ai_assistant'] ?? ($updatePlanLevel >= 3));
 
         $existingSettings = json_decode($row->settings ?? '{}', true) ?: [];
 
@@ -180,6 +187,13 @@ class TenantSettingsService
             'auto_block_high_risk'    => (bool) ($incomingCredit['auto_block_high_risk'] ?? true),
         ];
 
+        $incomingComm = $validated['communications'] ?? $beforeNormalized['communications'];
+        $communications = [
+            'public_qa_enabled'         => $allowsPublicQa ? (bool) ($incomingComm['public_qa_enabled'] ?? true) : false,
+            'private_messaging_enabled' => $allowsPrivateMessaging ? (bool) ($incomingComm['private_messaging_enabled'] ?? true) : false,
+            'ai_assistant_enabled'      => $allowsAiAssistant ? (bool) ($incomingComm['ai_assistant_enabled'] ?? true) : false,
+        ];
+
         $allowsLegacyGw = (int) ($row->plan_level ?? 1) >= 2;
         $gateways = [
             'stripe' => [
@@ -231,6 +245,7 @@ class TenantSettingsService
                 'gateways'   => $gateways,
             ],
             'credit'          => $credit,
+            'communications'  => $communications,
         ]);
 
         $newName = trim((string) $validated['name']);
@@ -385,6 +400,7 @@ class TenantSettingsService
         $binance = $paymentMethods['binance'] ?? [];
         $gateways = $paymentMethods['gateways'] ?? [];
         $credit = $settings['credit'] ?? [];
+        $communications = $settings['communications'] ?? [];
 
         $planLevel = (int) ($row->plan_level ?? 1);
         $features = is_string($row->plan_features ?? null)
@@ -404,11 +420,34 @@ class TenantSettingsService
         $allowsGateways   = $planLevel >= 2;
         $allowsCredit     = (bool) ($features['customer_credit']['enabled'] ?? ($planLevel >= 2));
 
+        // Doble compuerta de comunicaciones: techo del plan SaaS + interruptores del comerciante
+        $commCaps               = $features['communications'] ?? [];
+        $allowsPublicQa         = (bool) ($commCaps['public_qa'] ?? true);
+        $allowsPrivateMessaging = (bool) ($commCaps['private_messaging'] ?? ($planLevel >= 2));
+        $allowsQuickReplies     = (bool) ($commCaps['quick_replies'] ?? ($planLevel >= 2));
+        $allowsAiAssistant      = (bool) ($commCaps['ai_assistant'] ?? ($planLevel >= 3));
+
+        $publicQaEnabled         = $allowsPublicQa
+            ? (array_key_exists('public_qa_enabled', $communications) ? (bool) $communications['public_qa_enabled'] : true)
+            : false;
+        $privateMessagingEnabled = $allowsPrivateMessaging
+            ? (array_key_exists('private_messaging_enabled', $communications) ? (bool) $communications['private_messaging_enabled'] : true)
+            : false;
+        $aiAssistantEnabled      = $allowsAiAssistant
+            ? (array_key_exists('ai_assistant_enabled', $communications) ? (bool) $communications['ai_assistant_enabled'] : true)
+            : false;
+
         $defaultPlanNames = [
             0 => 'Plan Demo',
             1 => 'Plan Emprendedor',
             2 => 'Plan Crecimiento',
             3 => 'Plan Consolidado',
+        ];
+        $defaultPlanSlugs = [
+            0 => 'demo',
+            1 => 'emprendedor',
+            2 => 'crecimiento',
+            3 => 'consolidado',
         ];
         $defaultMaxProducts = [0 => 15, 1 => 40, 2 => 200, 3 => 800];
         $defaultAiCredits = [0 => 20, 1 => 50, 2 => 200, 3 => 500];
@@ -429,7 +468,7 @@ class TenantSettingsService
             'plan'           => [
                 'level'                   => $planLevel,
                 'name'                    => (string) ($row->plan_name ?? ($defaultPlanNames[$planLevel] ?? 'Plan Emprendedor')),
-                'slug'                    => (string) ($row->plan_slug ?? 'basico'),
+                'slug'                    => (string) ($row->plan_slug ?? ($defaultPlanSlugs[$planLevel] ?? 'emprendedor')),
                 'subscription_status'     => (string) ($row->subscription_status ?? 'active'),
                 'max_products'            => (int) ($row->max_products ?? ($defaultMaxProducts[$planLevel] ?? 40)),
                 'commission_rate'         => bcadd((string) ($row->commission_rate ?? '0.00'), '0', 2),
@@ -513,6 +552,20 @@ class TenantSettingsService
                 'default_initial_percent' => max(0, min(90, (int) ($credit['default_initial_percent'] ?? 30))),
                 'max_installments'        => max(1, min(12, (int) ($credit['max_installments'] ?? 4))),
                 'auto_block_high_risk'    => (bool) ($credit['auto_block_high_risk'] ?? true),
+            ],
+            'communications' => [
+                'public_qa_allowed_by_plan'         => $allowsPublicQa,
+                'private_messaging_allowed_by_plan' => $allowsPrivateMessaging,
+                'quick_replies_allowed_by_plan'     => $allowsQuickReplies,
+                'ai_assistant_allowed_by_plan'      => $allowsAiAssistant,
+                'public_qa_enabled'                 => $publicQaEnabled,
+                'private_messaging_enabled'         => $privateMessagingEnabled,
+                'ai_assistant_enabled'              => $aiAssistantEnabled,
+                'public_qa'                         => $publicQaEnabled,
+                'private_messaging'                 => $privateMessagingEnabled,
+                'quick_replies'                     => $allowsQuickReplies && ($publicQaEnabled || $privateMessagingEnabled),
+                'ai_assistant'                      => $aiAssistantEnabled,
+                'min_answers_for_sla_badge'         => 3,
             ],
         ];
     }

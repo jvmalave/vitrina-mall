@@ -58,11 +58,11 @@ export class SettingsComponent implements OnInit {
   // Información de Gobernanza del Plan de Suscripción
   readonly planInfo = signal<TenantPlanInfo>({
     level: 1,
-    name: 'Plan Básico (Single)',
-    slug: 'basico',
+    name: 'Plan Emprendedor',
+    slug: 'emprendedor',
     subscription_status: 'active',
-    max_products: 100,
-    commission_rate: '2.50',
+    max_products: 40,
+    commission_rate: '0.00',
     has_academy_access: true,
     allows_payment_gateways: false,
     payment_tier: 'single',
@@ -71,7 +71,7 @@ export class SettingsComponent implements OnInit {
   readonly communityName = signal<string>('');
   readonly tenantSlug = signal<string>('');
 
-  // Computed: Determina si el plan suscrito habilita pasarelas automatizadas (Pro = 2 / Enterprise = 3)
+  // Computed: Determina si el plan suscrito habilita pasarelas automatizadas (Crecimiento = 2 / Consolidado = 3)
   readonly allowsPaymentGateways = computed<boolean>(() => {
     const plan = this.planInfo();
     return plan.level >= 2 && plan.allows_payment_gateways;
@@ -87,7 +87,7 @@ export class SettingsComponent implements OnInit {
   // 2. Branding de Vitrina PWA, Finanzas y Tasa Oficial BCV (SSOT Readonly)
   readonly primaryColor = signal<string>('#0F172A');
   readonly secondaryColor = signal<string>('#3B82F6');
-  readonly activeSettingsTab = signal<'branding' | 'finance' | 'gateways' | 'team'>('branding');
+  readonly activeSettingsTab = signal<'branding' | 'finance' | 'gateways' | 'communications' | 'team'>('branding');
   readonly logoUrl = signal<string>('');
   readonly bannerUrl = signal<string>('');
   readonly bannerTitle = signal<string>('');
@@ -102,13 +102,13 @@ export class SettingsComponent implements OnInit {
   readonly bcvValueDate = signal<string>('');
   readonly bcvSource = signal<string>('BCV_OFFICIAL');
 
-  // 3. Método de Pago: Pago Móvil (Disponible en Básico, Pro y Enterprise)
+  // 3. Método de Pago: Pago Móvil (Disponible en Demo, Emprendedor, Crecimiento y Consolidado)
   readonly pagoMovilEnabled = signal<boolean>(true);
   readonly pagoMovilBankCode = signal<string>('0102');
   readonly pagoMovilPhone = signal<string>('');
   readonly pagoMovilIdNumber = signal<string>('');
 
-  // 4. Pasarelas Automatizadas (Exclusivas para Plan Pro y Enterprise)
+  // 4. Pasarelas Automatizadas (Exclusivas para Plan Crecimiento y Consolidado)
   readonly stripeEnabled = signal<boolean>(false);
   readonly stripePublicKey = signal<string>('');
   readonly stripeSecretKey = signal<string>('');
@@ -144,6 +144,31 @@ export class SettingsComponent implements OnInit {
   readonly allowsCredit = computed<boolean>(() => {
     const f = (this.planInfo().features as any)?.customer_credit;
     return f ? !!f.enabled : this.planInfo().level >= 2;
+  });
+
+  // 6. Comunicaciones (Gobernanza de doble compuerta: Plan SaaS + Interruptores del Comerciante)
+  readonly publicQaEnabled = signal<boolean>(true);
+  readonly privateMessagingEnabled = signal<boolean>(false);
+  readonly aiAssistantEnabled = signal<boolean>(false);
+
+  readonly allowsPublicQaByPlan = computed<boolean>(() => {
+    const f = this.planInfo().features?.communications;
+    return f?.public_qa !== undefined ? Boolean(f.public_qa) : true;
+  });
+
+  readonly allowsPrivateMessagingByPlan = computed<boolean>(() => {
+    const f = this.planInfo().features?.communications;
+    return f?.private_messaging !== undefined ? Boolean(f.private_messaging) : this.planInfo().level >= 2;
+  });
+
+  readonly allowsQuickRepliesByPlan = computed<boolean>(() => {
+    const f = this.planInfo().features?.communications;
+    return f?.quick_replies !== undefined ? Boolean(f.quick_replies) : this.planInfo().level >= 2;
+  });
+
+  readonly allowsAiAssistantByPlan = computed<boolean>(() => {
+    const f = this.planInfo().features?.communications;
+    return f?.ai_assistant !== undefined ? Boolean(f.ai_assistant) : this.planInfo().level >= 3;
   });
 
   readonly allowsZelle = computed<boolean>(() => {
@@ -237,7 +262,7 @@ export class SettingsComponent implements OnInit {
   }
 
 
-  setSettingsTab(tab: 'branding' | 'finance' | 'gateways' | 'team'): void {
+  setSettingsTab(tab: 'branding' | 'finance' | 'gateways' | 'communications' | 'team'): void {
     this.activeSettingsTab.set(tab);
   }
 
@@ -523,6 +548,21 @@ export class SettingsComponent implements OnInit {
       this.paypalClientId.set(gw.paypal?.client_id || '');
       this.paypalSecretKey.set(gw.paypal?.secret_key || '');
     }
+
+    const comm = data.communications;
+    if (comm) {
+      this.publicQaEnabled.set(this.allowsPublicQaByPlan() ? Boolean(comm.public_qa_enabled) : false);
+      this.privateMessagingEnabled.set(
+        this.allowsPrivateMessagingByPlan() ? Boolean(comm.private_messaging_enabled) : false
+      );
+      this.aiAssistantEnabled.set(
+        this.allowsAiAssistantByPlan() ? Boolean(comm.ai_assistant_enabled) : false
+      );
+    } else {
+      this.publicQaEnabled.set(this.allowsPublicQaByPlan());
+      this.privateMessagingEnabled.set(this.allowsPrivateMessagingByPlan());
+      this.aiAssistantEnabled.set(this.allowsAiAssistantByPlan());
+    }
   }
 
   onSaveSettings(): void {
@@ -610,6 +650,12 @@ export class SettingsComponent implements OnInit {
     };
 
     this.isSaving.set(true);
+    payload.communications = {
+      public_qa_enabled: this.allowsPublicQaByPlan() ? this.publicQaEnabled() : false,
+      private_messaging_enabled: this.allowsPrivateMessagingByPlan() ? this.privateMessagingEnabled() : false,
+      ai_assistant_enabled: this.allowsAiAssistantByPlan() ? this.aiAssistantEnabled() : false,
+    };
+
     this.settingsService.updateAdminSettings(payload).subscribe({
       next: (res) => {
         this.isSaving.set(false);

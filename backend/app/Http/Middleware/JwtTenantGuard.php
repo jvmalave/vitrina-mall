@@ -32,17 +32,27 @@ class JwtTenantGuard
         $tokenSub = null;
         $tokenRole = null;
 
-        try {
-            $payload = auth()->guard('api')->payload();
-            $tokenTenantId = $payload->get('tenant_id');
-            $tokenSub = $payload->get('sub');
-            $tokenRole = $payload->get('role');
-        } catch (\Throwable) {
-            // Fallback a decodificación de Bearer Token HS256 nativo
-        }
-
+        // Priorizar credenciales explícitas de la petición actual (Bearer o cookie HttpOnly)
+        // para evitar contaminación del singleton auth()->guard('api') entre peticiones consecutivas.
+        $bearerToken = $request->bearerToken();
         $adminCookieToken = $request->cookie('vitrina_admin_jwt');
-        if (! $tokenTenantId && is_string($adminCookieToken) && $adminCookieToken !== '') {
+
+        if (is_string($bearerToken) && $bearerToken !== '') {
+            try {
+                $payload = auth()->guard('api')->setToken($bearerToken)->getPayload();
+                $tokenTenantId = $payload->get('tenant_id');
+                $tokenSub = $payload->get('sub');
+                $tokenRole = $payload->get('role');
+            } catch (\Throwable) {
+                // Fallback a decodificación de Bearer Token HS256 nativo en pruebas sintéticas
+                $decoded = $this->decodeBearerPayload($bearerToken);
+                if (is_array($decoded)) {
+                    $tokenTenantId = $decoded['tenant_id'] ?? null;
+                    $tokenSub = $decoded['sub'] ?? null;
+                    $tokenRole = $decoded['role'] ?? null;
+                }
+            }
+        } elseif (is_string($adminCookieToken) && $adminCookieToken !== '') {
             try {
                 $payload = auth()->guard('api')->setToken($adminCookieToken)->getPayload();
                 $tokenTenantId = $payload->get('tenant_id');
@@ -54,14 +64,14 @@ class JwtTenantGuard
                     'error'   => 'Sesión administrativa expirada o inválida.',
                 ], Response::HTTP_UNAUTHORIZED);
             }
-        }
-
-        if (! $tokenTenantId && $request->bearerToken()) {
-            $decoded = $this->decodeBearerPayload($request->bearerToken());
-            if (is_array($decoded)) {
-                $tokenTenantId = $decoded['tenant_id'] ?? null;
-                $tokenSub = $decoded['sub'] ?? null;
-                $tokenRole = $decoded['role'] ?? null;
+        } else {
+            try {
+                $payload = auth()->guard('api')->payload();
+                $tokenTenantId = $payload->get('tenant_id');
+                $tokenSub = $payload->get('sub');
+                $tokenRole = $payload->get('role');
+            } catch (\Throwable) {
+                // Sin token en cabecera, cookie ni sesión del guard
             }
         }
 

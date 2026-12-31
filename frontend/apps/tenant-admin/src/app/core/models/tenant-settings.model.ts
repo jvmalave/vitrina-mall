@@ -34,6 +34,12 @@ export interface TenantPlanFeatures {
     mentorship?: boolean;
     mall_featured_badge?: boolean;
   };
+  communications?: {
+    public_qa?: boolean;
+    private_messaging?: boolean;
+    quick_replies?: boolean;
+    ai_assistant?: boolean;
+  };
 }
 
 export interface TenantPlanInfo {
@@ -150,6 +156,21 @@ export interface TenantPaymentMethodsSettings {
   };
 }
 
+export interface TenantCommunicationsSettings {
+  public_qa_allowed_by_plan?: boolean;
+  private_messaging_allowed_by_plan?: boolean;
+  quick_replies_allowed_by_plan?: boolean;
+  ai_assistant_allowed_by_plan?: boolean;
+  public_qa_enabled: boolean;
+  private_messaging_enabled: boolean;
+  ai_assistant_enabled: boolean;
+  public_qa?: boolean;
+  private_messaging?: boolean;
+  quick_replies?: boolean;
+  ai_assistant?: boolean;
+  min_answers_for_sla_badge?: number;
+}
+
 export interface TenantAdminSettingsDTO {
   tenant_uuid: string;
   name: string;
@@ -163,9 +184,15 @@ export interface TenantAdminSettingsDTO {
   branding: TenantBrandingSettings;
   financial: TenantFinancialSettings;
   payment_methods: TenantPaymentMethodsSettings;
+  communications?: TenantCommunicationsSettings;
 }
 
 export interface UpdateTenantSettingsPayload {
+  communications?: {
+    public_qa_enabled: boolean;
+    private_messaging_enabled: boolean;
+    ai_assistant_enabled: boolean;
+  };
   credit?: {
     enabled: boolean;
     allow_pos: boolean;

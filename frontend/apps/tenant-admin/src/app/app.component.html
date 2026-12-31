@@ -279,6 +279,32 @@
           </a>
         }
 
+        <!-- Atención al Cliente (owner, manager y staff pueden responder preguntas públicas) -->
+        <div
+          class="sidebar-section-label px-2 mb-1"
+          [class.mt-3]="authService.currentRole() !== 'staff' || authService.canOperatePos()"
+        >
+          Atención
+        </div>
+        <a
+          routerLink="/communications"
+          routerLinkActive="active"
+          class="sidebar-link justify-content-between"
+          (click)="closeMobileDrawer()"
+          title="Bandeja Unificada de Consultas y Mensajes"
+        >
+          <span class="d-flex align-items-center gap-3 min-w-0">
+            <span class="sidebar-icon">💬</span>
+            <span class="sidebar-text">Consultas</span>
+          </span>
+          @if (pendingQuestionsBadge()) {
+            <span
+              class="badge rounded-pill bg-primary sidebar-badge"
+              data-testid="sidebar-questions-badge"
+            >{{ pendingQuestionsBadge() }}</span>
+          }
+        </a>
+
         <!-- Grupo 2: Catálogo e Inventario (Productos e Inventario habilitados para staff) -->
         <div
           class="sidebar-section-label px-2 mb-1"

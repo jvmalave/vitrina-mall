@@ -162,6 +162,17 @@ export const routes: Route[] = [
     data: { roles: ['owner', 'manager'] },
   },
 
+  // Bandeja Unificada de Comunicaciones: Q&A Público (Etapa 1) y Mensajería Privada (Etapa 2)
+  {
+    path: 'communications',
+    loadComponent: () =>
+      import('./features/communications/communications-inbox.component').then(
+        (m) => m.CommunicationsInboxComponent
+      ),
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['owner', 'manager', 'staff'] },
+  },
+
   // Gestión de seguridad y contraseña propia (owner, manager, staff - US-E01-05)
   {
     path: 'security',

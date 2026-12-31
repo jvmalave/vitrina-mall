@@ -27,6 +27,11 @@ class RouteThresholdResolver
             return new RateLimitConfig(maxRequests: 5, windowSeconds: 60);
         }
 
+        // Cuota antispam dedicada para envío de preguntas en fichas de productos (5 req/min por tenant:IP)
+        if ($request->isMethod('POST') && preg_match('#^api/v1/products/[^/]+/questions$#', $path) === 1) {
+            return new RateLimitConfig(maxRequests: 5, windowSeconds: 60);
+        }
+
         // Cuota general para catálogo, inventario y consultas comerciales
         return new RateLimitConfig(maxRequests: 60, windowSeconds: 60);
     }

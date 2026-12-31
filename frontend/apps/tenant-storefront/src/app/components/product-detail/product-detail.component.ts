@@ -9,12 +9,13 @@ import { CatalogClientService } from '../../services/catalog-client.service';
 import { ProductVariantStateService } from '../../services/product-variant-state.service';
 import { CartClientService } from '../../services/cart-client.service';
 import { FlashCountdownComponent } from '../flash-countdown/flash-countdown.component';
+import { ProductQuestionsComponent } from '../product-questions/product-questions.component';
 import { ProductAggregate } from '../../models/product-aggregate.model';
 
 @Component({
   selector: 'vm-product-detail',
   standalone: true,
-  imports: [RouterLink, CommonModule, FlashCountdownComponent],
+  imports: [RouterLink, CommonModule, FlashCountdownComponent, ProductQuestionsComponent],
   templateUrl: './product-detail.component.html',
   styleUrls: ['./product-detail.component.scss'],
   providers: [ProductVariantStateService],
@@ -29,6 +30,7 @@ export class ProductDetailComponent implements OnInit {
 
   // Bandera reactiva para prevenir dobles envíos y reflejar estado en UI
   public readonly isAddingToCart = signal<boolean>(false);
+  public readonly activeProductSlug = signal<string>('');
 
   // Señal local para sobreescribir la imagen seleccionada manualmente por el usuario
   private readonly manualSelectedImage = signal<any | null>(null);
@@ -57,6 +59,7 @@ export class ProductDetailComponent implements OnInit {
     this.route.paramMap.subscribe((params) => {
       const slug = params.get('slug');
       if (slug) {
+        this.activeProductSlug.set(slug);
         this.loadProduct(slug);
       }
     });

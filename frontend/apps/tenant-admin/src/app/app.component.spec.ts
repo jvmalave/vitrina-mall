@@ -94,8 +94,15 @@ describe('AppComponent (Identidad Dinámica Multi-Tenant, Sidebar y Shell Móvil
       meta: { current_page: 1, last_page: 1, per_page: 15, total: 4 },
     });
 
+    const pendingQReq = httpMock.expectOne('/api/v1/admin/questions/pending-count');
+    pendingQReq.flush({
+      status: 'success',
+      data: { pending_count: 3 },
+    });
+
     fixture.detectChanges();
     expect(app.tenantName()).toBe('Dulcería Dulce Bocado');
+    expect(app.pendingQuestionsBadge()).toBe('3');
     expect(app.communityName()).toBe('Sebucán');
     expect(app.tenantInitials()).toBe('DD');
     expect(app.pendingOrdersBadge()).toBe('4');
@@ -148,8 +155,15 @@ describe('AppComponent (Identidad Dinámica Multi-Tenant, Sidebar y Shell Móvil
       },
     });
 
+    const pendingQStaff1 = httpMock.expectOne('/api/v1/admin/questions/pending-count');
+    pendingQStaff1.flush({
+      status: 'success',
+      data: { pending_count: 1 },
+    });
+
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Consultas');
     expect(compiled.textContent).toContain('Productos');
     expect(compiled.textContent).toContain('Inventario Batch');
     expect(compiled.textContent).not.toContain('Pedidos y Pagos');
@@ -185,6 +199,12 @@ describe('AppComponent (Identidad Dinámica Multi-Tenant, Sidebar y Shell Móvil
         community_name: 'El Encantado',
         community_slug: 'elencantado',
       },
+    });
+
+    const pendingQStaff2 = httpMock.expectOne('/api/v1/admin/questions/pending-count');
+    pendingQStaff2.flush({
+      status: 'success',
+      data: { pending_count: 0 },
     });
 
     fixture.detectChanges();

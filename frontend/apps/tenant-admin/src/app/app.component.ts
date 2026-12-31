@@ -6,6 +6,7 @@ import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { AuthClientService } from './core/services/auth-client.service';
 import { OrderAdminService } from './core/services/order-admin.service';
+import { ProductQuestionAdminService } from './core/services/product-question-admin.service';
 import { PwaAdminInstallService } from './core/services/pwa-admin-install.service';
 import { PwaUpdateService } from './core/services/pwa-update.service';
 import { TenantSettingsClientService } from './core/services/tenant-settings-client.service';
@@ -39,11 +40,13 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   readonly authService = inject(AuthClientService);
   readonly orderAdminService = inject(OrderAdminService);
+  readonly questionAdminService = inject(ProductQuestionAdminService);
   readonly pwaUpdate = inject(PwaUpdateService);
   readonly pwaInstall = inject(PwaAdminInstallService);
   private readonly tenantSettingsClient = inject(TenantSettingsClientService);
   private readonly subscriptions = new Subscription();
   private lastOrdersSyncUserKey = '';
+  private lastQuestionsSyncUserKey = '';
 
   constructor() {
     effect(() => {
@@ -67,15 +70,25 @@ export class AppComponent implements OnInit, OnDestroy {
 
       if (!authenticated) {
         this.lastOrdersSyncUserKey = '';
+        this.lastQuestionsSyncUserKey = '';
         this.orderAdminService.resetPendingCount();
+        this.questionAdminService.resetPendingCount();
         return;
       }
 
+      const syncKey = `${userId}:${role}`;
+
       if (role === 'owner' || role === 'manager') {
-        const syncKey = `${userId}:${role}`;
         if (this.lastOrdersSyncUserKey !== syncKey) {
           this.lastOrdersSyncUserKey = syncKey;
           this.orderAdminService.refreshPendingCount().subscribe();
+        }
+      }
+
+      if (role === 'owner' || role === 'manager' || role === 'staff') {
+        if (this.lastQuestionsSyncUserKey !== syncKey) {
+          this.lastQuestionsSyncUserKey = syncKey;
+          this.questionAdminService.refreshPendingCount().subscribe();
         }
       }
     });
@@ -104,6 +117,14 @@ export class AppComponent implements OnInit, OnDestroy {
 
   readonly pendingOrdersBadge = computed(() => {
     const count = this.orderAdminService.pendingOrdersCount();
+    if (count <= 0) {
+      return '';
+    }
+    return count > 99 ? '99+' : String(count);
+  });
+
+  readonly pendingQuestionsBadge = computed(() => {
+    const count = this.questionAdminService.pendingQuestionsCount();
     if (count <= 0) {
       return '';
     }
