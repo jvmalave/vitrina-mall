@@ -1,0 +1,462 @@
+<div class="container-fluid py-3 py-md-4 communications-page">
+  <!-- Encabezado principal -->
+  <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
+    <div>
+      <h1 class="h4 fw-bold text-dark mb-1">Bandeja de Comunicaciones</h1>
+      <p class="text-secondary small mb-0">
+        Atiende preguntas de clientes sobre tus productos y construye confianza comunitaria con respuestas ágiles.
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      @if (sla()?.show_badge && sla()?.label) {
+        <span class="sla-pill sla-pill-active" data-testid="inbox-sla-badge">
+          <span class="sla-dot"></span>
+          {{ sla()!.label }}
+        </span>
+      } @else if (sla()) {
+        <span class="sla-pill sla-pill-pending" data-testid="inbox-sla-progress">
+          Faltan {{ pendingAnswersForSlaBadge() }} respuesta(s) para mostrar tu insignia de rapidez
+        </span>
+      }
+
+      @if (isManagementRole()) {
+        <a routerLink="/settings" class="btn btn-sm btn-outline-secondary rounded-3 fw-semibold">
+          ⚙️ Configurar canales
+        </a>
+      }
+    </div>
+  </div>
+
+  <!-- Pestañas de Bandeja Unificada -->
+  <ul class="nav nav-tabs comm-tabs mb-4" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link fw-semibold d-inline-flex align-items-center gap-2"
+        [class.active]="activeTab() === 'public_qa'"
+        (click)="setTab('public_qa')"
+        data-testid="tab-public-qa"
+      >
+        <span>💬 Preguntas Públicas</span>
+        @if (counts().pending > 0) {
+          <span class="badge rounded-pill bg-danger">{{ counts().pending }}</span>
+        }
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link fw-semibold d-inline-flex align-items-center gap-2"
+        [class.active]="activeTab() === 'private_messages'"
+        (click)="setTab('private_messages')"
+        data-testid="tab-private-messages"
+      >
+        <span>🔒 Mensajes Privados</span>
+        @if (!allowsPrivateMessagingByPlan()) {
+          <span class="badge rounded-pill bg-primary-subtle text-primary">Plan Crecimiento</span>
+        } @else {
+          <span class="badge rounded-pill bg-secondary-subtle text-secondary">Etapa 2</span>
+        }
+      </button>
+    </li>
+  </ul>
+
+  <!-- =================================================================== -->
+  <!-- PESTAÑA 1: PREGUNTAS Y RESPUESTAS PÚBLICAS (ETAPA 1)                -->
+  <!-- =================================================================== -->
+  @if (activeTab() === 'public_qa') {
+    @if (isPublicQaPaused()) {
+      <div class="alert alert-warning border-warning-subtle d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-3 mb-4" role="status">
+        <div>
+          <strong>Recepción de nuevas preguntas pausada.</strong>
+          Los compradores no ven el formulario en tu Storefront, pero puedes seguir respondiendo y moderando el histórico aquí.
+        </div>
+        @if (isManagementRole()) {
+          <a routerLink="/settings" class="btn btn-sm btn-warning fw-semibold">
+            Reactivar en Ajustes
+          </a>
+        }
+      </div>
+    }
+
+    <!-- Tarjetas KPI rápidas -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3">
+        <div class="card border-subtle rounded-4 p-3 h-100 kpi-card">
+          <div class="small text-secondary fw-medium">Pendientes</div>
+          <div class="fs-4 fw-bold text-danger mt-1">{{ counts().pending }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card border-subtle rounded-4 p-3 h-100 kpi-card">
+          <div class="small text-secondary fw-medium">Respondidas</div>
+          <div class="fs-4 fw-bold text-success mt-1">{{ counts().answered }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card border-subtle rounded-4 p-3 h-100 kpi-card">
+          <div class="small text-secondary fw-medium">Ocultas</div>
+          <div class="fs-4 fw-bold text-secondary mt-1">{{ counts().hidden }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card border-subtle rounded-4 p-3 h-100 kpi-card">
+          <div class="small text-secondary fw-medium">Total histórico</div>
+          <div class="fs-4 fw-bold text-dark mt-1">{{ counts().total }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Barra de filtros y búsqueda -->
+    <div class="card border-subtle rounded-4 p-3 mb-4 bg-white">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Filtrar preguntas por estado">
+          <button
+            type="button"
+            class="btn"
+            [ngClass]="statusFilter() === 'all' ? 'btn-dark' : 'btn-outline-secondary'"
+            (click)="setStatusFilter('all')"
+          >
+            Todas ({{ counts().total }})
+          </button>
+          <button
+            type="button"
+            class="btn"
+            [ngClass]="statusFilter() === 'pending' ? 'btn-danger' : 'btn-outline-secondary'"
+            (click)="setStatusFilter('pending')"
+          >
+            Pendientes ({{ counts().pending }})
+          </button>
+          <button
+            type="button"
+            class="btn"
+            [ngClass]="statusFilter() === 'answered' ? 'btn-success' : 'btn-outline-secondary'"
+            (click)="setStatusFilter('answered')"
+          >
+            Respondidas ({{ counts().answered }})
+          </button>
+          <button
+            type="button"
+            class="btn"
+            [ngClass]="statusFilter() === 'hidden' ? 'btn-secondary' : 'btn-outline-secondary'"
+            (click)="setStatusFilter('hidden')"
+          >
+            Ocultas ({{ counts().hidden }})
+          </button>
+        </div>
+
+        <form class="d-flex align-items-center gap-2 search-form" (submit)="onSearchSubmit($event)">
+          <input
+            type="search"
+            class="form-control form-control-sm"
+            placeholder="Buscar por producto, pregunta o cliente..."
+            [value]="searchQuery()"
+            (input)="onSearchInput($event)"
+          />
+          <button type="submit" class="btn btn-sm btn-dark px-3">Buscar</button>
+          @if (searchQuery().trim()) {
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="onClearSearch()">
+              Limpiar
+            </button>
+          }
+        </form>
+      </div>
+    </div>
+
+    <!-- Estados de carga, error, vacío o listado -->
+    @if (questionService.loading()) {
+      <div class="d-flex flex-column gap-3" aria-busy="true">
+        @for (row of [1, 2, 3]; track row) {
+          <div class="card border-subtle rounded-4 p-4 bg-white">
+            <div class="skeleton-bar w-25 mb-2"></div>
+            <div class="skeleton-bar w-75 mb-2"></div>
+            <div class="skeleton-bar w-50"></div>
+          </div>
+        }
+      </div>
+    } @else if (loadError()) {
+      <div class="alert alert-danger d-flex align-items-center justify-content-between rounded-4">
+        <span>{{ loadError() }}</span>
+        <button type="button" class="btn btn-sm btn-outline-danger" (click)="loadInbox(currentPage())">
+          Reintentar
+        </button>
+      </div>
+    } @else if (questionService.questions().length === 0) {
+      <div class="card border-subtle rounded-4 p-5 text-center bg-white">
+        <div class="fs-2 mb-2">💬</div>
+        <h2 class="h6 fw-bold text-dark mb-1">Sin consultas en esta vista</h2>
+        <p class="text-secondary small mb-0">
+          Cuando tus vecinos formulen preguntas en las fichas de tus productos aparecerán aquí en orden de prioridad.
+        </p>
+      </div>
+    } @else {
+      <div class="d-flex flex-column gap-3">
+        @for (q of questionService.questions(); track q.id) {
+          <article
+            class="card border-subtle rounded-4 p-3 p-md-4 bg-white question-card"
+            [class.question-card-pending]="q.status === 'pending'"
+            [class.question-card-pinned]="q.is_pinned"
+            [class.question-card-hidden]="q.status === 'hidden'"
+          >
+            <!-- Cabecera de tarjeta -->
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge rounded-pill bg-light text-dark border fw-semibold">
+                  📦 {{ q.product?.name || 'Producto del catálogo' }}
+                </span>
+
+                @if (q.status === 'pending') {
+                  <span class="badge rounded-pill bg-danger-subtle text-danger">Pendiente</span>
+                } @else if (q.status === 'answered') {
+                  <span class="badge rounded-pill bg-success-subtle text-success">Respondida</span>
+                } @else {
+                  <span class="badge rounded-pill bg-secondary-subtle text-secondary">Oculta</span>
+                }
+
+                @if (q.is_pinned) {
+                  <span class="badge rounded-pill bg-primary-subtle text-primary">📌 Fijada</span>
+                }
+              </div>
+
+              <div class="small text-secondary">
+                <strong>{{ q.customer_display_name }}</strong>
+                <span class="mx-1">·</span>
+                <span>{{ formatDateTime(q.created_at) }}</span>
+              </div>
+            </div>
+
+            <!-- Texto de la consulta -->
+            <p class="mb-3 text-dark fw-medium question-body">{{ q.question_text }}</p>
+
+            <!-- Respuesta publicada (si existe y no está en edición) -->
+            @if (q.answer_text && replyingQuestionId() !== q.id) {
+              <div class="answer-preview p-3 rounded-3 mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                  <span class="small fw-bold text-dark">Respuesta publicada</span>
+                  <span class="small text-secondary">
+                    {{ formatDateTime(q.answered_at) }}
+                    @if (q.response_time_seconds !== null) {
+                      · SLA: {{ formatResponseDuration(q.response_time_seconds) }}
+                    }
+                  </span>
+                </div>
+                <p class="mb-0 small text-secondary" style="white-space: pre-line;">{{ q.answer_text }}</p>
+              </div>
+            }
+
+            <!-- Editor inline de respuesta -->
+            @if (replyingQuestionId() === q.id) {
+              <div class="reply-editor p-3 rounded-3 mb-3">
+                <label class="form-label small fw-semibold text-dark mb-2" [for]="'reply-' + q.id">
+                  {{ q.answer_text ? 'Editar respuesta publicada' : 'Responder al cliente' }}
+                </label>
+
+                <!-- Respuestas Rápidas (Plan Crecimiento / Consolidado) -->
+                @if (allowsQuickReplies()) {
+                  <div class="mb-2">
+                    <div class="small text-secondary mb-1">Respuestas rápidas (1 clic):</div>
+                    <div class="d-flex flex-wrap gap-1">
+                      @for (tpl of quickReplies; track tpl.label) {
+                        <button
+                          type="button"
+                          class="btn btn-xs btn-outline-primary rounded-pill quick-reply-chip"
+                          (click)="applyQuickReply(tpl)"
+                          data-testid="quick-reply-chip"
+                        >
+                          ⚡ {{ tpl.label }}
+                        </button>
+                      }
+                    </div>
+                  </div>
+                } @else {
+                  <div class="small text-muted mb-2">
+                    💡 Las <strong>Respuestas Rápidas en 1 clic</strong> se desbloquean a partir del Plan Crecimiento.
+                  </div>
+                }
+
+                <textarea
+                  [id]="'reply-' + q.id"
+                  class="form-control mb-2"
+                  rows="3"
+                  maxlength="1500"
+                  [value]="replyDraft()"
+                  (input)="onReplyInput($event)"
+                  [disabled]="isSavingReply()"
+                  placeholder="Escribe una respuesta clara y amable para el comprador..."
+                ></textarea>
+
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                  <span class="small text-secondary">{{ replyDraft().trim().length }}/1500 caracteres</span>
+                  <div class="d-flex gap-2">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary"
+                      [disabled]="isSavingReply()"
+                      (click)="cancelReplyEditor()"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-dark px-3"
+                      [disabled]="isSavingReply() || replyDraft().trim().length < 2"
+                      (click)="submitReply(q)"
+                      data-testid="submit-reply-btn"
+                    >
+                      {{ isSavingReply() ? 'Publicando...' : 'Publicar respuesta' }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            }
+
+            <!-- Acciones de la tarjeta -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
+              <div class="d-flex flex-wrap gap-2">
+                @if (replyingQuestionId() !== q.id) {
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [ngClass]="q.status === 'pending' ? 'btn-dark' : 'btn-outline-dark'"
+                    (click)="openReplyEditor(q)"
+                    data-testid="open-reply-btn"
+                  >
+                    {{ q.answer_text ? '✏️ Editar respuesta' : '↩️ Responder' }}
+                  </button>
+                }
+              </div>
+
+              <!-- Moderación exclusiva de owner y manager -->
+              @if (isManagementRole()) {
+                <div class="d-flex flex-wrap gap-2">
+                  @if (q.status === 'answered') {
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-primary"
+                      [disabled]="busyQuestionId() === q.id"
+                      (click)="onTogglePin(q)"
+                      data-testid="toggle-pin-btn"
+                    >
+                      {{ q.is_pinned ? '📌 Desfijar' : '📌 Fijar arriba' }}
+                    </button>
+                  }
+
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    [disabled]="busyQuestionId() === q.id"
+                    (click)="onToggleVisibility(q)"
+                    data-testid="toggle-visibility-btn"
+                  >
+                    {{ q.status === 'hidden' ? '👁️ Restaurar' : '🙈 Ocultar' }}
+                  </button>
+
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-danger"
+                    [disabled]="busyQuestionId() === q.id"
+                    (click)="onDeleteQuestion(q)"
+                    data-testid="delete-question-btn"
+                  >
+                    🗑️ Eliminar
+                  </button>
+                </div>
+              }
+            </div>
+          </article>
+        }
+      </div>
+
+      <!-- Paginación -->
+      @if (lastPage() > 1) {
+        <div class="d-flex align-items-center justify-content-between mt-4">
+          <span class="small text-secondary">
+            Página {{ currentPage() }} de {{ lastPage() }} ({{ totalRecords() }} consultas)
+          </span>
+          <div class="btn-group btn-group-sm">
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              [disabled]="currentPage() <= 1"
+              (click)="goToPage(currentPage() - 1)"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              [disabled]="currentPage() >= lastPage()"
+              (click)="goToPage(currentPage() + 1)"
+            >
+              Siguiente
+            </button>
+          </div>
+        </div>
+      }
+    }
+  }
+
+  <!-- =================================================================== -->
+  <!-- PESTAÑA 2: MENSAJES PRIVADOS (ETAPA 2 + UPGRADE CARD POR PLAN)      -->
+  <!-- =================================================================== -->
+  @if (activeTab() === 'private_messages') {
+    @if (!allowsPrivateMessagingByPlan()) {
+      <div class="card border-subtle rounded-4 p-4 p-md-5 bg-white upgrade-card" data-testid="private-messaging-upgrade-card">
+        <div class="row align-items-center g-4">
+          <div class="col-12 col-lg-8">
+            <span class="badge rounded-pill bg-primary-subtle text-primary mb-2 px-3 py-2">
+              Disponible desde Plan Crecimiento
+            </span>
+            <h2 class="h4 fw-bold text-dark mb-2">
+              Atiende conversaciones privadas con tus clientes sin salir de Vitrina Mall
+            </h2>
+            <p class="text-secondary mb-3">
+              Con la Mensajería Privada Contextual podrás coordinar entregas, aclarar detalles de pedidos y cerrar ventas personalizadas manteniendo todo el historial seguro dentro de tu panel.
+            </p>
+            <ul class="list-unstyled small text-secondary d-flex flex-column gap-2 mb-0">
+              <li>✅ Hilos privados vinculados automáticamente al producto o pedido del cliente.</li>
+              <li>✅ Respuestas Rápidas en 1 clic para preguntas frecuentes de pagos y entregas.</li>
+              <li>✅ Notificaciones instantáneas por Push PWA y WhatsApp sin exponer tu número personal.</li>
+              <li>✅ Escalable a Asistente de Respuestas con IA en el Plan Consolidado.</li>
+            </ul>
+          </div>
+          <div class="col-12 col-lg-4 text-lg-end">
+            @if (isManagementRole()) {
+              <a routerLink="/settings" class="btn btn-dark px-4 py-2 rounded-3 fw-semibold">
+                Revisar mi plan y canales
+              </a>
+            } @else {
+              <div class="small text-secondary">
+                Solicita al propietario de la tienda actualizar al <strong>Plan Crecimiento</strong> para activar este canal.
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    } @else {
+      <div class="card border-subtle rounded-4 p-4 p-md-5 bg-white" data-testid="private-messaging-ready-card">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <div>
+            <span class="badge rounded-pill bg-success-subtle text-success me-2">Incluido en tu plan</span>
+            @if (allowsAiAssistantByPlan()) {
+              <span class="badge rounded-pill bg-primary-subtle text-primary">✨ Compatible con Asistente IA</span>
+            }
+          </div>
+          <span class="badge rounded-pill" [ngClass]="isPrivateMessagingEnabled() ? 'bg-dark text-white' : 'bg-secondary-subtle text-secondary'">
+            {{ isPrivateMessagingEnabled() ? 'Canal habilitado' : 'Canal pausado en Ajustes' }}
+          </span>
+        </div>
+        <h2 class="h5 fw-bold text-dark mb-2">Mensajería Privada Contextual (Etapa 2)</h2>
+        <p class="text-secondary mb-3">
+          Tu plan ya cuenta con la gobernanza autorizada para chats privados comprador–tienda. Esta pestaña centralizará automáticamente los hilos privados vinculados a productos y pedidos apenas se active el despliegue de la Etapa 2.
+        </p>
+        @if (isManagementRole()) {
+          <a routerLink="/settings" class="btn btn-sm btn-outline-dark rounded-3 fw-semibold">
+            Gestionar interruptor en Ajustes de Tienda
+          </a>
+        }
+      </div>
+    }
+  }
+</div>

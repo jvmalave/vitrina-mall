@@ -67,6 +67,13 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
     Route::get('/products/{idOrSlug}', [StorefrontCatalogController::class, 'show'])
         ->name('api.v1.products.show');
 
+    // Preguntas y Respuestas Públicas (Q&A) por producto (Etapa 1 - Módulo Híbrido)
+    Route::get('/products/{idOrSlug}/questions', [\App\Http\Controllers\Api\V1\ProductQuestionPublicController::class, 'index'])
+        ->name('api.v1.products.questions.index');
+    Route::post('/products/{idOrSlug}/questions', [\App\Http\Controllers\Api\V1\ProductQuestionPublicController::class, 'store'])
+        ->middleware(\App\Http\Middleware\EnsureCustomerAuthenticated::class)
+        ->name('api.v1.products.questions.store');
+
     // Alias canónico /catalog/products para compatibilidad con la especificación original
     Route::get('/catalog/products', [StorefrontCatalogController::class, 'index'])
         ->name('api.v1.catalog.products.index');
@@ -200,6 +207,22 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
             ->name('admin.pos.sessions.open');
         Route::post('admin/pos/sessions/{id}/close', [\App\Http\Controllers\Api\V1\PosSessionController::class, 'close'])
             ->name('admin.pos.sessions.close');
+
+        // Bandeja Unificada de Comunicaciones: Preguntas y Respuestas Públicas (Etapa 1)
+        Route::prefix('admin/questions')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Api\V1\ProductQuestionAdminController::class, 'index'])
+                ->name('api.v1.admin.questions.index');
+            Route::get('/pending-count', [\App\Http\Controllers\Api\V1\ProductQuestionAdminController::class, 'pendingCount'])
+                ->name('api.v1.admin.questions.pending-count');
+            Route::patch('/{id}/answer', [\App\Http\Controllers\Api\V1\ProductQuestionAdminController::class, 'answer'])
+                ->name('api.v1.admin.questions.answer');
+            Route::patch('/{id}/pin', [\App\Http\Controllers\Api\V1\ProductQuestionAdminController::class, 'togglePin'])
+                ->name('api.v1.admin.questions.pin');
+            Route::patch('/{id}/visibility', [\App\Http\Controllers\Api\V1\ProductQuestionAdminController::class, 'updateVisibility'])
+                ->name('api.v1.admin.questions.visibility');
+            Route::delete('/{id}', [\App\Http\Controllers\Api\V1\ProductQuestionAdminController::class, 'destroy'])
+                ->name('api.v1.admin.questions.destroy');
+        });
 
         // Directorio de Clientes y Cuentas por Cobrar (Fiado / Crédito)
         Route::prefix('admin/credit-applications')->group(function () {

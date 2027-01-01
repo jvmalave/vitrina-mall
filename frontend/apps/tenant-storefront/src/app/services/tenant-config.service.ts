@@ -40,6 +40,13 @@ export interface TenantSettingsData {
       paypal?: { enabled: boolean };
     };
   };
+  communications?: {
+    public_qa?: boolean;
+    public_qa_enabled?: boolean;
+    private_messaging?: boolean;
+    private_messaging_enabled?: boolean;
+    min_answers_for_sla_badge?: number;
+  };
 }
 
 export interface TenantSettingsResponse {
@@ -83,6 +90,10 @@ private readonly http = inject(HttpClient);
   readonly merchantZelle = signal<MerchantZelleInfo | null>(null);
   readonly merchantBinance = signal<MerchantBinanceInfo | null>(null);
 
+  // Gobernanza de comunicaciones gobernada por plan SaaS + interruptores del comerciante
+  readonly publicQaEnabled = signal<boolean>(true);
+  readonly privateMessagingEnabled = signal<boolean>(false);
+
   loadTenantSettings(): Observable<TenantSettingsResponse> {
     return this.http.get<TenantSettingsResponse>('/api/v1/tenant/settings').pipe(
       tap((res) => {
@@ -121,6 +132,19 @@ private readonly http = inject(HttpClient);
           }
           if (data.payment_methods?.binance) {
             this.merchantBinance.set(data.payment_methods.binance);
+          }
+
+          if (data.communications) {
+            this.publicQaEnabled.set(
+              Boolean(data.communications.public_qa ?? data.communications.public_qa_enabled ?? true)
+            );
+            this.privateMessagingEnabled.set(
+              Boolean(
+                data.communications.private_messaging ??
+                  data.communications.private_messaging_enabled ??
+                  false
+              )
+            );
           }
 
           const primary = data.branding?.primary_color || '#111827';

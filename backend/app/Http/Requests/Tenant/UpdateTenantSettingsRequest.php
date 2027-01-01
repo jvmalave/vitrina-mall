@@ -101,6 +101,12 @@ final class UpdateTenantSettingsRequest extends FormRequest
             'credit.max_installments'        => ['sometimes', 'integer', 'min:1', 'max:12'],
             'credit.auto_block_high_risk'    => ['sometimes', 'boolean'],
 
+            // Configuración de Comunicaciones (Preguntas Públicas, Mensajería Privada y Asistente IA)
+            'communications'                           => ['sometimes', 'array'],
+            'communications.public_qa_enabled'         => ['sometimes', 'boolean'],
+            'communications.private_messaging_enabled' => ['sometimes', 'boolean'],
+            'communications.ai_assistant_enabled'      => ['sometimes', 'boolean'],
+
             // Logística y Despacho (opcionales para retrocompatibilidad con clientes API existentes)
             'logistics'                             => ['nullable', 'array'],
             'logistics.pickup_enabled'              => ['nullable', 'boolean'],

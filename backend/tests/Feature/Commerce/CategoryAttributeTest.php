@@ -7,19 +7,22 @@ use App\Http\Middleware\TenantResolverMiddleware;
 use App\Models\User;
 use App\Services\CategoryService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Schema;
-
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class CategoryAttributeTest extends TestCase
 {
     protected object $testTenant;
     protected string $testToken;
+    private const TEST_OWNER_EMAIL = 'owner@boutique.local';
 
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Garantizar que las tablas efímeras y el usuario de prueba se gestionen sobre el esquema public
+        DB::statement('SET search_path TO public;');
 
         // 1. Deshabilitar el middleware de resolución central para pruebas de integración de dominio
         $this->withoutMiddleware([
@@ -39,24 +42,8 @@ class CategoryAttributeTest extends TestCase
         app()->instance('currentTenant', $this->testTenant);
         app()->instance('current_tenant', $this->testTenant);
 
-        // 3. Crear las tablas requeridas dentro de la base de prueba en memoria
-        Schema::dropIfExists('variant_attribute_values');
-        Schema::dropIfExists('product_variants');
-        Schema::dropIfExists('attribute_values');
-        Schema::dropIfExists('attributes');
-        Schema::dropIfExists('categories');
-        Schema::dropIfExists('users');
-
-        Schema::create('users', function ($table) {
-            $table->uuid('id')->primary();
-            $table->string('name')->default('Owner User');
-            $table->string('email')->unique();
-            $table->string('password');
-            $table->string('role', 30)->default('owner');
-            $table->rememberToken();
-            $table->timestamps();
-            $table->softDeletes();
-        });
+        // 3. Recrear únicamente las tablas efímeras de catálogo sin destruir public.users (referenciada por FKs centrales)
+        $this->dropEphemeralCatalogTables();
 
         Schema::create('categories', function ($table) {
             $table->id();
@@ -99,12 +86,14 @@ class CategoryAttributeTest extends TestCase
             $table->unsignedBigInteger('attribute_value_id');
         });
 
-        // 4. Crear usuario autenticado y persistirlo en la base de prueba
+        // 4. Purgar cualquier residuo previo del correo fijo y crear usuario autenticado sobre public.users real
+        DB::table('public.users')->where('email', self::TEST_OWNER_EMAIL)->delete();
+
         $user = new User();
         $ownerId = (string) Str::uuid();
         $user->id = $ownerId;
         $user->name = 'Owner User';
-        $user->email = 'owner@boutique.local';
+        $user->email = self::TEST_OWNER_EMAIL;
         $user->password = bcrypt('secret123');
         $user->role = 'owner';
         $user->save();
@@ -114,6 +103,25 @@ class CategoryAttributeTest extends TestCase
             'tenant_id' => $this->testTenant->uuid,
             'role'      => $user->role,
         ])->login($user);
+    }
+
+    protected function tearDown(): void
+    {
+        // Limpiar tablas efímeras y usuario de prueba para no contaminar public hacia otras suites Pest
+        DB::statement('SET search_path TO public;');
+        $this->dropEphemeralCatalogTables();
+        DB::table('public.users')->where('email', self::TEST_OWNER_EMAIL)->delete();
+
+        parent::tearDown();
+    }
+
+    private function dropEphemeralCatalogTables(): void
+    {
+        Schema::dropIfExists('variant_attribute_values');
+        Schema::dropIfExists('product_variants');
+        Schema::dropIfExists('attribute_values');
+        Schema::dropIfExists('attributes');
+        Schema::dropIfExists('categories');
     }
 
     public function test_crea_una_categoria_jerarquica_con_slug_normalizado_e_incremental_ante_colisiones(): void

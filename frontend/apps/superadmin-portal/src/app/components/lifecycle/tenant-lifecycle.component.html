@@ -150,7 +150,7 @@
 
               <td>
                 <span class="plan-pill">
-                  Nivel {{ tenant.plan_level || 1 }} · {{ tenant.plan_name || 'Básico' }}
+                  Nivel {{ tenant.plan_level || 1 }} · {{ tenant.plan_name || 'Emprendedor' }}
                 </span>
               </td>
 
@@ -252,7 +252,7 @@
         <form (ngSubmit)="onSubmitSubscriptionUpdate()">
           <div class="sa-modal-body">
             <div class="alert alert-light border small mb-3">
-              Plan actual: <strong>Nivel {{ target.plan_level || 1 }} · {{ target.plan_name || 'Básico' }}</strong>
+              Plan actual: <strong>Nivel {{ target.plan_level || 1 }} · {{ target.plan_name || 'Emprendedor' }}</strong>
               — Esquema: <code>tenant_{{ target.uuid }}</code>
             </div>
 

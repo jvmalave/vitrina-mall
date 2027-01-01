@@ -95,6 +95,17 @@
             <button
               type="button"
               class="nav-link fw-semibold"
+              [class.active]="activeSettingsTab() === 'communications'"
+              (click)="setSettingsTab('communications')"
+              data-testid="settings-tab-communications"
+            >
+              💬 Comunicaciones
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button
+              type="button"
+              class="nav-link fw-semibold"
               [class.active]="activeSettingsTab() === 'team'"
               (click)="setSettingsTab('team')"
             >
@@ -720,6 +731,134 @@
         <!-- ===================================================================== -->
         <!-- PESTAÑA 4: EQUIPO DE TRABAJO Y CONTROL DE ROLES                       -->
         <!-- ===================================================================== -->
+        <!-- ===================================================================== -->
+        <!-- PESTAÑA: COMUNICACIONES Y CONSULTAS DE CLIENTES (DOBLE COMPUERTA)     -->
+        <!-- ===================================================================== -->
+        <div *ngIf="activeSettingsTab() === 'communications'" class="row g-4">
+          <div class="col-12 col-lg-8">
+            <div class="card border-subtle shadow-sm rounded-4 p-4">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div>
+                  <h2 class="h5 fw-bold text-dark mb-1">Canales de Comunicación con Compradores</h2>
+                  <p class="text-secondary small mb-0">
+                    Activa o pausa en cualquier momento la recepción de consultas según la capacidad de tu plan ({{ planInfo().name }}).
+                  </p>
+                </div>
+                <span class="badge rounded-pill bg-dark-subtle text-dark px-3 py-2">
+                  {{ planInfo().name }}
+                </span>
+              </div>
+
+              <!-- 1. Preguntas y Respuestas Públicas (Q&A) -->
+              <div class="p-3 rounded-3 border bg-light-subtle mb-3">
+                <div class="d-flex align-items-start justify-content-between gap-3">
+                  <div>
+                    <div class="fw-bold text-dark">💬 Preguntas y Respuestas Públicas (Q&amp;A en productos)</div>
+                    <p class="text-secondary small mb-0 mt-1">
+                      Permite que compradores autenticados consulten dudas directamente en la ficha de cada producto. Si lo pausas, se ocultará el formulario de nuevas preguntas en el Storefront manteniendo intacto el histórico respondido y tu bandeja.
+                    </p>
+                  </div>
+                  <div class="form-check form-switch m-0">
+                    <input
+                      class="form-check-input"
+                      type="checkbox"
+                      role="switch"
+                      id="comm-public-qa-switch"
+                      [checked]="publicQaEnabled()"
+                      [disabled]="!allowsPublicQaByPlan()"
+                      (change)="publicQaEnabled.set($any($event.target).checked)"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. Mensajería Privada Contextual (Plan Crecimiento y Consolidado) -->
+              <div class="p-3 rounded-3 border bg-light-subtle mb-3">
+                <div class="d-flex align-items-start justify-content-between gap-3">
+                  <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                      <span class="fw-bold text-dark">🔒 Mensajería Privada Contextual</span>
+                      <span
+                        class="badge rounded-pill"
+                        [ngClass]="allowsPrivateMessagingByPlan() ? 'bg-success-subtle text-success' : 'bg-primary-subtle text-primary'"
+                      >
+                        {{ allowsPrivateMessagingByPlan() ? 'Incluido en tu plan' : 'Plan Crecimiento o Consolidado' }}
+                      </span>
+                    </div>
+                    <p class="text-secondary small mb-0 mt-1">
+                      Habilita conversaciones privadas comprador–tienda vinculadas a productos y pedidos, junto con Respuestas Rápidas en 1 clic.
+                    </p>
+                  </div>
+                  <div class="form-check form-switch m-0">
+                    <input
+                      class="form-check-input"
+                      type="checkbox"
+                      role="switch"
+                      id="comm-private-msg-switch"
+                      [checked]="privateMessagingEnabled()"
+                      [disabled]="!allowsPrivateMessagingByPlan()"
+                      (change)="privateMessagingEnabled.set($any($event.target).checked)"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Asistente de Respuestas con IA (Plan Consolidado) -->
+              <div class="p-3 rounded-3 border bg-light-subtle mb-4">
+                <div class="d-flex align-items-start justify-content-between gap-3">
+                  <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                      <span class="fw-bold text-dark">✨ Asistente de Respuestas con IA</span>
+                      <span
+                        class="badge rounded-pill"
+                        [ngClass]="allowsAiAssistantByPlan() ? 'bg-success-subtle text-success' : 'bg-primary-subtle text-primary'"
+                      >
+                        {{ allowsAiAssistantByPlan() ? 'Incluido en Plan Consolidado' : 'Exclusivo Plan Consolidado' }}
+                      </span>
+                    </div>
+                    <p class="text-secondary small mb-0 mt-1">
+                      Sugiere borradores de respuesta basados en el catálogo, inventario y políticas de tu tienda para acelerar tu tiempo de respuesta.
+                    </p>
+                  </div>
+                  <div class="form-check form-switch m-0">
+                    <input
+                      class="form-check-input"
+                      type="checkbox"
+                      role="switch"
+                      id="comm-ai-assistant-switch"
+                      [checked]="aiAssistantEnabled()"
+                      [disabled]="!allowsAiAssistantByPlan()"
+                      (change)="aiAssistantEnabled.set($any($event.target).checked)"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-end">
+                <button
+                  type="button"
+                  class="btn btn-dark px-4 fw-semibold"
+                  [disabled]="isSaving() || !isFormValid()"
+                  (click)="onSaveSettings()"
+                >
+                  {{ isSaving() ? 'Guardando...' : 'Guardar configuración de comunicaciones' }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12 col-lg-4">
+            <div class="card border-subtle shadow-sm rounded-4 p-4 h-100">
+              <h3 class="h6 fw-bold text-dark mb-2">¿Qué ocurre al pausar las consultas?</h3>
+              <ul class="small text-secondary ps-3 mb-0 d-flex flex-column gap-2">
+                <li>Los visitantes ya no verán el formulario para enviar nuevas preguntas en las fichas de tus productos.</li>
+                <li>Las preguntas y respuestas ya publicadas siguen visibles para orientar a otros vecinos.</li>
+                <li>Tu equipo conserva acceso total al historial y a las consultas pendientes desde la sección <strong>Consultas</strong>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
         <div *ngIf="activeSettingsTab() === 'team'" data-testid="team-management-section">
           <div class="card border-subtle shadow-sm rounded-4 p-4">
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">

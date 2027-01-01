@@ -22,8 +22,8 @@ describe('SettingsComponent (Gobernanza de Tienda, Pagos por Plan, Tasa BCV y Eq
       slug: 'calzados',
       plan: {
         level: 1,
-        name: 'Plan Básico (Single)',
-        slug: 'basico',
+        name: 'Plan Emprendedor',
+        slug: 'emprendedor',
         subscription_status: 'active',
         max_products: 100,
         commission_rate: '2.50',
@@ -117,7 +117,7 @@ describe('SettingsComponent (Gobernanza de Tienda, Pagos por Plan, Tasa BCV y Eq
     httpMock.verify();
   });
 
-  it('debe hidratar los datos de la tienda y bloquear pasarelas cuando el plan es Básico (level = 1)', () => {
+  it('debe hidratar los datos de la tienda y bloquear pasarelas cuando el plan es Emprendedor (level = 1)', () => {
     expect(component.name()).toBe('Calzados El Encantado');
     expect(component.allowsPaymentGateways()).toBe(false);
   });

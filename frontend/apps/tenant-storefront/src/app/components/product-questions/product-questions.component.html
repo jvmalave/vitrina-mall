@@ -1,0 +1,168 @@
+@if (showSection()) {
+  <section
+    id="preguntas"
+    class="qa-section"
+    aria-labelledby="qa-section-title"
+  >
+    <!-- Encabezado con insignia de tiempo promedio de respuesta (SLA) -->
+    <div class="qa-header">
+      <div class="qa-title-group">
+        <h2 id="qa-section-title" class="qa-title">
+          Preguntas y respuestas
+          @if (totalQuestions() > 0) {
+            <span class="qa-count-pill">{{ totalQuestions() }}</span>
+          }
+        </h2>
+        <p class="qa-subtitle">
+          Consulta dudas sobre tallas, disponibilidad o entregas directamente con {{ storeName() }}.
+        </p>
+      </div>
+
+      @if (sla()?.show_badge && sla()?.label) {
+        <div class="qa-sla-badge" aria-label="Tiempo promedio de respuesta del comercio">
+          <span class="qa-sla-dot" aria-hidden="true"></span>
+          <span>{{ sla()!.label }}</span>
+        </div>
+      }
+    </div>
+
+    <!-- Formulario de nueva consulta (oculto si el comercio pausó las consultas desde admin) -->
+    @if (publicQaEnabled()) {
+      <form class="qa-form" (submit)="onSubmitQuestion($event)" novalidate>
+        <label for="qa-question-input" class="qa-label">
+          ¿Tienes alguna duda sobre {{ productName() || 'este producto' }}?
+        </label>
+
+        <div class="qa-input-group">
+          <textarea
+            id="qa-question-input"
+            class="qa-textarea"
+            rows="3"
+            [maxLength]="maxLength"
+            [value]="draftText()"
+            (input)="onDraftInput($event)"
+            [disabled]="isSubmitting()"
+            placeholder="Ej. ¿Tienen disponibilidad para entrega hoy dentro de la urbanización?"
+          ></textarea>
+
+          <div class="qa-form-footer">
+            <div class="qa-helper-row">
+              @if (formError()) {
+                <span class="qa-error-text" role="alert">{{ formError() }}</span>
+              } @else if (!isAuthenticated()) {
+                <span class="qa-auth-hint">
+                  Al enviar tu consulta te pediremos iniciar sesión sin perder tu mensaje.
+                </span>
+              } @else {
+                <span class="qa-auth-hint">
+                  Tu nombre aparecerá abreviado para proteger tu privacidad.
+                </span>
+              }
+              <span class="qa-char-counter" [class.qa-counter-warn]="trimmedLength() > maxLength - 40">
+                {{ trimmedLength() }}/{{ maxLength }}
+              </span>
+            </div>
+
+            <button
+              type="submit"
+              class="qa-submit-btn"
+              [disabled]="!canSubmit()"
+            >
+              @if (isSubmitting()) {
+                Enviando...
+              } @else if (!isAuthenticated()) {
+                Iniciar sesión y preguntar
+              } @else {
+                Preguntar
+              }
+            </button>
+          </div>
+        </div>
+      </form>
+    } @else {
+      <div class="qa-paused-banner" role="status">
+        El comercio ha pausado temporalmente la recepción de nuevas preguntas. Puedes consultar las respuestas publicadas abajo.
+      </div>
+    }
+
+    <!-- Estado de carga: Skeleton Screens -->
+    @if (isLoading()) {
+      <div class="qa-skeleton-list" aria-busy="true" aria-label="Cargando preguntas">
+        @for (item of [1, 2, 3]; track item) {
+          <div class="qa-skeleton-card">
+            <div class="skeleton-line skeleton-short"></div>
+            <div class="skeleton-line skeleton-long"></div>
+            <div class="skeleton-line skeleton-medium"></div>
+          </div>
+        }
+      </div>
+    } @else if (loadError()) {
+      <div class="qa-error-box" role="alert">
+        <span>{{ loadError() }}</span>
+        <button type="button" class="qa-retry-btn" (click)="onRetryLoad()">Reintentar</button>
+      </div>
+    } @else if (questions().length === 0) {
+      <div class="qa-empty-state">
+        <p class="qa-empty-title">Aún no hay preguntas en este producto.</p>
+        <p class="qa-empty-text">Sé el primero en consultar y ayuda a otros vecinos de la comunidad.</p>
+      </div>
+    } @else {
+      <!-- Listado cronológico con prioridad para preguntas fijadas -->
+      <div class="qa-list">
+        @for (q of questions(); track q.id) {
+          <article class="qa-card" [class.qa-card-pinned]="q.is_pinned">
+            <div class="qa-card-meta">
+              <div class="qa-author-row">
+                <span class="qa-author-name">{{ q.customer_display_name }}</span>
+                <span class="qa-dot" aria-hidden="true">·</span>
+                <time class="qa-date" [attr.datetime]="q.created_at">{{ formatDate(q.created_at) }}</time>
+              </div>
+
+              <div class="qa-badges">
+                @if (q.is_pinned) {
+                  <span class="qa-badge qa-badge-pinned">Destacada</span>
+                }
+                @if (q.is_mine && q.status === 'pending') {
+                  <span class="qa-badge qa-badge-pending">Tu pregunta · Esperando respuesta</span>
+                }
+              </div>
+            </div>
+
+            <p class="qa-question-text">{{ q.question_text }}</p>
+
+            @if (q.answer_text) {
+              <div class="qa-answer-box">
+                <div class="qa-answer-header">
+                  <span class="qa-merchant-label">Respuesta de {{ storeName() }}</span>
+                  @if (q.answered_at) {
+                    <time class="qa-answer-date" [attr.datetime]="q.answered_at">
+                      {{ formatDate(q.answered_at) }}
+                    </time>
+                  }
+                </div>
+                <p class="qa-answer-text">{{ q.answer_text }}</p>
+              </div>
+            }
+          </article>
+        }
+      </div>
+
+      @if (hasMorePages()) {
+        <div class="qa-pagination">
+          <button
+            type="button"
+            class="qa-load-more-btn"
+            [disabled]="isLoadingMore()"
+            (click)="onLoadMore()"
+          >
+            @if (isLoadingMore()) {
+              Cargando más preguntas...
+            } @else {
+              Ver más preguntas
+            }
+          </button>
+        </div>
+      }
+    }
+  </section>
+}
