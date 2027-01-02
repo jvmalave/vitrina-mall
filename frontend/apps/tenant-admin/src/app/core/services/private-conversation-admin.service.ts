@@ -173,7 +173,8 @@ export class PrivateConversationAdminService {
   public sendMessage(
     conversationId: string,
     body: string | null,
-    attachment: File | null = null
+    attachment: File | null = null,
+    isAiAssisted = false
   ): Observable<AdminSendPrivateMessageResponse> {
     const formData = new FormData();
     const cleanBody = (body ?? '').trim();
@@ -184,6 +185,10 @@ export class PrivateConversationAdminService {
 
     if (attachment) {
       formData.append('attachment', attachment, attachment.name);
+    }
+
+    if (isAiAssisted) {
+      formData.append('is_ai_assisted', '1');
     }
 
     return this.http.post<AdminSendPrivateMessageResponse>(

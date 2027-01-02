@@ -15,6 +15,7 @@ import { AuthClientService } from '../../core/services/auth-client.service';
 import { ProductQuestionAdminService } from '../../core/services/product-question-admin.service';
 import { PrivateConversationAdminService } from '../../core/services/private-conversation-admin.service';
 import { QuickReplyTemplateAdminService } from '../../core/services/quick-reply-template-admin.service';
+import { AiReplyTone, CommunicationsAiAdminService } from '../../core/services/communications-ai-admin.service';
 import {
   AdminProductQuestionItem,
   AdminProductQuestionStatus,
@@ -41,6 +42,7 @@ export class CommunicationsInboxComponent implements OnInit {
   public readonly questionService = inject(ProductQuestionAdminService);
   public readonly conversationService = inject(PrivateConversationAdminService);
   public readonly quickReplyService = inject(QuickReplyTemplateAdminService);
+  public readonly aiService = inject(CommunicationsAiAdminService);
   public readonly authService = inject(AuthClientService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -82,6 +84,15 @@ export class CommunicationsInboxComponent implements OnInit {
   public readonly isUpdatingStatus = signal<boolean>(false);
   public readonly lightboxImageUrl = signal<string | null>(null);
 
+  // --- Estado Etapa 3: Asistente de Respuestas con IA (Plan Consolidado) ---
+  public readonly aiTone = signal<AiReplyTone>('friendly');
+  public readonly isGeneratingQaAi = signal<boolean>(false);
+  public readonly isGeneratingPrivateAi = signal<boolean>(false);
+  public readonly qaAiConfidenceNote = signal<string | null>(null);
+  public readonly privateAiConfidenceNote = signal<string | null>(null);
+  public readonly privateDraftAiAssisted = signal<boolean>(false);
+  public readonly aiError = signal<string | null>(null);
+
   // --- Modal CRUD de Respuestas Rápidas ---
   public readonly isQuickRepliesModalOpen = signal<boolean>(false);
 
@@ -122,7 +133,20 @@ export class CommunicationsInboxComponent implements OnInit {
   );
 
   public readonly allowsAiAssistantByPlan = computed(() =>
-    Boolean(this.communications()?.ai_assistant_allowed_by_plan)
+    Boolean(this.aiService.status()?.allowed_by_plan ?? this.communications()?.ai_assistant_allowed_by_plan)
+  );
+
+  public readonly isAiAssistantAvailable = computed(() => {
+    const status = this.aiService.status();
+    if (status) {
+      return status.available;
+    }
+    const comm = this.communications();
+    return Boolean(comm?.ai_assistant_allowed_by_plan && comm?.ai_assistant_enabled);
+  });
+
+  public readonly aiRemainingCredits = computed(() =>
+    this.aiService.status()?.credits?.remaining_credits ?? null
   );
 
   // Catálogos dinámicos filtrados por ámbito (Q&A Público vs Chat Privado)
@@ -158,6 +182,7 @@ export class CommunicationsInboxComponent implements OnInit {
   });
 
   public ngOnInit(): void {
+    this.aiService.loadStatus().subscribe({ error: () => void 0 });
     this.route.queryParamMap.subscribe((params) => {
       const tab = params.get('tab');
       const thread = params.get('thread');
@@ -601,6 +626,8 @@ export class CommunicationsInboxComponent implements OnInit {
         next: (res) => {
           this.isSendingPrivate.set(false);
           this.privateReplyDraft.set('');
+          this.privateDraftAiAssisted.set(false);
+          this.privateAiConfidenceNote.set(null);
           this.onRemovePrivateAttachment();
 
           if (res?.data?.message) {
@@ -860,5 +887,78 @@ export class CommunicationsInboxComponent implements OnInit {
     }
     const d = Math.round(seconds / 86400);
     return d === 1 ? '1 día' : `${d} días`;
+  }
+
+  // =========================================================================
+  // Etapa 3: Asistente de Respuestas con IA (Human-in-the-Loop)
+  // =========================================================================
+
+  public onAiToneChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value as AiReplyTone;
+    if (value === 'friendly' || value === 'direct' || value === 'persuasive') {
+      this.aiTone.set(value);
+    }
+  }
+
+  public requestQaAiSuggestion(question: AdminProductQuestionItem): void {
+    if (!this.isAiAssistantAvailable() || this.isGeneratingQaAi()) {
+      return;
+    }
+
+    this.aiError.set(null);
+    this.qaAiConfidenceNote.set(null);
+    this.isGeneratingQaAi.set(true);
+
+    this.aiService.suggestForQuestion(question.id, this.aiTone()).subscribe({
+      next: (res) => {
+        const draft = res?.data?.suggestion?.suggested_reply ?? '';
+        if (draft) {
+          this.replyDraft.set(draft);
+        }
+        this.qaAiConfidenceNote.set(res?.data?.suggestion?.confidence_note ?? null);
+        this.isGeneratingQaAi.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.isGeneratingQaAi.set(false);
+        const msg =
+          err?.error?.message ??
+          (err.status === 402
+            ? 'Has agotado tus Créditos IA de este mes.'
+            : 'No se pudo generar la sugerencia con IA. Intenta de nuevo.');
+        this.aiError.set(msg);
+      },
+    });
+  }
+
+  public requestPrivateAiSuggestion(): void {
+    const conv = this.activeConversation();
+    if (!conv || !this.isAiAssistantAvailable() || this.isGeneratingPrivateAi()) {
+      return;
+    }
+
+    this.aiError.set(null);
+    this.privateAiConfidenceNote.set(null);
+    this.isGeneratingPrivateAi.set(true);
+
+    this.aiService.suggestForConversation(conv.id, this.aiTone()).subscribe({
+      next: (res) => {
+        const draft = res?.data?.suggestion?.suggested_reply ?? '';
+        if (draft) {
+          this.privateReplyDraft.set(draft);
+          this.privateDraftAiAssisted.set(true);
+        }
+        this.privateAiConfidenceNote.set(res?.data?.suggestion?.confidence_note ?? null);
+        this.isGeneratingPrivateAi.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.isGeneratingPrivateAi.set(false);
+        const msg =
+          err?.error?.message ??
+          (err.status === 402
+            ? 'Has agotado tus Créditos IA de este mes.'
+            : 'No se pudo generar la sugerencia con IA. Intenta de nuevo.');
+        this.aiError.set(msg);
+      },
+    });
   }
 }
