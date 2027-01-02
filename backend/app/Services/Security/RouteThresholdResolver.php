@@ -34,6 +34,11 @@ class RouteThresholdResolver
             return new RateLimitConfig(maxRequests: 5, windowSeconds: 60);
         }
 
+        // Cuota antispam dedicada para generación de borradores IA en comunicaciones (12 req/min por tenant:IP)
+        if ($request->isMethod('POST') && preg_match('#^api/v1/admin/(questions|conversations)/[^/]+/ai-suggest$#', $path) === 1) {
+            return new RateLimitConfig(maxRequests: 12, windowSeconds: 60);
+        }
+
         // Cuota antispam dedicada para escritura en mensajería privada (15 req/min por tenant:IP)
         if ($request->isMethod('POST') && preg_match('#^api/v1/conversations/(start|[^/]+/messages)$#', $path) === 1) {
             return new RateLimitConfig(maxRequests: 15, windowSeconds: 60);

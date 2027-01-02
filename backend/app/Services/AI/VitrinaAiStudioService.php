@@ -138,7 +138,7 @@ class VitrinaAiStudioService
         ];
     }
 
-    private function consumeCreditOrFail(string $tenantUuid, int $cost = 1): void
+    public function consumeCreditOrFail(string $tenantUuid, int $cost = 1): void
     {
         $status = $this->getCreditsStatus($tenantUuid);
         if ($status['remaining_credits'] < $cost) {

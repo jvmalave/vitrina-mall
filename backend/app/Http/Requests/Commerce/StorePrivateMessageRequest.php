@@ -28,7 +28,11 @@ class StorePrivateMessageRequest extends FormRequest
             $cleanBody = $trimmed !== '' ? $trimmed : null;
         }
 
-        $this->merge(['body' => $cleanBody]);
+        $merge = ['body' => $cleanBody];
+        if ($this->has('is_ai_assisted')) {
+            $merge['is_ai_assisted'] = filter_var($this->input('is_ai_assisted'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false;
+        }
+        $this->merge($merge);
     }
 
     /**
@@ -37,7 +41,8 @@ class StorePrivateMessageRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'body'       => ['nullable', 'string', 'max:1500'],
+            'body'           => ['nullable', 'string', 'max:1500'],
+            'is_ai_assisted' => ['sometimes', 'boolean'],
             'attachment' => [
                 'nullable',
                 'file',

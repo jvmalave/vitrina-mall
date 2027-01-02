@@ -301,6 +301,49 @@
                   </div>
                 }
 
+                <!-- Barra del Asistente de Respuestas con IA (Etapa 3 - Plan Consolidado) -->
+                @if (isAiAssistantAvailable()) {
+                  <div class="ai-assist-bar mb-2" data-testid="qa-ai-toolbar">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                      <select
+                        class="form-select form-select-sm ai-tone-select"
+                        [value]="aiTone()"
+                        (change)="onAiToneChange($event)"
+                        [disabled]="isGeneratingQaAi() || isSavingReply()"
+                        aria-label="Tono de respuesta IA"
+                      >
+                        <option value="friendly">Tono: Amable</option>
+                        <option value="direct">Tono: Directo</option>
+                        <option value="persuasive">Tono: Persuasivo</option>
+                      </select>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline-dark ai-suggest-btn"
+                        [disabled]="isGeneratingQaAi() || isSavingReply()"
+                        (click)="requestQaAiSuggestion(q)"
+                        data-testid="qa-ai-suggest-btn"
+                      >
+                        {{ isGeneratingQaAi() ? '✨ Redactando...' : '✨ Sugerir con IA' }}
+                      </button>
+                      @if (aiRemainingCredits() !== null) {
+                        <span class="badge rounded-pill text-bg-light border small">
+                          {{ aiRemainingCredits() }} créditos IA
+                        </span>
+                      }
+                    </div>
+                    @if (qaAiConfidenceNote()) {
+                      <div class="small text-muted mt-1">✨ {{ qaAiConfidenceNote() }}</div>
+                    }
+                    @if (aiError()) {
+                      <div class="small text-danger mt-1">{{ aiError() }}</div>
+                    }
+                  </div>
+                } @else if (!allowsAiAssistantByPlan()) {
+                  <div class="small text-muted mb-2">
+                    ✨ El <strong>Asistente de Respuestas con IA</strong> está disponible desde el Plan Consolidado.
+                  </div>
+                }
+
                 <textarea
                   [id]="'reply-' + q.id"
                   class="form-control mb-2"
@@ -778,6 +821,45 @@
                   @if (privateFormError()) {
                     <div class="alert alert-danger py-2 small rounded-3 mb-2" role="alert">
                       {{ privateFormError() }}
+                    </div>
+                  }
+
+                  <!-- Barra del Asistente de Respuestas con IA en Chat Privado (Etapa 3) -->
+                  @if (isAiAssistantAvailable()) {
+                    <div class="ai-assist-bar mb-2" data-testid="private-ai-toolbar">
+                      <div class="d-flex flex-wrap align-items-center gap-2">
+                        <select
+                          class="form-select form-select-sm ai-tone-select"
+                          [value]="aiTone()"
+                          (change)="onAiToneChange($event)"
+                          [disabled]="isGeneratingPrivateAi() || isSendingPrivate()"
+                          aria-label="Tono de respuesta privada IA"
+                        >
+                          <option value="friendly">Tono: Amable</option>
+                          <option value="direct">Tono: Directo</option>
+                          <option value="persuasive">Tono: Persuasivo</option>
+                        </select>
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-outline-dark ai-suggest-btn"
+                          [disabled]="isGeneratingPrivateAi() || isSendingPrivate()"
+                          (click)="requestPrivateAiSuggestion()"
+                          data-testid="private-ai-suggest-btn"
+                        >
+                          {{ isGeneratingPrivateAi() ? '✨ Redactando...' : '✨ Sugerir con IA' }}
+                        </button>
+                        @if (aiRemainingCredits() !== null) {
+                          <span class="badge rounded-pill text-bg-light border small">
+                            {{ aiRemainingCredits() }} créditos IA
+                          </span>
+                        }
+                      </div>
+                      @if (privateAiConfidenceNote()) {
+                        <div class="small text-muted mt-1">✨ {{ privateAiConfidenceNote() }}</div>
+                      }
+                      @if (aiError()) {
+                        <div class="small text-danger mt-1">{{ aiError() }}</div>
+                      }
                     </div>
                   }
 

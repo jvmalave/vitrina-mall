@@ -91,6 +91,7 @@ class PrivateConversationAdminController extends Controller
             actor: $actor,
             body: $request->validated('body'),
             attachment: $request->file('attachment'),
+            isAiAssisted: (bool) $request->validated('is_ai_assisted', false),
         );
 
         return response()->json([

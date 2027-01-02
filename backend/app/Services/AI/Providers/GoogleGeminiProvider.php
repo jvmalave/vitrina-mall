@@ -254,4 +254,51 @@ class GoogleGeminiProvider implements AiProviderInterface
 
         return $this->fallback->analyzeBusinessContext($question, $storeSnapshot);
     }
+
+    public function draftCustomerReply(array $context): array
+    {
+        $apiKey = (string) config('services.gemini.api_key', '');
+        if ($apiKey === '') {
+            return $this->fallback->draftCustomerReply($context);
+        }
+
+        $tone = in_array($context['tone'] ?? 'friendly', ['friendly', 'direct', 'persuasive'], true)
+            ? (string) $context['tone']
+            : 'friendly';
+
+        $toneInstruction = match ($tone) {
+            'direct' => 'Tono directo, profesional y breve (máximo 2-3 oraciones).',
+            'persuasive' => 'Tono cercano, comercial y orientado a cerrar la compra sin sonar agresivo.',
+            default => 'Tono amable, cercano y servicial propio de un comercio comunitario.',
+        };
+
+        $safeContextJson = json_encode($context, JSON_UNESCAPED_UNICODE);
+
+        $prompt = "Eres el asistente de atención al cliente de un comercio en Vitrina Mall (Venezuela). "
+            . "Tu tarea es redactar UN borrador de respuesta en español para que el comerciante lo revise y lo envíe al comprador.\n"
+            . "REGLAS ESTRICTAS:\n"
+            . "1. Usa ÚNICAMENTE los datos verificados del contexto JSON (producto, precio, stock, variantes, pedido, historial).\n"
+            . "2. NUNCA inventes precios, descuentos, tallas, tiempos de entrega ni garantías que no estén en el contexto.\n"
+            . "3. Si falta un dato específico para responder, indícalo con naturalidad invitando a confirmar.\n"
+            . "4. {$toneInstruction}\n"
+            . "5. Longitud máxima de suggested_reply: 700 caracteres, texto plano listo para enviar (sin Markdown).\n\n"
+            . "Contexto verificado:\n{$safeContextJson}\n\n"
+            . "Devuelve ÚNICAMENTE un JSON válido con las claves exactas: "
+            . "suggested_reply (string), tone_applied (string: '{$tone}'), confidence_note (string breve de 1 oración para el comerciante).";
+
+        try {
+            $decoded = $this->callGeminiJson($apiKey, [['text' => $prompt]], 0.45);
+            if (is_array($decoded) && is_string($decoded['suggested_reply'] ?? null) && trim($decoded['suggested_reply']) !== '') {
+                return [
+                    'suggested_reply' => trim(strip_tags((string) $decoded['suggested_reply'])),
+                    'tone_applied' => $tone,
+                    'confidence_note' => trim((string) ($decoded['confidence_note'] ?? 'Revisa el borrador antes de enviarlo al cliente.')),
+                ];
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Excepción en draftCustomerReply Gemini, usando fallback local.', ['error' => $e->getMessage()]);
+        }
+
+        return $this->fallback->draftCustomerReply($context);
+    }
 }

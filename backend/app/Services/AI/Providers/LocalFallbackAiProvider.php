@@ -167,4 +167,70 @@ class LocalFallbackAiProvider implements AiProviderInterface
             'recommended_actions' => $actions,
         ];
     }
+
+    public function draftCustomerReply(array $context): array
+    {
+        $tone = in_array($context['tone'] ?? 'friendly', ['friendly', 'direct', 'persuasive'], true)
+            ? (string) $context['tone']
+            : 'friendly';
+        $channel = (string) ($context['channel'] ?? 'public_qa');
+        $storeName = trim((string) ($context['store_name'] ?? 'nuestra tienda'));
+        $customerName = trim((string) ($context['customer_name'] ?? ''));
+        $productName = trim((string) ($context['product_name'] ?? ''));
+        $productPrice = trim((string) ($context['product_price'] ?? ''));
+        $stockSummary = trim((string) ($context['stock_summary'] ?? ''));
+        $orderNumber = trim((string) ($context['order_number'] ?? ''));
+        $orderStatus = trim((string) ($context['order_status'] ?? ''));
+        $customerText = Str::lower((string) ($context['customer_message'] ?? ''));
+
+        $greeting = match ($tone) {
+            'direct' => $customerName !== '' ? "Hola {$customerName}." : 'Hola.',
+            'persuasive' => $customerName !== '' ? "¡Hola {$customerName}! Qué gusto saludarte desde {$storeName}." : "¡Hola! Qué gusto saludarte desde {$storeName}.",
+            default => $customerName !== '' ? "¡Hola {$customerName}! Gracias por escribirnos." : '¡Hola! Gracias por tu consulta.',
+        };
+
+        $bodyParts = [];
+
+        if ($orderNumber !== '') {
+            $statusLabel = $orderStatus !== '' ? " (estado actual: {$orderStatus})" : '';
+            $bodyParts[] = "Revisamos tu pedido #{$orderNumber}{$statusLabel} y con gusto te apoyamos con cualquier detalle o coordinación de entrega.";
+        } elseif ($productName !== '') {
+            $info = "Sobre {$productName}";
+            if ($productPrice !== '') {
+                $info .= " (precio de referencia: {$productPrice})";
+            }
+            if ($stockSummary !== '') {
+                $info .= ", {$stockSummary}";
+            }
+            $bodyParts[] = "{$info}.";
+        }
+
+        if (Str::contains($customerText, ['pago', 'bolivar', 'bs', 'bcv', 'pago movil', 'pago móvil', 'zelle', 'efectivo'])) {
+            $bodyParts[] = 'Aceptamos Pago Móvil a tasa oficial BCV del día y los métodos habilitados al momento de confirmar tu compra.';
+        } elseif (Str::contains($customerText, ['envio', 'envío', 'entrega', 'delivery', 'retiro', 'horario'])) {
+            $bodyParts[] = 'Coordinamos entregas rápidas dentro de la comunidad y también contamos con retiro en tienda en horario comercial.';
+        } elseif (Str::contains($customerText, ['talla', 'color', 'disponible', 'stock', 'queda', 'hay'])) {
+            if ($stockSummary === '') {
+                $bodyParts[] = 'Puedes verificar las opciones activas directamente en la ficha del producto y con gusto te confirmamos disponibilidad inmediata.';
+            }
+        } elseif (empty($bodyParts)) {
+            $bodyParts[] = "Con gusto te ayudamos desde {$storeName}. Cuéntanos qué detalle necesitas confirmar para atenderte de inmediato.";
+        }
+
+        $closing = match ($tone) {
+            'direct' => 'Quedamos atentos para confirmar tu pedido.',
+            'persuasive' => $channel === 'public_qa'
+                ? '¡Anímate a hacer tu pedido hoy mismo por la vitrina antes de que se agote!'
+                : 'Si deseas reservarlo hoy mismo, avísanos por aquí y lo coordinamos de inmediato.',
+            default => 'Si tienes otra duda, estamos a la orden para ayudarte.',
+        };
+
+        $reply = trim($greeting . ' ' . implode(' ', $bodyParts) . ' ' . $closing);
+
+        return [
+            'suggested_reply' => $reply,
+            'tone_applied' => $tone,
+            'confidence_note' => 'Borrador generado con el motor local contextual. Revisa los detalles antes de enviar.',
+        ];
+    }
 }

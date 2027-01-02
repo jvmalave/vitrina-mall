@@ -5,7 +5,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { vi } from 'vitest';
 import Swal from 'sweetalert2';
 import { CommunicationsInboxComponent } from './communications-inbox.component';
+import { signal } from '@angular/core';
+import { of } from 'rxjs';
 import { AuthClientService } from '../../core/services/auth-client.service';
+import { CommunicationsAiAdminService } from '../../core/services/communications-ai-admin.service';
 
 function buildJwt(role: 'owner' | 'manager' | 'staff'): string {
   const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
@@ -48,7 +51,20 @@ describe('CommunicationsInboxComponent (Bandeja Unificada Etapa 1 + Etapa 2)', (
 
     await TestBed.configureTestingModule({
       imports: [CommunicationsInboxComponent],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: CommunicationsAiAdminService,
+          useValue: {
+            status: signal(null).asReadonly(),
+            loadStatus: () => of({ status: 'success', data: null }),
+            suggestForQuestion: () => of({ status: 'success', data: null }),
+            suggestForConversation: () => of({ status: 'success', data: null }),
+          },
+        },
+      ],
     }).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);

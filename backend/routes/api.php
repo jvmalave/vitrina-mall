@@ -260,6 +260,14 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
                 ->name('api.v1.admin.conversations.messages.attachment');
         });
 
+        // Asistente de Respuestas con IA (Etapa 3 - Plan Consolidado, Human-in-the-Loop)
+        Route::get('admin/communications/ai-credits', [\App\Http\Controllers\Api\V1\CommunicationsAiAdminController::class, 'status'])
+            ->name('api.v1.admin.communications.ai-credits');
+        Route::post('admin/questions/{questionId}/ai-suggest', [\App\Http\Controllers\Api\V1\CommunicationsAiAdminController::class, 'suggestForQuestion'])
+            ->name('api.v1.admin.questions.ai-suggest');
+        Route::post('admin/conversations/{conversationId}/ai-suggest', [\App\Http\Controllers\Api\V1\CommunicationsAiAdminController::class, 'suggestForConversation'])
+            ->name('api.v1.admin.conversations.ai-suggest');
+
         // Catálogo Configurable de Respuestas Rápidas por Comercio (Etapa 2 - Plan Crecimiento+)
         Route::prefix('admin/quick-replies')->group(function () {
             Route::get('/', [\App\Http\Controllers\Api\V1\QuickReplyTemplateAdminController::class, 'index'])

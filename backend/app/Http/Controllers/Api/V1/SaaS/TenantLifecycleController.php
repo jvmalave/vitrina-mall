@@ -104,7 +104,7 @@ final class TenantLifecycleController extends Controller
 
             return response()->json([
                 'status'  => 'success',
-                'message' => "Suscripción actualizada a {$result[\x27plan_name\x27]} (Ref: {$result[\x27payment_reference\x27]}).",
+                'message' => "Suscripción actualizada a {$result['plan_name']} (Ref: {$result['payment_reference']}).",
                 'data'    => $result,
             ]);
         } catch (InvalidArgumentException $e) {
