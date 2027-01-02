@@ -4,7 +4,7 @@
     <div>
       <h1 class="h4 fw-bold text-dark mb-1">Bandeja de Comunicaciones</h1>
       <p class="text-secondary small mb-0">
-        Atiende preguntas de clientes sobre tus productos y construye confianza comunitaria con respuestas ágiles.
+        Atiende preguntas públicas de productos y conversaciones privadas contextuales desde un solo lugar.
       </p>
     </div>
 
@@ -20,6 +20,17 @@
         </span>
       }
 
+      @if (isManagementRole() && allowsQuickReplies()) {
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-primary rounded-3 fw-semibold"
+          (click)="openQuickRepliesModal()"
+          data-testid="manage-quick-replies-btn"
+        >
+          ⚡ Respuestas rápidas
+        </button>
+      }
+
       @if (isManagementRole()) {
         <a routerLink="/settings" class="btn btn-sm btn-outline-secondary rounded-3 fw-semibold">
           ⚙️ Configurar canales
@@ -29,7 +40,8 @@
   </div>
 
   <!-- Pestañas de Bandeja Unificada -->
-  <ul class="nav nav-tabs comm-tabs mb-4" role="tablist">
+  <div class="comm-tabs-wrap mb-4">
+  <ul class="nav nav-tabs comm-tabs" role="tablist">
     <li class="nav-item" role="presentation">
       <button
         type="button"
@@ -55,12 +67,15 @@
         <span>🔒 Mensajes Privados</span>
         @if (!allowsPrivateMessagingByPlan()) {
           <span class="badge rounded-pill bg-primary-subtle text-primary">Plan Crecimiento</span>
-        } @else {
-          <span class="badge rounded-pill bg-secondary-subtle text-secondary">Etapa 2</span>
+        } @else if (conversationService.unreadConversationsCount() > 0) {
+          <span class="badge rounded-pill bg-danger" data-testid="private-unread-tab-badge">
+            {{ conversationService.unreadConversationsCount() }}
+          </span>
         }
       </button>
     </li>
   </ul>
+</div>
 
   <!-- =================================================================== -->
   <!-- PESTAÑA 1: PREGUNTAS Y RESPUESTAS PÚBLICAS (ETAPA 1)                -->
@@ -252,26 +267,37 @@
                   {{ q.answer_text ? 'Editar respuesta publicada' : 'Responder al cliente' }}
                 </label>
 
-                <!-- Respuestas Rápidas (Plan Crecimiento / Consolidado) -->
+                <!-- Respuestas Rápidas Configurables (Plan Crecimiento / Consolidado) -->
                 @if (allowsQuickReplies()) {
                   <div class="mb-2">
-                    <div class="small text-secondary mb-1">Respuestas rápidas (1 clic):</div>
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                      <span class="small text-secondary">Respuestas rápidas (1 clic):</span>
+                      @if (isManagementRole()) {
+                        <button
+                          type="button"
+                          class="btn btn-link btn-sm p-0 text-decoration-none small"
+                          (click)="openQuickRepliesModal()"
+                        >
+                          Gestionar plantillas
+                        </button>
+                      }
+                    </div>
                     <div class="d-flex flex-wrap gap-1">
-                      @for (tpl of quickReplies; track tpl.label) {
+                      @for (tpl of publicQaQuickReplies(); track tpl.id) {
                         <button
                           type="button"
                           class="btn btn-xs btn-outline-primary rounded-pill quick-reply-chip"
                           (click)="applyQuickReply(tpl)"
                           data-testid="quick-reply-chip"
                         >
-                          ⚡ {{ tpl.label }}
+                          ⚡ {{ tpl.title }}
                         </button>
                       }
                     </div>
                   </div>
                 } @else {
                   <div class="small text-muted mb-2">
-                    💡 Las <strong>Respuestas Rápidas en 1 clic</strong> se desbloquean a partir del Plan Crecimiento.
+                    💡 Las <strong>Respuestas Rápidas configurables en 1 clic</strong> se desbloquean a partir del Plan Crecimiento.
                   </div>
                 }
 
@@ -398,7 +424,7 @@
   }
 
   <!-- =================================================================== -->
-  <!-- PESTAÑA 2: MENSAJES PRIVADOS (ETAPA 2 + UPGRADE CARD POR PLAN)      -->
+  <!-- PESTAÑA 2: MENSAJES PRIVADOS CONTEXTUALES (ETAPA 2 MASTER-DETAIL)   -->
   <!-- =================================================================== -->
   @if (activeTab() === 'private_messages') {
     @if (!allowsPrivateMessagingByPlan()) {
@@ -412,13 +438,13 @@
               Atiende conversaciones privadas con tus clientes sin salir de Vitrina Mall
             </h2>
             <p class="text-secondary mb-3">
-              Con la Mensajería Privada Contextual podrás coordinar entregas, aclarar detalles de pedidos y cerrar ventas personalizadas manteniendo todo el historial seguro dentro de tu panel.
+              Con la Mensajería Privada Contextual podrás coordinar entregas, recibir fotos de referencia (hasta 3 MB) y cerrar ventas personalizadas manteniendo todo el historial seguro dentro de tu panel.
             </p>
             <ul class="list-unstyled small text-secondary d-flex flex-column gap-2 mb-0">
               <li>✅ Hilos privados vinculados automáticamente al producto o pedido del cliente.</li>
-              <li>✅ Respuestas Rápidas en 1 clic para preguntas frecuentes de pagos y entregas.</li>
-              <li>✅ Notificaciones instantáneas por Push PWA y WhatsApp sin exponer tu número personal.</li>
-              <li>✅ Escalable a Asistente de Respuestas con IA en el Plan Consolidado.</li>
+              <li>✅ Respuestas Rápidas configurables en 1 clic adaptadas a tu rubro.</li>
+              <li>✅ Notificaciones inteligentes con enfriamiento antirruido por Push PWA y WhatsApp.</li>
+              <li>✅ Escalable a Asistente de Respuestas con IA en el Plan Consolidado (Etapa 3).</li>
             </ul>
           </div>
           <div class="col-12 col-lg-4 text-lg-end">
@@ -435,28 +461,404 @@
         </div>
       </div>
     } @else {
-      <div class="card border-subtle rounded-4 p-4 p-md-5 bg-white" data-testid="private-messaging-ready-card">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <div>
-            <span class="badge rounded-pill bg-success-subtle text-success me-2">Incluido en tu plan</span>
-            @if (allowsAiAssistantByPlan()) {
-              <span class="badge rounded-pill bg-primary-subtle text-primary">✨ Compatible con Asistente IA</span>
-            }
+      @if (!isPrivateMessagingEnabled()) {
+        <div class="alert alert-warning border-warning-subtle d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-3 mb-3" role="status">
+          <div class="small">
+            <strong>Mensajería privada pausada en el Storefront.</strong>
+            Tus clientes no pueden abrir nuevos hilos en este momento, pero puedes seguir respondiendo tus conversaciones existentes aquí.
           </div>
-          <span class="badge rounded-pill" [ngClass]="isPrivateMessagingEnabled() ? 'bg-dark text-white' : 'bg-secondary-subtle text-secondary'">
-            {{ isPrivateMessagingEnabled() ? 'Canal habilitado' : 'Canal pausado en Ajustes' }}
-          </span>
+          @if (isManagementRole()) {
+            <a routerLink="/settings" class="btn btn-sm btn-warning fw-semibold">
+              Reactivar en Ajustes
+            </a>
+          }
         </div>
-        <h2 class="h5 fw-bold text-dark mb-2">Mensajería Privada Contextual (Etapa 2)</h2>
-        <p class="text-secondary mb-3">
-          Tu plan ya cuenta con la gobernanza autorizada para chats privados comprador–tienda. Esta pestaña centralizará automáticamente los hilos privados vinculados a productos y pedidos apenas se active el despliegue de la Etapa 2.
-        </p>
-        @if (isManagementRole()) {
-          <a routerLink="/settings" class="btn btn-sm btn-outline-dark rounded-3 fw-semibold">
-            Gestionar interruptor en Ajustes de Tienda
-          </a>
-        }
+      }
+
+      <!-- Filtros y buscador de conversaciones privadas -->
+      <div class="card border-subtle rounded-4 p-3 mb-3 bg-white">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Filtrar conversaciones privadas">
+            <button
+              type="button"
+              class="btn"
+              [ngClass]="privateStatusFilter() === 'all' ? 'btn-dark' : 'btn-outline-secondary'"
+              (click)="setPrivateStatusFilter('all')"
+            >
+              Todas ({{ privateCounts().total }})
+            </button>
+            <button
+              type="button"
+              class="btn"
+              [ngClass]="privateStatusFilter() === 'unread' ? 'btn-danger' : 'btn-outline-secondary'"
+              (click)="setPrivateStatusFilter('unread')"
+            >
+              Sin leer ({{ privateCounts().unread }})
+            </button>
+            <button
+              type="button"
+              class="btn"
+              [ngClass]="privateStatusFilter() === 'open' ? 'btn-success' : 'btn-outline-secondary'"
+              (click)="setPrivateStatusFilter('open')"
+            >
+              Abiertas ({{ privateCounts().open }})
+            </button>
+            <button
+              type="button"
+              class="btn"
+              [ngClass]="privateStatusFilter() === 'resolved' ? 'btn-primary' : 'btn-outline-secondary'"
+              (click)="setPrivateStatusFilter('resolved')"
+            >
+              Resueltas ({{ privateCounts().resolved }})
+            </button>
+            <button
+              type="button"
+              class="btn"
+              [ngClass]="privateStatusFilter() === 'archived' ? 'btn-secondary' : 'btn-outline-secondary'"
+              (click)="setPrivateStatusFilter('archived')"
+            >
+              Archivadas ({{ privateCounts().archived }})
+            </button>
+          </div>
+
+          <form class="d-flex align-items-center gap-2 search-form" (submit)="onPrivateSearchSubmit($event)">
+            <input
+              type="search"
+              class="form-control form-control-sm"
+              placeholder="Buscar cliente, producto o # pedido..."
+              [value]="privateSearchQuery()"
+              (input)="onPrivateSearchInput($event)"
+            />
+            <button type="submit" class="btn btn-sm btn-dark px-3">Buscar</button>
+            @if (privateSearchQuery().trim()) {
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="onClearPrivateSearch()">
+                Limpiar
+              </button>
+            }
+          </form>
+        </div>
       </div>
+
+      @if (privateLoadError()) {
+        <div class="alert alert-danger d-flex align-items-center justify-content-between rounded-4">
+          <span>{{ privateLoadError() }}</span>
+          <button type="button" class="btn btn-sm btn-outline-danger" (click)="loadPrivateConversations()">
+            Reintentar
+          </button>
+        </div>
+      } @else {
+        <!-- Contenedor Master-Detail -->
+        <div
+          class="pm-master-detail card border-subtle rounded-4 overflow-hidden bg-white"
+          [class.has-selected-thread]="selectedConversationId() !== null"
+          data-testid="private-master-detail"
+        >
+          <!-- Panel Master (lista de conversaciones) -->
+          <aside class="pm-master-pane" aria-label="Conversaciones privadas">
+            @if (conversationService.loading()) {
+              <div class="p-4 text-center text-secondary small">Cargando conversaciones...</div>
+            } @else if (conversationService.conversations().length === 0) {
+              <div class="p-4 text-center text-secondary small">
+                <div class="fs-3 mb-2">🔒</div>
+                <p class="fw-semibold text-dark mb-1">Sin conversaciones privadas</p>
+                <p class="mb-0">Cuando un cliente escriba por privado desde tu tienda aparecerá aquí.</p>
+              </div>
+            } @else {
+              <div class="list-group list-group-flush">
+                @for (conv of conversationService.conversations(); track conv.id) {
+                  <button
+                    type="button"
+                    class="list-group-item list-group-item-action pm-conv-item text-start"
+                    [class.active-thread]="selectedConversationId() === conv.id"
+                    (click)="selectConversation(conv.id)"
+                    data-testid="private-conversation-item"
+                  >
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                      <strong class="small text-dark text-truncate">{{ conv.customer_display_name }}</strong>
+                      @if (conv.unread_merchant_count > 0) {
+                        <span class="badge rounded-pill bg-danger">{{ conv.unread_merchant_count }}</span>
+                      }
+                    </div>
+
+                    <div class="small fw-medium text-primary text-truncate mb-1">
+                      {{ conv.context_type === 'product' ? '📦' : conv.context_type === 'order' ? '🧾' : '💬' }}
+                      {{ getConversationContextLabel(conv) }}
+                    </div>
+
+                    <p class="small text-secondary text-truncate mb-1">
+                      {{ conv.last_message_preview || 'Sin vista previa' }}
+                    </p>
+
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                      <span
+                        class="badge rounded-pill"
+                        [ngClass]="
+                          conv.status === 'open'
+                            ? 'bg-success-subtle text-success'
+                            : conv.status === 'resolved'
+                              ? 'bg-primary-subtle text-primary'
+                              : 'bg-secondary-subtle text-secondary'
+                        "
+                        style="font-size: 0.66rem;"
+                      >
+                        {{ getConversationStatusLabel(conv.status) }}
+                      </span>
+                      <span class="text-muted" style="font-size: 0.7rem;">
+                        {{ formatDateTime(conv.last_message_at) }}
+                      </span>
+                    </div>
+                  </button>
+                }
+              </div>
+            }
+          </aside>
+
+          <!-- Panel Detail (historial contextual y compositor) -->
+          <section class="pm-detail-pane">
+            @if (activeConversation(); as conv) {
+              <!-- Cabecera contextual y acciones RBAC -->
+              <header class="pm-detail-header p-3 border-bottom bg-white">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-link px-0 text-decoration-none d-md-none mb-2"
+                  (click)="backToPrivateListMobile()"
+                >
+                  ← Volver a conversaciones
+                </button>
+
+                <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
+                  <div class="d-flex align-items-center gap-2 min-w-0">
+                    @if (conv.context_snapshot.thumbnail_url) {
+                      <img
+                        [src]="conv.context_snapshot.thumbnail_url"
+                        [alt]="getConversationContextLabel(conv)"
+                        class="pm-ctx-thumb"
+                      />
+                    }
+                    <div class="min-w-0">
+                      <div class="d-flex flex-wrap align-items-center gap-2">
+                        <strong class="text-dark">{{ conv.customer_display_name }}</strong>
+                        <span
+                          class="badge rounded-pill"
+                          [ngClass]="
+                            conv.status === 'open'
+                              ? 'bg-success-subtle text-success'
+                              : conv.status === 'resolved'
+                                ? 'bg-primary-subtle text-primary'
+                                : 'bg-secondary-subtle text-secondary'
+                          "
+                        >
+                          {{ getConversationStatusLabel(conv.status) }}
+                        </span>
+                      </div>
+                      <div class="small text-secondary text-truncate">
+                        {{ conv.context_type === 'product' ? 'Producto:' : conv.context_type === 'order' ? 'Pedido:' : 'Tema:' }}
+                        <strong>{{ getConversationContextLabel(conv) }}</strong>
+                        @if (conv.customer_phone) {
+                          <span class="mx-1">·</span>
+                          <span>{{ conv.customer_phone }}</span>
+                        }
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Cambio de estado reservado a owner y manager -->
+                  @if (isManagementRole()) {
+                    <div class="d-flex flex-wrap gap-1" data-testid="conv-status-actions">
+                      @if (conv.status === 'open') {
+                        <button
+                          type="button"
+                          class="btn btn-xs btn-outline-primary"
+                          [disabled]="isUpdatingStatus()"
+                          (click)="onUpdateConversationStatus('resolved')"
+                        >
+                          ✓ Resolver
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-xs btn-outline-secondary"
+                          [disabled]="isUpdatingStatus()"
+                          (click)="onUpdateConversationStatus('archived')"
+                        >
+                          Archivar
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          class="btn btn-xs btn-outline-success"
+                          [disabled]="isUpdatingStatus()"
+                          (click)="onUpdateConversationStatus('open')"
+                        >
+                          Reabrir hilo
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              </header>
+
+              <!-- Historial de mensajes -->
+              <div class="pm-messages-scroll p-3">
+                @if (isLoadingThread()) {
+                  <div class="text-center text-secondary small py-4">Cargando mensajes...</div>
+                } @else if (threadError()) {
+                  <div class="alert alert-danger small rounded-3">{{ threadError() }}</div>
+                } @else {
+                  @for (msg of threadMessages(); track msg.id) {
+                    <div
+                      class="pm-bubble-wrap"
+                      [class.from-merchant]="msg.sender_type === 'merchant'"
+                      [class.from-customer]="msg.sender_type !== 'merchant'"
+                    >
+                      <article class="pm-bubble">
+                        <div class="pm-bubble-author">{{ msg.sender_display_name }}</div>
+                        @if (msg.body) {
+                          <p class="pm-bubble-text">{{ msg.body }}</p>
+                        }
+                        @if (msg.has_attachment && msg.attachment_url) {
+                          <button
+                            type="button"
+                            class="pm-img-btn"
+                            (click)="openLightbox(msg.attachment_url)"
+                            aria-label="Ampliar imagen adjunta"
+                          >
+                            <img
+                              [src]="msg.attachment_url"
+                              alt="Adjunto de conversación"
+                              class="pm-bubble-img"
+                              loading="lazy"
+                            />
+                          </button>
+                        }
+                        <div class="pm-bubble-time">
+                          <span>{{ formatDateTime(msg.created_at) }}</span>
+                          @if (msg.sender_type === 'merchant' && msg.read_at) {
+                            <span>· Leído</span>
+                          }
+                        </div>
+                      </article>
+                    </div>
+                  }
+                  <div id="admin-private-chat-end"></div>
+                }
+              </div>
+
+              <!-- Compositor de respuesta del comercio -->
+              @if (conv.status !== 'archived') {
+                <form class="pm-composer p-3 border-top bg-white" (submit)="onSendPrivateMessage($event)">
+                  @if (allowsQuickReplies() && privateChatQuickReplies().length > 0) {
+                    <div class="d-flex flex-wrap align-items-center gap-1 mb-2">
+                      @for (tpl of privateChatQuickReplies(); track tpl.id) {
+                        <button
+                          type="button"
+                          class="btn btn-xs btn-outline-primary rounded-pill quick-reply-chip"
+                          (click)="applyPrivateQuickReply(tpl)"
+                          data-testid="private-quick-reply-chip"
+                        >
+                          ⚡ {{ tpl.title }}
+                        </button>
+                      }
+                    </div>
+                  }
+
+                  @if (privatePreviewUrl()) {
+                    <div class="d-flex align-items-center gap-2 p-2 rounded-3 border bg-light mb-2">
+                      <img [src]="privatePreviewUrl()" alt="Vista previa" class="pm-preview-thumb" />
+                      <span class="small text-truncate flex-grow-1">{{ privateSelectedFile()?.name }}</span>
+                      <button
+                        type="button"
+                        class="btn btn-xs btn-outline-danger"
+                        (click)="onRemovePrivateAttachment()"
+                      >
+                        Quitar
+                      </button>
+                    </div>
+                  }
+
+                  @if (privateFormError()) {
+                    <div class="alert alert-danger py-2 small rounded-3 mb-2" role="alert">
+                      {{ privateFormError() }}
+                    </div>
+                  }
+
+                  <div class="pm-composer-box">
+                    <textarea
+                      class="form-control form-control-sm pm-composer-textarea"
+                      rows="3"
+                      [maxLength]="maxMessageLength"
+                      [value]="privateReplyDraft()"
+                      (input)="onPrivateReplyInput($event)"
+                      placeholder="Escribe tu respuesta privada al cliente..."
+                      [disabled]="isSendingPrivate()"
+                      data-testid="private-reply-input"
+                    ></textarea>
+                    <div class="pm-composer-actions">
+                      <label
+                        class="btn btn-outline-secondary btn-sm pm-attach-btn"
+                        title="Adjuntar imagen (JPG, PNG o WebP, máx. 3 MB)"
+                      >
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          class="d-none"
+                          (change)="onPrivateFileSelected($event)"
+                          [disabled]="isSendingPrivate()"
+                        />
+                        <span>📎</span>
+                        <span>Adjuntar foto</span>
+                      </label>
+                      <button
+                        type="submit"
+                        class="btn btn-sm btn-dark px-3 pm-send-btn"
+                        [disabled]="!canSendPrivateReply()"
+                        data-testid="private-reply-submit"
+                      >
+                        {{ isSendingPrivate() ? 'Enviando...' : 'Enviar' }}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              } @else {
+                <div class="p-3 border-top bg-light text-center small text-secondary">
+                  Conversación archivada. Reabre el hilo si necesitas enviar un nuevo mensaje.
+                </div>
+              }
+            } @else {
+              <div class="pm-empty-detail p-5 text-center text-secondary small">
+                Selecciona una conversación de la columna izquierda para leer el contexto y responder al cliente.
+              </div>
+            }
+          </section>
+        </div>
+      }
     }
+  }
+
+  <!-- Modal CRUD de Respuestas Rápidas Configurables (owner/manager) -->
+  @if (isQuickRepliesModalOpen()) {
+    <app-quick-replies-modal
+      (closeModal)="closeQuickRepliesModal()"
+      (templatesChanged)="refreshQuickReplies()"
+    />
+  }
+
+  <!-- Visor ampliado de imágenes adjuntas -->
+  @if (lightboxImageUrl()) {
+    <div class="pm-lightbox" role="dialog" aria-modal="true" (click)="closeLightbox()">
+      <button
+        type="button"
+        class="pm-lightbox-close"
+        aria-label="Cerrar vista previa"
+        (click)="closeLightbox()"
+      >
+        ✕
+      </button>
+      <img
+        [src]="lightboxImageUrl()"
+        alt="Imagen adjunta ampliada"
+        class="pm-lightbox-img"
+        (click)="$event.stopPropagation()"
+      />
+    </div>
   }
 </div>
