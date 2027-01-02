@@ -1,0 +1,221 @@
+<div
+  class="qr-backdrop"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="qr-modal-title"
+  (click)="onBackdropClick($event)"
+  data-testid="quick-replies-modal"
+>
+  <div class="qr-dialog">
+    <header class="qr-header">
+      <div>
+        <h2 id="qr-modal-title" class="h5 fw-bold text-dark mb-1">
+          Respuestas Rápidas de tu Tienda
+        </h2>
+        <p class="small text-secondary mb-0">
+          Personaliza hasta {{ maxAllowed() }} plantillas reutilizables en Preguntas Públicas y Mensajes Privados.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary"
+        aria-label="Cerrar gestor de respuestas rápidas"
+        (click)="closeModal.emit()"
+      >
+        ✕
+      </button>
+    </header>
+
+    <div class="qr-body">
+      @if (errorMessage()) {
+        <div class="alert alert-danger py-2 small rounded-3 mb-3" role="alert">
+          {{ errorMessage() }}
+        </div>
+      }
+
+      <div class="row g-4">
+        <!-- Columna izquierda: formulario de creación o edición -->
+        <div class="col-12 col-lg-5">
+          <div class="p-3 rounded-4 border bg-light-subtle">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+              <h3 class="h6 fw-bold text-dark mb-0">
+                {{ editingId() ? 'Editar plantilla' : 'Nueva respuesta rápida' }}
+              </h3>
+              @if (editingId()) {
+                <button type="button" class="btn btn-xs btn-link text-secondary p-0" (click)="startNew()">
+                  + Crear otra
+                </button>
+              }
+            </div>
+
+            @if (isAtLimit()) {
+              <div class="alert alert-warning py-2 small rounded-3 mb-3">
+                Alcanzaste el límite de {{ maxAllowed() }} plantillas activas. Edita o elimina una existente.
+              </div>
+            }
+
+            <form (submit)="onSubmit($event)" class="d-flex flex-column gap-3">
+              <div>
+                <label for="qr-title" class="form-label small fw-semibold mb-1">
+                  Etiqueta del chip (2–60 caracteres)
+                </label>
+                <input
+                  id="qr-title"
+                  type="text"
+                  class="form-control form-control-sm"
+                  maxlength="60"
+                  [value]="formTitle()"
+                  (input)="onTitleInput($event)"
+                  placeholder="Ej. Horario de entregas, Guía de tallas..."
+                  [disabled]="isSaving() || isAtLimit()"
+                />
+              </div>
+
+              <div>
+                <label for="qr-body" class="form-label small fw-semibold mb-1">
+                  Texto de la respuesta
+                </label>
+                <textarea
+                  id="qr-body"
+                  class="form-control form-control-sm"
+                  rows="4"
+                  maxlength="1500"
+                  [value]="formBody()"
+                  (input)="onBodyInput($event)"
+                  placeholder="Escribe el texto que se insertará con un clic..."
+                  [disabled]="isSaving() || isAtLimit()"
+                ></textarea>
+                <div class="text-end small text-muted mt-1">{{ formBody().trim().length }}/1500</div>
+              </div>
+
+              <div class="row g-2">
+                <div class="col-8">
+                  <label for="qr-scope" class="form-label small fw-semibold mb-1">Canal</label>
+                  <select
+                    id="qr-scope"
+                    class="form-select form-select-sm"
+                    [value]="formScope()"
+                    (change)="onScopeChange($event)"
+                    [disabled]="isSaving() || isAtLimit()"
+                  >
+                    <option value="all">Todos (Q&A + Privado)</option>
+                    <option value="public_qa">Solo Q&A Público</option>
+                    <option value="private_chat">Solo Chat Privado</option>
+                  </select>
+                </div>
+                <div class="col-4">
+                  <label for="qr-order" class="form-label small fw-semibold mb-1">Orden</label>
+                  <input
+                    id="qr-order"
+                    type="number"
+                    min="0"
+                    max="999"
+                    class="form-control form-control-sm"
+                    [value]="formSortOrder()"
+                    (input)="onOrderInput($event)"
+                    [disabled]="isSaving() || isAtLimit()"
+                  />
+                </div>
+              </div>
+
+              <div class="form-check form-switch">
+                <input
+                  id="qr-active"
+                  class="form-check-input"
+                  type="checkbox"
+                  [checked]="formIsActive()"
+                  (change)="onActiveToggle($event)"
+                  [disabled]="isSaving() || isAtLimit()"
+                />
+                <label class="form-check-label small" for="qr-active">
+                  Visible en la bandeja de respuestas
+                </label>
+              </div>
+
+              <div class="d-flex justify-content-end gap-2">
+                @if (editingId()) {
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    (click)="startNew()"
+                    [disabled]="isSaving()"
+                  >
+                    Cancelar
+                  </button>
+                }
+                <button
+                  type="submit"
+                  class="btn btn-sm btn-dark px-3"
+                  [disabled]="!canSave()"
+                  data-testid="qr-save-btn"
+                >
+                  {{ isSaving() ? 'Guardando...' : editingId() ? 'Guardar cambios' : 'Crear plantilla' }}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Columna derecha: listado de plantillas existentes -->
+        <div class="col-12 col-lg-7">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="small fw-semibold text-secondary">
+              Plantillas configuradas ({{ items().length }}/{{ maxAllowed() }})
+            </span>
+          </div>
+
+          @if (isLoading()) {
+            <div class="text-center text-secondary small py-5">Cargando plantillas...</div>
+          } @else if (items().length === 0) {
+            <div class="p-4 text-center border rounded-4 bg-white text-secondary small">
+              No tienes plantillas registradas todavía. Crea tu primera respuesta rápida a la izquierda.
+            </div>
+          } @else {
+            <div class="qr-list d-flex flex-column gap-2">
+              @for (tpl of items(); track tpl.id) {
+                <article
+                  class="p-3 rounded-3 border bg-white"
+                  [class.opacity-50]="!tpl.is_active"
+                  [class.border-dark]="editingId() === tpl.id"
+                >
+                  <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                      <strong class="small text-dark">⚡ {{ tpl.title }}</strong>
+                      <span class="badge rounded-pill bg-light text-secondary border" style="font-size: 0.68rem;">
+                        {{ getScopeLabel(tpl.channel_scope) }}
+                      </span>
+                      @if (!tpl.is_active) {
+                        <span class="badge rounded-pill bg-secondary-subtle text-secondary" style="font-size: 0.68rem;">
+                          Inactiva
+                        </span>
+                      }
+                    </div>
+                    <div class="d-flex gap-1 flex-shrink-0">
+                      <button
+                        type="button"
+                        class="btn btn-xs btn-outline-secondary"
+                        (click)="startEdit(tpl)"
+                        [disabled]="busyId() === tpl.id"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-xs btn-outline-danger"
+                        (click)="onDelete(tpl)"
+                        [disabled]="busyId() === tpl.id"
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  </div>
+                  <p class="small text-secondary mb-0" style="white-space: pre-line;">{{ tpl.body }}</p>
+                </article>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -495,3 +495,33 @@
     .stock-dot { background-color: #ef4444; }
   }
 }
+
+
+/* Botón secundario de Mensajería Privada Contextual (Etapa 2) */
+.purchase-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+
+  .btn-private-inquiry {
+    width: 100%;
+    padding: 0.78rem 1.25rem;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background-color: #ffffff;
+    color: #0f172a;
+    font-weight: 600;
+    font-size: 0.94rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+
+    &:hover {
+      background-color: #f8fafc;
+      border-color: var(--tenant-primary, #0f172a);
+    }
+  }
+}

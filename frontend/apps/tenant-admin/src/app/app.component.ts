@@ -7,6 +7,7 @@ import { filter } from 'rxjs/operators';
 import { AuthClientService } from './core/services/auth-client.service';
 import { OrderAdminService } from './core/services/order-admin.service';
 import { ProductQuestionAdminService } from './core/services/product-question-admin.service';
+import { PrivateConversationAdminService } from './core/services/private-conversation-admin.service';
 import { PwaAdminInstallService } from './core/services/pwa-admin-install.service';
 import { PwaUpdateService } from './core/services/pwa-update.service';
 import { TenantSettingsClientService } from './core/services/tenant-settings-client.service';
@@ -41,6 +42,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly authService = inject(AuthClientService);
   readonly orderAdminService = inject(OrderAdminService);
   readonly questionAdminService = inject(ProductQuestionAdminService);
+  readonly conversationAdminService = inject(PrivateConversationAdminService);
   readonly pwaUpdate = inject(PwaUpdateService);
   readonly pwaInstall = inject(PwaAdminInstallService);
   private readonly tenantSettingsClient = inject(TenantSettingsClientService);
@@ -73,6 +75,7 @@ export class AppComponent implements OnInit, OnDestroy {
         this.lastQuestionsSyncUserKey = '';
         this.orderAdminService.resetPendingCount();
         this.questionAdminService.resetPendingCount();
+        this.conversationAdminService.resetUnreadSummary();
         return;
       }
 
@@ -89,6 +92,7 @@ export class AppComponent implements OnInit, OnDestroy {
         if (this.lastQuestionsSyncUserKey !== syncKey) {
           this.lastQuestionsSyncUserKey = syncKey;
           this.questionAdminService.refreshPendingCount().subscribe();
+          this.conversationAdminService.refreshUnreadSummary().subscribe();
         }
       }
     });
@@ -124,7 +128,9 @@ export class AppComponent implements OnInit, OnDestroy {
   });
 
   readonly pendingQuestionsBadge = computed(() => {
-    const count = this.questionAdminService.pendingQuestionsCount();
+    const count =
+      this.questionAdminService.pendingQuestionsCount() +
+      this.conversationAdminService.unreadConversationsCount();
     if (count <= 0) {
       return '';
     }

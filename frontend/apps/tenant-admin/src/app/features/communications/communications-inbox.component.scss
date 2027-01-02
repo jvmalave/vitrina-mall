@@ -1,5 +1,5 @@
 .communications-page {
-  max-width: 1180px;
+  max-width: 1240px;
 }
 
 .border-subtle {
@@ -35,19 +35,53 @@
   background-color: #10b981;
 }
 
+.comm-tabs-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 .comm-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.25rem;
+  width: max-content;
+  min-width: 100%;
   border-bottom: 1px solid #e5e7eb;
 
+  .nav-item {
+    flex: 0 0 auto;
+  }
+
   .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    white-space: nowrap;
+    flex-shrink: 0;
     color: #475569;
     border: none;
     border-bottom: 2px solid transparent;
-    padding: 0.7rem 1rem;
+    border-radius: 8px 8px 0 0;
+    padding: 0.65rem 0.95rem;
     background: transparent;
+    font-size: 0.875rem;
+
+    &:hover {
+      color: #0f172a;
+      background-color: #f8fafc;
+    }
 
     &.active {
       color: #0f172a;
       border-bottom-color: #0f172a;
+      background-color: #ffffff;
     }
   }
 }
@@ -57,9 +91,9 @@
 }
 
 .search-form {
-  min-width: 280px;
-  flex: 1 1 300px;
-  max-width: 440px;
+  min-width: 260px;
+  flex: 1 1 280px;
+  max-width: 420px;
 }
 
 .question-card {
@@ -96,8 +130,13 @@
 }
 
 .quick-reply-chip {
-  font-size: 0.76rem;
-  padding: 0.2rem 0.6rem;
+  font-size: 0.75rem;
+  padding: 0.18rem 0.6rem;
+}
+
+.btn-xs {
+  padding: 0.2rem 0.55rem;
+  font-size: 0.75rem;
 }
 
 .skeleton-bar {
@@ -115,4 +154,274 @@
   100% {
     background-position: -200% 0;
   }
+}
+
+/* ===================================================================== */
+/* LAYOUT MASTER-DETAIL PARA MENSAJERÍA PRIVADA (ETAPA 2)                */
+/* ===================================================================== */
+.pm-master-detail {
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  min-height: 540px;
+  max-height: calc(100vh - 280px);
+}
+
+.pm-master-pane {
+  border-right: 1px solid #e5e7eb;
+  background-color: #fafafa;
+  overflow-y: auto;
+}
+
+.pm-conv-item {
+  border-left: 0;
+  border-right: 0;
+  background: transparent;
+  padding: 0.85rem 1rem;
+
+  &:hover {
+    background-color: #f1f5f9;
+  }
+
+  &.active-thread {
+    background-color: #ffffff;
+    box-shadow: inset 3px 0 0 #0f172a;
+  }
+}
+
+.pm-detail-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background-color: #ffffff;
+}
+
+.pm-ctx-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid #e5e7eb;
+  flex-shrink: 0;
+}
+
+.pm-messages-scroll {
+  flex: 1;
+  overflow-y: auto;
+  background-color: #fafafa;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.pm-bubble-wrap {
+  display: flex;
+
+  &.from-merchant {
+    justify-content: flex-end;
+
+    .pm-bubble {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: transparent;
+      border-bottom-right-radius: 4px;
+    }
+
+    .pm-bubble-author,
+    .pm-bubble-time {
+      color: rgba(255, 255, 255, 0.74);
+    }
+  }
+
+  &.from-customer {
+    justify-content: flex-start;
+
+    .pm-bubble {
+      background-color: #ffffff;
+      color: #0f172a;
+      border-bottom-left-radius: 4px;
+    }
+  }
+}
+
+.pm-bubble {
+  max-width: 78%;
+  padding: 0.65rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.pm-bubble-author {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 0.2rem;
+}
+
+.pm-bubble-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.pm-img-btn {
+  display: block;
+  margin-top: 0.45rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.pm-bubble-img {
+  max-width: 220px;
+  max-height: 200px;
+  border-radius: 8px;
+  display: block;
+  object-fit: cover;
+}
+
+.pm-bubble-time {
+  margin-top: 0.3rem;
+  font-size: 0.68rem;
+  color: #64748b;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.pm-attach-label {
+  height: 38px;
+  width: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.pm-send-btn {
+  height: 38px;
+  flex-shrink: 0;
+}
+
+.pm-preview-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.pm-empty-detail {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pm-lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.86);
+  z-index: 1450;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.pm-lightbox-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.pm-lightbox-img {
+  max-width: 92vw;
+  max-height: 88vh;
+  border-radius: 10px;
+}
+
+@media (max-width: 767.98px) {
+  .pm-master-detail {
+    grid-template-columns: 1fr;
+    max-height: none;
+    min-height: 65vh;
+  }
+
+  .pm-master-detail:not(.has-selected-thread) .pm-detail-pane {
+    display: none;
+  }
+
+  .pm-master-detail.has-selected-thread .pm-master-pane {
+    display: none;
+  }
+
+  .pm-bubble {
+    max-width: 88%;
+  }
+}
+
+
+/* Mejora ergonómica mobile-first del compositor privado en Backoffice */
+.pm-composer-box {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background-color: #ffffff;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:focus-within {
+    border-color: #0f172a;
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+  }
+}
+
+.pm-composer-textarea {
+  width: 100%;
+  min-width: 0;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0.7rem 0.85rem 0.5rem;
+  min-height: 76px;
+  max-height: 160px;
+  font-size: 0.92rem;
+  resize: vertical;
+}
+
+.pm-composer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  border-top: 1px solid #f1f5f9;
+  background-color: #f8fafc;
+}
+
+.pm-attach-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 34px;
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+.pm-composer-actions .pm-send-btn {
+  height: 34px;
+  white-space: nowrap;
 }

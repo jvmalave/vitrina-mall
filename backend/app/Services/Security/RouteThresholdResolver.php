@@ -13,7 +13,9 @@ class RouteThresholdResolver
      * Resuelve la configuración de cuota según la ruta HTTP solicitada.
      *
      * Rutas de autenticación (POST /auth/login): 5 req/min.
-     * Rutas comerciales y catálogo general: 60 req/min.
+     * Rutas públicas de envío de Q&A: 5 req/min.
+     * Rutas de escritura en Mensajería Privada: 15 req/min.
+     * Rutas comerciales y catálogo general (incluyendo sondeo incremental GET): 60 req/min.
      *
      * @param Request $request
      * @return RateLimitConfig
@@ -30,6 +32,11 @@ class RouteThresholdResolver
         // Cuota antispam dedicada para envío de preguntas en fichas de productos (5 req/min por tenant:IP)
         if ($request->isMethod('POST') && preg_match('#^api/v1/products/[^/]+/questions$#', $path) === 1) {
             return new RateLimitConfig(maxRequests: 5, windowSeconds: 60);
+        }
+
+        // Cuota antispam dedicada para escritura en mensajería privada (15 req/min por tenant:IP)
+        if ($request->isMethod('POST') && preg_match('#^api/v1/conversations/(start|[^/]+/messages)$#', $path) === 1) {
+            return new RateLimitConfig(maxRequests: 15, windowSeconds: 60);
         }
 
         // Cuota general para catálogo, inventario y consultas comerciales

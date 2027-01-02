@@ -68,7 +68,7 @@ describe('AppComponent (Identidad Dinámica Multi-Tenant, Sidebar y Shell Móvil
     httpMock.verify();
   });
 
-  it('Gherkin 1 (owner): hidrata tienda, expone navegación gerencial, muestra barra inferior móvil con badge de pedidos y alterna drawer', () => {
+  it('Gherkin 1 (owner): hidrata tienda, consolida badge de consultas (Q&A + chat privado), muestra barra móvil con pedidos y alterna drawer', () => {
     hydrateMockSession(authService, 'owner');
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -100,9 +100,20 @@ describe('AppComponent (Identidad Dinámica Multi-Tenant, Sidebar y Shell Móvil
       data: { pending_count: 3 },
     });
 
+    const unreadSummaryReq = httpMock.expectOne('/api/v1/admin/conversations/unread-summary');
+    unreadSummaryReq.flush({
+      status: 'success',
+      data: {
+        pending_questions_count: 3,
+        unread_conversations_count: 2,
+        unread_messages_count: 4,
+        total_attention_count: 5,
+      },
+    });
+
     fixture.detectChanges();
     expect(app.tenantName()).toBe('Dulcería Dulce Bocado');
-    expect(app.pendingQuestionsBadge()).toBe('3');
+    expect(app.pendingQuestionsBadge()).toBe('5');
     expect(app.communityName()).toBe('Sebucán');
     expect(app.tenantInitials()).toBe('DD');
     expect(app.pendingOrdersBadge()).toBe('4');
@@ -111,6 +122,7 @@ describe('AppComponent (Identidad Dinámica Multi-Tenant, Sidebar y Shell Móvil
     expect(compiled.textContent).toContain('Dulcería Dulce Bocado');
     expect(compiled.textContent).toContain('Pedidos y Pagos');
     expect(compiled.textContent).toContain('Ajustes de Tienda');
+    expect(compiled.querySelector('[data-testid="sidebar-questions-badge"]')?.textContent?.trim()).toBe('5');
 
     const bottomNav = compiled.querySelector('.mobile-bottom-nav');
     expect(bottomNav).not.toBeNull();
@@ -161,6 +173,17 @@ describe('AppComponent (Identidad Dinámica Multi-Tenant, Sidebar y Shell Móvil
       data: { pending_count: 1 },
     });
 
+    const unreadSummaryStaff1 = httpMock.expectOne('/api/v1/admin/conversations/unread-summary');
+    unreadSummaryStaff1.flush({
+      status: 'success',
+      data: {
+        pending_questions_count: 1,
+        unread_conversations_count: 0,
+        unread_messages_count: 0,
+        total_attention_count: 1,
+      },
+    });
+
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Consultas');
@@ -205,6 +228,17 @@ describe('AppComponent (Identidad Dinámica Multi-Tenant, Sidebar y Shell Móvil
     pendingQStaff2.flush({
       status: 'success',
       data: { pending_count: 0 },
+    });
+
+    const unreadSummaryStaff2 = httpMock.expectOne('/api/v1/admin/conversations/unread-summary');
+    unreadSummaryStaff2.flush({
+      status: 'success',
+      data: {
+        pending_questions_count: 0,
+        unread_conversations_count: 0,
+        unread_messages_count: 0,
+        total_attention_count: 0,
+      },
     });
 
     fixture.detectChanges();

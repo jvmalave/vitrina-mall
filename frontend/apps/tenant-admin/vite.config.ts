@@ -82,6 +82,8 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    // Procesos hijos aislados por archivo: evita SIGSEGV de worker_threads bajo Node 22 con Sass/jsdom
+    pool: 'forks',
     environment: 'jsdom',
     setupFiles: ['src/test-setup.ts'],
     include: ['src/**/*.spec.ts'],

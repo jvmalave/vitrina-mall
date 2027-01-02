@@ -1,0 +1,303 @@
+<section class="cm-page">
+  <div class="cm-top-bar">
+    <a routerLink="/" class="cm-back-store">← Volver a la tienda</a>
+    <div class="cm-top-title-row">
+      <div>
+        <h1 class="cm-title">Mis mensajes con {{ storeName() }}</h1>
+        <p class="cm-subtitle">Conversaciones privadas sobre productos, entregas y pedidos.</p>
+      </div>
+      @if (isAuthenticated() && privateMessagingEnabled() && !featureBlockedMessage()) {
+        <button type="button" class="cm-new-btn" (click)="openNewGeneralChat()">
+          + Nueva consulta
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (isCheckingAuth()) {
+    <div class="cm-state-card">Verificando tu sesión...</div>
+  } @else if (!isAuthenticated()) {
+    <div class="cm-state-card cm-auth-card">
+      <h2>Inicia sesión para ver tus mensajes privados</h2>
+      <p>
+        Tus conversaciones con {{ storeName() }} están protegidas y solo son visibles desde tu cuenta
+        de Vitrina Mall.
+      </p>
+      <button type="button" class="cm-primary-btn" (click)="openLoginModal()">
+        Iniciar sesión en mi cuenta
+      </button>
+    </div>
+  } @else if (featureBlockedMessage()) {
+    <div class="cm-state-card">
+      <h2>Mensajería privada no disponible</h2>
+      <p>{{ featureBlockedMessage() }}</p>
+      <a routerLink="/" class="cm-primary-btn">Explorar catálogo</a>
+    </div>
+  } @else {
+    <div class="cm-layout" [class.has-selection]="selectedConversationId() || showNewGeneralComposer()">
+      <!-- Panel izquierdo: lista de conversaciones -->
+      <aside class="cm-list-panel" aria-label="Listado de conversaciones privadas">
+        @if (isLoadingList()) {
+          <div class="cm-list-placeholder">Cargando conversaciones...</div>
+        } @else if (conversations().length === 0) {
+          <div class="cm-empty-list">
+            <p class="cm-empty-title">Aún no tienes mensajes privados</p>
+            <p class="cm-empty-desc">
+              Puedes escribir desde cualquier producto o iniciar una consulta directa a {{ storeName() }}.
+            </p>
+            @if (privateMessagingEnabled()) {
+              <button type="button" class="cm-primary-btn" (click)="openNewGeneralChat()">
+                Escribir a la tienda
+              </button>
+            }
+          </div>
+        } @else {
+          <ul class="cm-thread-list">
+            @for (conv of conversations(); track conv.id) {
+              <li>
+                <button
+                  type="button"
+                  class="cm-thread-item"
+                  [class.active]="selectedConversationId() === conv.id"
+                  (click)="selectConversation(conv.id)"
+                >
+                  <div class="cm-thread-top">
+                    <span class="cm-thread-context">{{ getContextLabel(conv) }}</span>
+                    @if (conv.unread_customer_count > 0) {
+                      <span class="cm-unread-badge">{{ conv.unread_customer_count }}</span>
+                    }
+                  </div>
+                  <p class="cm-thread-preview">
+                    {{ conv.last_message_preview || 'Sin mensajes recientes' }}
+                  </p>
+                  <div class="cm-thread-footer">
+                    <span class="cm-status-pill" [class]="'status-' + conv.status">
+                      {{ getStatusLabel(conv.status) }}
+                    </span>
+                    <span class="cm-thread-time">{{ formatTimestamp(conv.last_message_at) }}</span>
+                  </div>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </aside>
+
+      <!-- Panel derecho: detalle del hilo o compositor nuevo -->
+      <main class="cm-detail-panel">
+        @if (showNewGeneralComposer()) {
+          <div class="cm-detail-header">
+            <button type="button" class="cm-mobile-back" (click)="backToListMobile()">
+              ← Conversaciones
+            </button>
+            <div>
+              <span class="cm-context-eyebrow">Consulta directa</span>
+              <h2 class="cm-detail-title">Nuevo mensaje a {{ storeName() }}</h2>
+            </div>
+          </div>
+
+          <div class="cm-messages-area cm-new-intro">
+            <p>
+              Escribe tu consulta general sobre horarios, envíos o disponibilidad. Si deseas consultar
+              por un artículo específico, también puedes usar el botón <strong>Consultar por privado</strong>
+              en su ficha.
+            </p>
+          </div>
+
+          <form class="cm-composer" (submit)="onSendMessage($event)">
+            @if (previewUrl()) {
+              <div class="cm-preview-strip">
+                <img [src]="previewUrl()" alt="Vista previa" class="cm-preview-thumb" />
+                <span class="cm-preview-name">{{ selectedFile()?.name }}</span>
+                <button type="button" class="cm-preview-remove" (click)="onRemoveAttachment()">Quitar</button>
+              </div>
+            }
+            @if (formError()) {
+              <div class="cm-error-inline" role="alert">{{ formError() }}</div>
+            }
+            <div class="cm-composer-box">
+              <textarea
+                class="cm-input"
+                rows="3"
+                [maxLength]="maxLength"
+                [value]="replyBody()"
+                (input)="onReplyInput($event)"
+                placeholder="Escribe tu mensaje privado..."
+                [disabled]="isSending()"
+              ></textarea>
+              <div class="cm-composer-actions">
+                <label class="cm-attach-btn" title="Adjuntar imagen (JPG, PNG o WebP, máx. 3 MB)">
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    class="cm-hidden-input"
+                    (change)="onFileSelected($event)"
+                    [disabled]="isSending()"
+                  />
+                  <span>📎</span>
+                  <span class="cm-attach-text">Adjuntar foto</span>
+                </label>
+                <button
+                  type="submit"
+                  class="cm-send-btn"
+                  [disabled]="isSending() || (trimmedReplyLength() === 0 && !selectedFile())"
+                >
+                  {{ isSending() ? 'Enviando...' : 'Enviar' }}
+                </button>
+              </div>
+            </div>
+          </form>
+        } @else {
+          @if (activeConversation(); as conv) {
+          <header class="cm-detail-header">
+            <button type="button" class="cm-mobile-back" (click)="backToListMobile()">
+              ← Conversaciones
+            </button>
+            <div class="cm-context-header">
+              @if (conv.context_snapshot.thumbnail_url) {
+                <img
+                  [src]="conv.context_snapshot.thumbnail_url"
+                  [alt]="getContextLabel(conv)"
+                  class="cm-context-thumb"
+                />
+              }
+              <div class="cm-context-text">
+                <div class="cm-context-badges">
+                  <span class="cm-context-eyebrow">
+                    {{ conv.context_type === 'product' ? 'Producto' : conv.context_type === 'order' ? 'Pedido' : 'Consulta general' }}
+                  </span>
+                  <span class="cm-status-pill" [class]="'status-' + conv.status">
+                    {{ getStatusLabel(conv.status) }}
+                  </span>
+                </div>
+                <h2 class="cm-detail-title">{{ getContextLabel(conv) }}</h2>
+                @if (conv.context_type === 'product' && conv.context_snapshot.slug) {
+                  <a [routerLink]="['/p', conv.context_snapshot.slug]" class="cm-context-link">
+                    Ver ficha del producto →
+                  </a>
+                }
+              </div>
+            </div>
+          </header>
+
+          <div class="cm-messages-area">
+            @if (isLoadingThread()) {
+              <div class="cm-list-placeholder">Cargando mensajes...</div>
+            } @else if (loadError()) {
+              <div class="cm-error-inline">{{ loadError() }}</div>
+            } @else {
+              @for (msg of messages(); track msg.id) {
+                <div
+                  class="cm-bubble-row"
+                  [class.mine]="msg.sender_type === 'customer'"
+                  [class.theirs]="msg.sender_type !== 'customer'"
+                >
+                  <article class="cm-bubble">
+                    <div class="cm-bubble-sender">{{ msg.sender_display_name }}</div>
+                    @if (msg.body) {
+                      <p class="cm-bubble-body">{{ msg.body }}</p>
+                    }
+                    @if (msg.has_attachment && msg.attachment_url) {
+                      <button
+                        type="button"
+                        class="cm-attachment-btn"
+                        (click)="openLightbox(msg.attachment_url)"
+                        aria-label="Ampliar imagen adjunta"
+                      >
+                        <img
+                          [src]="msg.attachment_url"
+                          alt="Imagen adjunta del mensaje"
+                          class="cm-bubble-img"
+                          loading="lazy"
+                        />
+                      </button>
+                    }
+                    <div class="cm-bubble-meta">
+                      <span>{{ formatTimestamp(msg.created_at) }}</span>
+                      @if (msg.sender_type === 'customer' && msg.read_at) {
+                        <span class="cm-read-check">· Leído</span>
+                      }
+                    </div>
+                  </article>
+                </div>
+              }
+              <div id="customer-chat-scroll-end"></div>
+            }
+          </div>
+
+          @if (canReply()) {
+            <form class="cm-composer" (submit)="onSendMessage($event)">
+              @if (previewUrl()) {
+                <div class="cm-preview-strip">
+                  <img [src]="previewUrl()" alt="Vista previa" class="cm-preview-thumb" />
+                  <span class="cm-preview-name">{{ selectedFile()?.name }}</span>
+                  <button type="button" class="cm-preview-remove" (click)="onRemoveAttachment()">
+                    Quitar
+                  </button>
+                </div>
+              }
+              @if (formError()) {
+                <div class="cm-error-inline" role="alert">{{ formError() }}</div>
+              }
+              <div class="cm-composer-box">
+                <textarea
+                  class="cm-input"
+                  rows="3"
+                  [maxLength]="maxLength"
+                  [value]="replyBody()"
+                  (input)="onReplyInput($event)"
+                  placeholder="Escribe una respuesta..."
+                  [disabled]="isSending()"
+                ></textarea>
+                <div class="cm-composer-actions">
+                  <label class="cm-attach-btn" title="Adjuntar imagen (JPG, PNG o WebP, máx. 3 MB)">
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      class="cm-hidden-input"
+                      (change)="onFileSelected($event)"
+                      [disabled]="isSending()"
+                    />
+                    <span>📎</span>
+                    <span class="cm-attach-text">Adjuntar foto</span>
+                  </label>
+                  <button type="submit" class="cm-send-btn" [disabled]="!canSendReply()">
+                    {{ isSending() ? 'Enviando...' : 'Enviar' }}
+                  </button>
+                </div>
+              </div>
+            </form>
+          } @else {
+            <div class="cm-readonly-banner">
+              @if (conv.status !== 'open') {
+                Esta conversación fue marcada como {{ getStatusLabel(conv.status).toLowerCase() }}.
+                Puedes iniciar una nueva consulta cuando lo necesites.
+              } @else {
+                El comercio ha pausado temporalmente la recepción de nuevos mensajes privados.
+              }
+            </div>
+          }
+          } @else {
+            <div class="cm-empty-detail">
+              <p>Selecciona una conversación de la lista para ver el historial de mensajes.</p>
+            </div>
+          }
+        }
+      </main>
+    </div>
+  }
+
+  @if (lightboxImageUrl()) {
+    <div class="cm-lightbox" role="dialog" aria-modal="true" (click)="closeLightbox()">
+      <button type="button" class="cm-lightbox-close" aria-label="Cerrar imagen" (click)="closeLightbox()">
+        ✕
+      </button>
+      <img
+        [src]="lightboxImageUrl()"
+        alt="Imagen adjunta ampliada"
+        class="cm-lightbox-img"
+        (click)="$event.stopPropagation()"
+      />
+    </div>
+  }
+</section>
