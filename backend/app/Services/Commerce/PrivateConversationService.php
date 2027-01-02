@@ -503,7 +503,8 @@ class PrivateConversationService
         string $conversationId,
         array $actor,
         ?string $body,
-        ?UploadedFile $attachment = null
+        ?UploadedFile $attachment = null,
+        bool $isAiAssisted = false
     ): array {
         $this->assertPlanSupportsPrivateMessaging();
         $conversation = $this->findAdminConversationOrFail($conversationId);
@@ -526,6 +527,7 @@ class PrivateConversationService
                 $actorDisplayName,
                 $cleanBody,
                 $attachment,
+                $isAiAssisted,
                 $tenantUuid,
                 &$storedAttachment
             ): PrivateMessage {
@@ -555,7 +557,7 @@ class PrivateConversationService
                     'attachment_path'       => $storedAttachment['path'] ?? null,
                     'attachment_mime'       => $storedAttachment['mime'] ?? null,
                     'attachment_size_bytes' => $storedAttachment['size_bytes'] ?? null,
-                    'is_ai_assisted'        => false,
+                    'is_ai_assisted'        => $isAiAssisted,
                     'created_at'            => $nowUtc,
                     'updated_at'            => $nowUtc,
                 ]);

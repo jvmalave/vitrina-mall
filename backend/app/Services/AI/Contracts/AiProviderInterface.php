@@ -35,4 +35,17 @@ interface AiProviderInterface
      * }
      */
     public function analyzeBusinessContext(string $question, array $storeSnapshot): array;
+
+    /**
+     * Redacta un borrador de respuesta (Human-in-the-Loop) para una pregunta pública
+     * o una conversación privada contextual del comercio.
+     *
+     * @param array<string, mixed> $context
+     * @return array{
+     *   suggested_reply: string,
+     *   tone_applied: string,
+     *   confidence_note: string
+     * }
+     */
+    public function draftCustomerReply(array $context): array;
 }
