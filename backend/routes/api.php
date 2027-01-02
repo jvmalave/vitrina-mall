@@ -74,6 +74,26 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
         ->middleware(\App\Http\Middleware\EnsureCustomerAuthenticated::class)
         ->name('api.v1.products.questions.store');
 
+    // Mensajería Privada Contextual del Comprador (Etapa 2 - Módulo Híbrido, cookie HttpOnly vitrina_customer_jwt)
+    Route::middleware([\App\Http\Middleware\EnsureCustomerAuthenticated::class])
+        ->prefix('conversations')
+        ->group(function () {
+            Route::get('/', [\App\Http\Controllers\Api\V1\PrivateConversationPublicController::class, 'index'])
+                ->name('api.v1.conversations.index');
+            Route::get('/unread-count', [\App\Http\Controllers\Api\V1\PrivateConversationPublicController::class, 'unreadCount'])
+                ->name('api.v1.conversations.unread-count');
+            Route::post('/start', [\App\Http\Controllers\Api\V1\PrivateConversationPublicController::class, 'start'])
+                ->name('api.v1.conversations.start');
+            Route::get('/{id}/messages', [\App\Http\Controllers\Api\V1\PrivateConversationPublicController::class, 'messages'])
+                ->name('api.v1.conversations.messages.index');
+            Route::post('/{id}/messages', [\App\Http\Controllers\Api\V1\PrivateConversationPublicController::class, 'storeMessage'])
+                ->name('api.v1.conversations.messages.store');
+            Route::patch('/{id}/read', [\App\Http\Controllers\Api\V1\PrivateConversationPublicController::class, 'markRead'])
+                ->name('api.v1.conversations.read');
+            Route::get('/{id}/messages/{messageId}/attachment', [\App\Http\Controllers\Api\V1\PrivateConversationPublicController::class, 'attachment'])
+                ->name('api.v1.conversations.messages.attachment');
+        });
+
     // Alias canónico /catalog/products para compatibilidad con la especificación original
     Route::get('/catalog/products', [StorefrontCatalogController::class, 'index'])
         ->name('api.v1.catalog.products.index');
@@ -222,6 +242,34 @@ Route::middleware(['tenant', 'tenant.rate_limit'])->prefix('v1')->group(function
                 ->name('api.v1.admin.questions.visibility');
             Route::delete('/{id}', [\App\Http\Controllers\Api\V1\ProductQuestionAdminController::class, 'destroy'])
                 ->name('api.v1.admin.questions.destroy');
+        });
+
+        // Bandeja Unificada de Comunicaciones: Mensajería Privada Contextual (Etapa 2)
+        Route::prefix('admin/conversations')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Api\V1\PrivateConversationAdminController::class, 'index'])
+                ->name('api.v1.admin.conversations.index');
+            Route::get('/unread-summary', [\App\Http\Controllers\Api\V1\PrivateConversationAdminController::class, 'unreadSummary'])
+                ->name('api.v1.admin.conversations.unread-summary');
+            Route::get('/{id}/messages', [\App\Http\Controllers\Api\V1\PrivateConversationAdminController::class, 'messages'])
+                ->name('api.v1.admin.conversations.messages.index');
+            Route::post('/{id}/messages', [\App\Http\Controllers\Api\V1\PrivateConversationAdminController::class, 'storeMessage'])
+                ->name('api.v1.admin.conversations.messages.store');
+            Route::patch('/{id}/status', [\App\Http\Controllers\Api\V1\PrivateConversationAdminController::class, 'updateStatus'])
+                ->name('api.v1.admin.conversations.status');
+            Route::get('/{id}/messages/{messageId}/attachment', [\App\Http\Controllers\Api\V1\PrivateConversationAdminController::class, 'attachment'])
+                ->name('api.v1.admin.conversations.messages.attachment');
+        });
+
+        // Catálogo Configurable de Respuestas Rápidas por Comercio (Etapa 2 - Plan Crecimiento+)
+        Route::prefix('admin/quick-replies')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Api\V1\QuickReplyTemplateAdminController::class, 'index'])
+                ->name('api.v1.admin.quick-replies.index');
+            Route::post('/', [\App\Http\Controllers\Api\V1\QuickReplyTemplateAdminController::class, 'store'])
+                ->name('api.v1.admin.quick-replies.store');
+            Route::put('/{id}', [\App\Http\Controllers\Api\V1\QuickReplyTemplateAdminController::class, 'update'])
+                ->name('api.v1.admin.quick-replies.update');
+            Route::delete('/{id}', [\App\Http\Controllers\Api\V1\QuickReplyTemplateAdminController::class, 'destroy'])
+                ->name('api.v1.admin.quick-replies.destroy');
         });
 
         // Directorio de Clientes y Cuentas por Cobrar (Fiado / Crédito)
