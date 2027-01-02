@@ -10,12 +10,13 @@ import { ProductVariantStateService } from '../../services/product-variant-state
 import { CartClientService } from '../../services/cart-client.service';
 import { FlashCountdownComponent } from '../flash-countdown/flash-countdown.component';
 import { ProductQuestionsComponent } from '../product-questions/product-questions.component';
+import { PrivateChatDrawerComponent } from '../private-chat-drawer/private-chat-drawer.component';
 import { ProductAggregate } from '../../models/product-aggregate.model';
 
 @Component({
   selector: 'vm-product-detail',
   standalone: true,
-  imports: [RouterLink, CommonModule, FlashCountdownComponent, ProductQuestionsComponent],
+  imports: [RouterLink, CommonModule, FlashCountdownComponent, ProductQuestionsComponent, PrivateChatDrawerComponent],
   templateUrl: './product-detail.component.html',
   styleUrls: ['./product-detail.component.scss'],
   providers: [ProductVariantStateService],
@@ -30,6 +31,10 @@ export class ProductDetailComponent implements OnInit {
 
   // Bandera reactiva para prevenir dobles envíos y reflejar estado en UI
   public readonly isAddingToCart = signal<boolean>(false);
+  public readonly isPrivateChatOpen = signal<boolean>(false);
+  public readonly privateMessagingEnabled = computed<boolean>(
+    () => this.tenantConfig?.privateMessagingEnabled() ?? false
+  );
   public readonly activeProductSlug = signal<string>('');
 
   // Señal local para sobreescribir la imagen seleccionada manualmente por el usuario
@@ -228,6 +233,14 @@ export class ProductDetailComponent implements OnInit {
       return opt.hexColor;
     }
     return null;
+  }
+
+  public openPrivateChat(): void {
+    this.isPrivateChatOpen.set(true);
+  }
+
+  public closePrivateChat(): void {
+    this.isPrivateChatOpen.set(false);
   }
 
   public onFlashExpired(): void {

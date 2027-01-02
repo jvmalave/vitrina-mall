@@ -180,6 +180,17 @@
               Agregar al Carrito
             }
           </button>
+
+          @if (privateMessagingEnabled()) {
+            <button
+              type="button"
+              class="btn-private-inquiry"
+              (click)="openPrivateChat()"
+            >
+              <span aria-hidden="true">💬</span>
+              <span>Consultar por privado</span>
+            </button>
+          }
         </div>
 
         <!-- Descripción Comercial del Producto -->
@@ -202,5 +213,17 @@
       [productIdentifier]="activeProductSlug() || prod.id"
       [productName]="prod.name"
     />
+
+    <!-- Módulo Híbrido de Comunicaciones (Etapa 2: Drawer de Mensajería Privada Contextual) -->
+    @if (privateMessagingEnabled()) {
+      <vm-private-chat-drawer
+        [isOpen]="isPrivateChatOpen()"
+        [productIdentifier]="activeProductSlug() || prod.id"
+        [productName]="prod.name"
+        [productPrice]="state.activeVariant()?.price || prod.basePrice || prod.base_price || null"
+        [productImageUrl]="selectedImage()?.url || (typeof selectedImage() === 'string' ? selectedImage() : null)"
+        (closeDrawer)="closePrivateChat()"
+      />
+    }
   }
 </div>

@@ -23,7 +23,20 @@ export const appRoutes: Route[] = [
         (m) => m.ProductDetailComponent
       ),
   },
-
+  {
+    path: 'messages',
+    loadComponent: () =>
+      import('./components/customer-messages/customer-messages.component').then(
+        (m) => m.CustomerMessagesComponent
+      ),
+  },
+  {
+    path: 'messages/:conversationId',
+    loadComponent: () =>
+      import('./components/customer-messages/customer-messages.component').then(
+        (m) => m.CustomerMessagesComponent
+      ),
+  },
   {
     path: 'credit-approval/:token',
     loadComponent: () =>

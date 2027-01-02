@@ -1,0 +1,122 @@
+@if (isOpen()) {
+  <div
+    class="pm-drawer-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="pm-drawer-title"
+    (click)="onBackdropClick($event)"
+  >
+    <div class="pm-drawer-panel">
+      <header class="pm-drawer-header">
+        <div>
+          <span class="pm-drawer-eyebrow">Mensaje privado</span>
+          <h2 id="pm-drawer-title" class="pm-drawer-title">Hablar con {{ storeName() }}</h2>
+        </div>
+        <button
+          type="button"
+          class="pm-close-btn"
+          aria-label="Cerrar panel de mensaje privado"
+          (click)="onClose()"
+        >
+          ✕
+        </button>
+      </header>
+
+      <div class="pm-drawer-body">
+        <!-- Tarjeta contextual del producto consultado -->
+        <div class="pm-product-card">
+          @if (productImageUrl()) {
+            <img [src]="productImageUrl()" [alt]="productName()" class="pm-product-thumb" />
+          } @else {
+            <div class="pm-product-thumb pm-product-thumb-empty">📦</div>
+          }
+          <div class="pm-product-meta">
+            <span class="pm-context-chip">Consulta sobre producto</span>
+            <p class="pm-product-name">{{ productName() }}</p>
+            @if (productPrice() !== null && productPrice() !== '') {
+              <span class="pm-product-price">${{ +productPrice()! | number:'1.2-2' }}</span>
+            }
+          </div>
+        </div>
+
+        <p class="pm-privacy-note">
+          Tu conversación es privada entre tú y {{ storeName() }}. Si ya tienes un hilo abierto para
+          este producto, tu mensaje continuará allí automáticamente.
+        </p>
+
+        <form class="pm-form" (submit)="onSubmit($event)">
+          <label for="pm-drawer-textarea" class="pm-label">¿En qué te podemos ayudar?</label>
+          <textarea
+            id="pm-drawer-textarea"
+            class="pm-textarea"
+            rows="4"
+            [maxLength]="maxLength"
+            [value]="draftBody()"
+            (input)="onBodyInput($event)"
+            placeholder="Ej. Hola, quiero coordinar talla, disponibilidad o entrega hoy..."
+            [disabled]="isSubmitting()"
+          ></textarea>
+
+          <div class="pm-form-toolbar">
+            <label class="pm-attach-label" [class.disabled]="isSubmitting()">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                class="pm-file-input"
+                (change)="onFileSelected($event)"
+                [disabled]="isSubmitting()"
+              />
+              <span>📎 Adjuntar imagen (máx. 3 MB)</span>
+            </label>
+            <span class="pm-char-counter">{{ trimmedLength() }}/{{ maxLength }}</span>
+          </div>
+
+          @if (previewUrl()) {
+            <div class="pm-attachment-preview">
+              <img [src]="previewUrl()" alt="Vista previa de imagen adjunta" class="pm-preview-img" />
+              <div class="pm-preview-info">
+                <span class="pm-preview-name">{{ selectedFile()?.name }}</span>
+                <button
+                  type="button"
+                  class="pm-remove-attachment"
+                  (click)="onRemoveAttachment()"
+                  [disabled]="isSubmitting()"
+                >
+                  Quitar imagen
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (formError()) {
+            <div class="pm-error-alert" role="alert">{{ formError() }}</div>
+          }
+
+          <div class="pm-drawer-actions">
+            <button
+              type="button"
+              class="pm-btn-secondary"
+              (click)="onClose()"
+              [disabled]="isSubmitting()"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              class="pm-btn-primary"
+              [disabled]="!canSubmit()"
+            >
+              @if (isSubmitting()) {
+                Enviando...
+              } @else if (!isAuthenticated()) {
+                Iniciar sesión y enviar
+              } @else {
+                Enviar mensaje privado
+              }
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+}
